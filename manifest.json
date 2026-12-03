@@ -1,0 +1,15 @@
+{
+  "name": "테니스메이트",
+  "short_name": "테니스메이트",
+  "description": "클럽 대진표 · 랭킹 · 라이브 점수판 · 경기 영상 하이라이트 · AI 인아웃 판독(베타) — 제주 테니스 클럽 앱",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#10231a",
+  "theme_color": "#1b5e20",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
