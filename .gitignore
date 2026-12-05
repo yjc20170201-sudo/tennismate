@@ -1,2 +1,17 @@
 sync/
 .wrangler/
+.env*
+*.sql
+*.jks
+*.keystore
+*.pem
+*.key
+*.p12
+*.bundle
+*.bak*
+*.zip
+*.ps1
+*.bat
+*.md
+!/README.md
+!/licenses/*.md

@@ -109,7 +109,8 @@
 </div>
 <script>
 var SB_URL = 'https://ssibxgplavavsqemqrej.supabase.co';
-var SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNzaWJ4Z3BsYXZhdnNxZW1xcmVqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODgxMDkwNzAsImV4cCI6MjEwMzY4NTA3MH0.SU5gZ8lIT8qdQNF0t8EnYRpD_GA7QFF3KohOsNlvc6U';
+var SB_KEY = 'sb_publishable_FAYqmzUQ-7PC6EqPm-Mu3w_fOUgRD_g'; /* v1.88: 새 방식 공개 키 — index.html과 같은 값(공개해도 되는 값) */
+var SB_OPT = { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }, realtime: { accessToken: function () { return Promise.resolve(null); } } }; /* v1.88: 채널 입장에 공개 키를 토큰으로 싣지 않음(실서버에서 확인한 모양 그대로) · 이 화면은 로그인을 읽지도 남기지도 않음 — 주소에 남의 로그인 정보를 넣은 링크(r.html#access_token=…)로 앱의 로그인이 바뀌던 것. 점수·번호 채널은 로그인 없이 되는 공개 채널 */
 var SB_SRC = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.min.js'; /* v1.84: 막는 <script> 대신 나중에 불러옴 — 인터넷이 느려도 세기는 바로 됨 */
 // ── v1.84 워치가 혼자 세기 ──
 // 예전: 워치는 탭을 폰(점수판)에 보내기만 하고, 폰이 계산해 돌려준 점수를 보여 줌 → 폰과 연결이 안 되면 숫자가 그대로였음.
@@ -296,7 +297,7 @@ function connect() {
   if (!wantLink || !code) return;
   teardown(); linkAt = now(); link = 'conn';
   try {
-    if (!client) client = window.__testClient || (window.supabase && typeof window.supabase.createClient === 'function' ? window.supabase.createClient(SB_URL, SB_KEY) : null);
+    if (!client) client = window.__testClient || (window.supabase && typeof window.supabase.createClient === 'function' ? window.supabase.createClient(SB_URL, SB_KEY, SB_OPT) : null);
   } catch (e) { client = null; }
   if (!client) { link = 'off'; libLoad(); renderLink(); return; }
   try {
@@ -532,7 +533,7 @@ function pairStart() {
   if (pairCh) return;
   pairAt = now(); pairDownAt = pairAt;
   try {
-    if (!client) client = window.__testClient || (window.supabase && typeof window.supabase.createClient === 'function' ? window.supabase.createClient(SB_URL, SB_KEY) : null);
+    if (!client) client = window.__testClient || (window.supabase && typeof window.supabase.createClient === 'function' ? window.supabase.createClient(SB_URL, SB_KEY, SB_OPT) : null);
   } catch (e) { client = null; }
   if (!client) { libLoad(); pairRender(); return; }
   if (!pairNo) pairNo = pairLoad();
