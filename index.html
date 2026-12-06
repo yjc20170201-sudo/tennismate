@@ -23,6 +23,19 @@
 <meta property="og:image:alt" content="테니스메이트 — 초록 코트와 테니스공, 클럽 대진표·랭킹·경기 하이라이트·AI 인아웃 판독">
 <meta name="twitter:card" content="summary_large_image">
 <script>
+/* v1.90 틀(iframe) 막기 — 남의 페이지가 이 앱을 보이지 않는 틀에 넣고 [승인] 같은 단추를 누르게 하는 것(클릭 가로채기)을 막음. 앱의 다른 스크립트보다 먼저 돎.
+   app.tennismate.kr은 머리글(X-Frame-Options·frame-ancestors, deploy-cf.ps1)로도 막지만 GitHub Pages는 머리글을 못 보내서 페이지가 스스로 봄.
+   틀 안이면 화면 전체를 숨기고(누를 것이 없게) 맨 위 창을 이 주소로 옮겨 봄(브라우저가 막으면 숨긴 채로). 틀 밖(보통 브라우저·플레이 앱·홈 화면 앱·카톡 안 브라우저)이면 아무것도 안 함. 오류를 내지 않음 */
+(function () {
+  var framed = false;
+  try { framed = window.top !== window.self; } catch (e) { framed = true; }
+  if (!framed) return;
+  try { document.documentElement.style.setProperty('display', 'none', 'important'); } catch (e) {}
+  try { var s = document.createElement('style'); s.id = 'tm-frame-guard'; s.textContent = 'html,body{display:none!important}'; (document.head || document.documentElement).appendChild(s); } catch (e) {}
+  try { window.top.location.replace(window.self.location.href); } catch (e) { try { window.top.location.href = window.self.location.href; } catch (e2) {} }
+})();
+</script>
+<script>
 // PWA: 설치형 웹앱 등록 (크롬 메뉴에 "앱 설치"가 뜨게 함). 실패해도 앱 동작엔 무관.
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
@@ -1398,6 +1411,7 @@ function openExternalBrowser() { // 카톡 웹뷰에서 기본 브라우저로 �
           <button type="button" class="tag-btn" style="flex:1" onclick="vcStepBoth(1)">함께 다음 프레임 ▶</button>
         </div>
         <div id="vc-status" class="muted" style="font-size:12px;margin-top:6px">싱크 지점을 A·B 모두 찍으면 동기 재생이 켜져요</div>
+        <div id="vc-from" class="muted" style="display:none;font-size:12px;margin-top:6px;word-break:break-all"></div><!-- v1.90: 매치 방에서 받은 상대 클립을 올린 회원(서버 기록 room_peers) -->
         <div id="vc-report" style="display:none;align-items:center;gap:8px;margin-top:6px"></div><!-- v1.77: 매치 방에서 받은 상대 클립 신고 -->
       </div>
       <div class="vj-sub" style="margin-top:16px">🏟️ 매치 룸 — 라이브 챌린지 (베타)</div>
@@ -1442,6 +1456,7 @@ function openExternalBrowser() { // 카톡 웹뷰에서 기본 브라우저로 �
           <div class="muted" style="font-size:12px">코트에 촬영 안내문을 붙여 주세요 · <a href="javascript:void(0)" onclick="consentOpen()">내 촬영·학습 동의</a></div>
         </div>
         <button type="button" class="btn small full" id="cc-start-btn" style="margin-top:8px" onclick="ccToggle()">이 폰을 클럽캠으로 (공기계에서 누르세요)</button>
+        <div class="muted" id="cc-acct" style="font-size:12px;margin-top:4px;line-height:1.5" hidden></div><!-- v1.90 이 폰이 클럽캠을 켜는 계정(닉네임만) — ccAcctLine -->
         <div class="row" style="gap:8px;margin-top:6px;align-items:center;flex-wrap:wrap"><button type="button" class="btn small outline" style="flex:1" id="cc-send-btn" onclick="ccSendOnly()">PC로 영상 보내기 대기 (카메라 안 켬)</button><span class="muted" style="font-size:12px" id="cc-mycode"></span></div>
         <div id="cc-send-status" class="muted" style="font-size:12px;margin-top:4px"></div>
         <div class="vj-ctrl" style="margin-top:6px">
@@ -1598,6 +1613,7 @@ function openExternalBrowser() { // 카톡 웹뷰에서 기본 브라우저로 �
     <div class="section-title" style="margin-top:16px">설정</div>
     <div class="card" style="padding:4px 16px">
       <div role="button" tabindex="0" class="more-row" id="login-row" style="display:none" onclick="openAuth('login')"><div><b>로그인 / 가입</b><div class="muted">클럽 기록과 랭킹을 저장하려면 계정이 필요해요</div></div><span class="chev" aria-hidden="true">›</span></div>
+      <div role="button" tabindex="0" class="more-row" id="forget-row" style="display:none" onclick="tmForgetAsk(true)"><div><b>이 폰이 기억한 계정 지우기</b><div class="muted">로그인이 풀린 뒤에도 이 폰이 기억하는 계정 · 다른 계정의 메일 링크(비밀번호 재설정 등)를 열기 전에</div></div><span class="chev" aria-hidden="true">›</span></div><div id="forget-ask" class="cc-consent" style="display:none;margin:2px 0 10px;line-height:1.55" role="group" aria-labelledby="forget-ask-t"><div id="forget-ask-t">이 폰이 기억한 계정을 지울까요?<span class="store-hide"> 지우면 이 폰의 클럽캠은 다시 로그인해야 녹화할 수 있어요(녹화 중이면 꺼져요).</span> 찍어 둔 영상은 그대로 있어요.<span class="store-hide"> 다음에 이 폰에 로그인하는 계정이 이 영상을 PC로 받아 갈 수 있어요.</span></div><div class="row" style="gap:8px"><button type="button" class="btn small" id="forget-ok" onclick="tmForgetDo()">지우기</button><button type="button" class="btn small outline" onclick="tmForgetAsk(false)">그만두기</button></div></div><!-- v1.90 로그인이 풀렸고 계정 번호만 기억한 폰에서만(updateHeader) -->
       <div role="button" tabindex="0" class="more-row" onclick="openProfile()"><div><b>내 프로필</b><div class="muted">닉네임 · NTRP · 지역 · 로그아웃 · 계정 삭제</div></div><span class="chev" aria-hidden="true">›</span></div>
       <label class="more-row" style="cursor:pointer"><div><b>녹화할 때 소리도 녹음</b><div class="muted">랠리 촬영·앱으로 찍기·매치 방 캠 — 기본 꺼짐(영상만).<span class="store-hide"> 클럽캠은 소리를 녹음하지 않아요</span></div></div><input type="checkbox" class="rec-audio-cb" onchange="recAudioSet(this)" style="width:20px;height:20px;flex:0 0 auto;margin:0"></label><!-- v1.71 -->
       <div role="button" tabindex="0" class="more-row store-hide" onclick="consentOpen()"><div><b>촬영·AI 학습 동의</b><div class="muted">클럽캠 촬영(필수) · AI 학습 이용(선택) — 보기·바꾸기·철회</div></div><span class="chev" aria-hidden="true">›</span></div>
@@ -2289,8 +2305,8 @@ const TMAuth = (() => {
     const { data } = await client.auth.getSession();
     currentSession = data && data.session ? data.session : null;
     try { const li = client.auth.initialize ? await client.auth.initialize() : null; linkRead = !(li && li.error); } catch (e) { linkRead = false; } booted = true; /* v1.89 */ /* v1.88: 주소의 로그인 링크를 서버가 확인해 라이브러리가 받아들였는지 — 모양만 맞춘 토큰·끊긴 인터넷이면 false(initialize는 한 번만 돌고 그 결과를 돌려줌) */
-    { const l = linkHeld; linkHeld = null; /* v1.88: 남아 있던 다른 계정의 로그인이 이미 끝난 것이면(탈퇴·지워진 계정 — 라이브러리가 방금 지웠음) 로그인 없던 폰과 같으니 받아 둔 링크를 씀. 살아 있거나 인터넷이 없어 확인만 못 한 로그인이면 안 씀 */
-      if (l && !currentSession && !storedUid()) { linkTook = l.type; let r = null; try { r = await client.auth.setSession({ access_token: l.access_token, refresh_token: l.refresh_token }); } catch (e) {} linkRead = !!(r && !r.error && r.data && r.data.session); if (linkRead) currentSession = r.data.session; } }
+    { const l = linkHeld; linkHeld = null; /* v1.88: 남아 있던 다른 계정의 로그인이 이미 끝난 것이면(탈퇴·지워진 계정 — 라이브러리가 방금 지웠음) 받아 둔 링크를 썼음. 살아 있거나 인터넷이 없어 확인만 못 한 로그인이면 안 씀 · v1.90: 끝난 로그인의 계정 번호를 기억하므로(위 lastKeep) 받아 둔 링크는 그 계정 것일 때만 씀 — 페이지 첫 검사가 받아 두는 것은 그 계정 것이 아닌 링크뿐이라 보통은 쓰지 않고 알림(TM_LINK_LAST). 지워진 계정의 로그인인지 밖에서 풀린 공기계의 로그인인지 가를 수 없어서(12/6 점검 H3-1) */
+      if (l && !currentSession && !storedUid() && !linkForeign(l)) /* v1.90: 기억한 계정 번호가 있으면 그 계정의 링크일 때만 */ { linkTook = l.type; let r = null; try { r = await client.auth.setSession({ access_token: l.access_token, refresh_token: l.refresh_token }); } catch (e) {} linkRead = !!(r && !r.error && r.data && r.data.session); if (linkRead) currentSession = r.data.session; } }
     if (currentSession) await refreshMyProfile().catch(() => {});
 
     client.auth.onAuthStateChange(async (_event, session) => {
@@ -2375,14 +2391,38 @@ const TMAuth = (() => {
     return data; // 브라우저가 provider 페이지로 리다이렉트됨
   }
 
-  /** v1.89: 이 폰만 로그아웃 — 예전엔 그 계정의 모든 폰이 로그아웃돼 공기계 클럽캠을 켤 수 없었음. 저장된 로그인부터 지움(인터넷이 없어도, 이미 끝난 로그인이어도). 서버에는 이 폰의 로그인만 끝내 달라고 하고 기다리지 않음 */
+  /* v1.90 로그아웃을 서버에 알리는 출입증(access token): v1.89는 저장된 로그인을 지운 뒤 들고 있던 것으로 알리고 답을 보지 않았음 → 화면을 켠 직후·갱신 중·갱신이 실패한 뒤엔 끝난 출입증이라 서버가 거절했고 서버의 로그인이 살아 있었음(12/6 점검 H7-RA11-1) */
+  const OUT_TO = { t: 1 }; // 기다림이 끝남
+  function outWait(p, ms) { let h = 0; return Promise.race([Promise.resolve(p).catch(e => ({ error: e })), new Promise(r => { h = setTimeout(() => r(OUT_TO), Math.max(0, ms)); })]).finally(() => clearTimeout(h)); }
+  function storedSess() { try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (!/^sb-.+-auth-token$/.test(k || '')) continue; const v = JSON.parse(localStorage.getItem(k) || 'null'), ss = v && (v.currentSession || v); if (ss && ss.access_token) return ss; } } catch (e) {} return null; }
+  function outBest(list) { let b = null; for (const s of list) if (s && s.access_token && (!b || (Number(s.expires_at) || 0) > (Number(b.expires_at) || 0))) b = s; return b; } // 가진 것 중 가장 늦게 끝나는 로그인
+  function outTok(b) { return b && (!b.expires_at || b.expires_at * 1000 > Date.now() + 5000) ? String(b.access_token) : ''; } // 그 출입증 — 이미 끝났으면 ''(보내도 서버가 거절)
+  const OUT_GONE = /^(refresh_token_not_found|refresh_token_already_used|session_not_found|session_expired|user_not_found)$/; // 서버가 '이미 끝난(없는) 로그인'이라고 답함
+  const outGone = e => !!e && typeof e === 'object' && (e.name === 'AuthSessionMissingError' || OUT_GONE.test(String(e.code || '')));
+  /* 출입증이 끝났으면 지우기 전에 복사해 둔 갱신 열쇠로 한 번 직접 갱신(라이브러리와 같은 주소·머리·netFetch — 라이브러리는 실패한 갱신을 1분 동안 다시 하지 않고, 저장된 로그인은 이미 지웠음). 받은 로그인은 저장하지 않음(곧 서버에서 끝냄) */
+  async function outRefresh(rt) {
+    const a = client && client.auth; if (!a || !a.url || !rt) return null;
+    const r = await netFetch(a.url + '/token?grant_type=refresh_token', { method: 'POST', headers: Object.assign({}, a.headers, { 'Content-Type': 'application/json;charset=UTF-8', 'X-Supabase-Api-Version': '2024-01-01' }), body: JSON.stringify({ refresh_token: String(rt) }) });
+    let j = null; try { j = await r.json(); } catch (e) {}
+    return r.ok ? { tok: j && j.access_token ? String(j.access_token) : '' } : { gone: OUT_GONE.test(String((j && (j.error_code || j.code)) || '')) }; /* netFetch는 '끝난 로그인' 말고는 거절 답을 던짐 → 못 받음 */
+  }
+  /** v1.89: 이 폰만 로그아웃 — 예전엔 그 계정의 모든 폰이 로그아웃돼 공기계 클럽캠을 켤 수 없었음. 저장된 로그인을 지움(인터넷이 없어도, 이미 끝난 로그인이어도). 서버에는 이 폰의 로그인만 끝내 달라고 함(scope local)
+      v1.90: 누르자마자 가진 로그인을 메모리에만 복사하고 저장된 로그인부터 지움(기다리는 동안 앱을 닫아도 로그인이 남지 않게 — 그 앞에는 기다림이 없음, v1.89처럼) → 라이브러리 로그아웃 1초까지 → 복사본의 출입증이 끝났으면 복사본의 갱신 열쇠로 한 번 직접 갱신(2초까지 — 라이브러리가 같은 열쇠로 갱신 중이었어도 서버의 재사용 간격 안이라 같은 로그인) → 서버 답을 기다림(합쳐 5초쯤까지 — 서버가 출입증을 끝난 것으로 보면 한 번 직접 갱신해 다시). 갱신이 매달려 있으면 라이브러리의 로그아웃도 그 뒤에 줄을 서서 뒤에서 마저 끝남(그 갱신이 다시 써 넣은 로그인과, 그때 다시 기억한 계정 번호도 지움).
+      돌려줌: 서버에 알렸거나(2xx · 서버가 이미 없는 로그인이라고 답함) 알릴 로그인이 없었으면 true, 못 알렸으면 false — 화면이 한 줄 더 알림(남의 폰이었다면 비밀번호 바꾸기) */
   async function signOut() {
-    const tok = currentSession && currentSession.access_token;
-    lastForget(); linkHeld = null; /* 받아 두기만 한 다른 계정의 링크도 버림 */
-    clearStored();
-    if (booted) await signOutLocal(); else { currentSession = null; myProfile = null; emit(); }
-    if (client && tok) Promise.resolve().then(() => client.auth.admin.signOut(tok, 'local')).catch(() => {});
-    return true;
+    const t0 = Date.now(), left = () => 5000 - (Date.now() - t0), had = !!currentSession || !!storedUid(), net = !(typeof navigator !== 'undefined' && navigator.onLine === false);
+    const best = outBest([currentSession, storedSess()]); let tok = outTok(best), gone = false, tried = false; /* 지우기 전에 복사(메모리에만) */
+    lastForget(); linkHeld = null; /* 받아 두기만 한 다른 계정의 링크도 버림 · 같은 폰의 다른 탭은 기억한 번호가 지워진 것을 보고 따라 로그아웃 */
+    clearStored(); /* v1.90 1회차 검토: 기다리기 전에 지움 */
+    if (!booted) { currentSession = null; myProfile = null; emit(); } else if (await outWait(signOutLocal().then(v => { lastForget(); return v; }, () => { lastForget(); }), 1000) === OUT_TO) { currentSession = null; myProfile = null; emit(); } /* 라이브러리 로그아웃은 뒤에서 마저 끝남 — 매달린 갱신이 끝나며 로그인을 다시 써 넣고 계정 번호를 다시 기억했으면 그것도 지움 */
+    if (!had) return true; /* 이 폰에 로그인이 없었음(계정 번호만 기억한 폰) */
+    if (!tok && best && best.refresh_token && client && booted && net && left() > 1500) { tried = true; const r = await outWait(outRefresh(best.refresh_token), Math.min(2000, left() - 800)); if (r && r !== OUT_TO && !r.error) { if (r.tok) tok = r.tok; else if (r.gone) gone = true; } } /* 복사본의 출입증이 끝났음 — 복사본의 갱신 열쇠로 한 번 직접 */
+    if (gone) return true; /* 서버에서 이미 끝난 로그인 */
+    if (!client || !tok || !net) return false; /* 서버에 붙기 전·인터넷 없음·쓸 수 있는 출입증 없음 */
+    const tell = t => outWait(Promise.resolve().then(() => client.auth.admin.signOut(t, 'local')), Math.max(700, left()));
+    let r = await tell(tok);
+    if (!tried && r && r !== OUT_TO && r.error && (String(r.error.code || '') === 'bad_jwt' || r.error.status === 401) && best && best.refresh_token && left() > 1500) { const q = await outWait(outRefresh(best.refresh_token), Math.min(2000, left() - 800)); if (q && q !== OUT_TO && !q.error) { if (q.gone) return true; if (q.tok) r = await tell(q.tok); } } /* 폰은 쓸 수 있다고 본 출입증을 서버가 끝난 것으로 봄(폰 시계가 조금 틀림 등) — 한 번 직접 갱신해 다시(시간이 남을 때만) */
+    return r !== OUT_TO && !!r && (!r.error || outGone(r.error));
   }
 
   async function refreshMyProfile() {
@@ -2487,7 +2527,7 @@ const TMAuth = (() => {
      linkParams = supabase-js parseParametersFromURL과 같은 차례(# 뒤 → ? 뒤가 덮음, 같은 이름은 마지막 것) — 다르게 읽으면 앞에 내 계정 토큰 모양을 붙여 속일 수 있음. 서명은 서버가 확인(여기서는 '내 것이 아님'만 가름) */
   function linkParams() { const r = {}; try { const u = new URL(location.href); [u.hash.slice(1), u.search.slice(1)].forEach(s => new URLSearchParams(s).forEach((v, k) => { r[k] = v; })); } catch (e) {} return r; }
   function linkForeign(p) { // 이 폰에 로그인이 있는데 주소의 토큰이 그 계정 것이 아님(읽을 수 없는 토큰 포함) · 로그인이 없던 폰이면 false = 예전 그대로
-    const t = p && p.access_token, me = t ? storedUid() : ''; if (!me) return false;
+    const t = p && p.access_token, me = t ? (storedUid() || lastUid()) : ''; if (!me) return false; /* v1.90: 로그인은 풀렸어도 계정 번호를 기억한 폰(녹화만 하는 공기계)도 그 계정의 링크만 받음 — 예전엔 남의 링크를 말없이 받아 그 계정이 다음 캠 코드로 폰의 영상을 가져갈 수 있었음(12/6 점검 H3-1) */
     try { return String(JSON.parse(atob(String(t).split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub) !== me; } catch (e) { return true; }
   }
   let linkRead = false, linkHeld = null, linkTook = null; // 링크를 받아들였는지 · 받아 두기만 한 다른 계정의 링크(메모리에만) · 그것을 쓴 종류(안 썼으면 null)
@@ -2512,7 +2552,7 @@ window.TMAuth = TMAuth;
 </script>
 <script>
 // ===== 데이터 (메모리 내 데모 데이터, 추후 서버 연동 예정) =====
-const APP_VERSION = 'v1.89';
+const APP_VERSION = 'v1.90';
 const ME = { name: '나', ntrp: 3.5, region: '제주시', style: '올라운더', cal: 3.5, calDelta: 0 }; /* v1.71: 데모 기본 이름은 가상('나') — 공개 코드에 회원 실명을 두지 않음. 로그인하면 서버 닉네임으로 바뀜(applyServerProfile) */
 
 /* v0.38 전국 지역 목록 — 온보딩·프로필·필터 셀렉트 공용.
@@ -3280,7 +3320,7 @@ const tmMailLink = (() => { // 메일 링크로 열렸는지 — supabase가 주
     const h = new URLSearchParams(String(location.hash || '').replace(/^#/, ''));
     const q = new URLSearchParams(String(location.search || '').replace(/^\?/, '')), lp = TMAuth.linkParams();
     if (lp.access_token && TMAuth.linkForeign(lp)) { // v1.88: 다른 계정의 로그인 링크 — 로그인 정보를 주소에서 바로 지우고(새로 불러올 때 다시 읽지 않게) 로그인은 그대로. type은 비워 둠('이메일 확인을 마쳤어요'·새 비밀번호 창이 안 나오게), 알림은 tmLinkSwapTell
-      o.swap = true; TMAuth.linkHold(lp); const kq = []; q.forEach((v, k) => { if (!/^(access_token|refresh_token|expires_in|expires_at|token_type|type|provider_token|provider_refresh_token)$/.test(k)) kq.push(encodeURIComponent(k) + '=' + encodeURIComponent(v)); });
+      o.swap = true; o.swapType = String(lp.type || '').slice(0, 20); /* v1.90 1회차: 알림 글만 가름(가입 확인 링크) — type은 그대로 비워 둠 */ TMAuth.linkHold(lp); const kq = []; q.forEach((v, k) => { if (!/^(access_token|refresh_token|expires_in|expires_at|token_type|type|provider_token|provider_refresh_token)$/.test(k)) kq.push(encodeURIComponent(k) + '=' + encodeURIComponent(v)); });
       window.history.replaceState(window.history.state, '', location.origin + location.pathname + (kq.length ? '?' + kq.join('&') : '')); return o;
     }
     if (lp.access_token) { o.type = String(lp.type || '').slice(0, 20); return o; } // 정상 링크 — supabase가 로그인(implicit, detectSessionInUrl)
@@ -3368,13 +3408,20 @@ function authMailLogin() { // v1.77: 로그인 화면으로 — 주소는 미리
   const i = $('au-email'), p = $('au-pw'); if (i && em) i.value = em; if (p && em) { try { p.focus(); } catch (e) {} }
 }
 function authMailOther() { tmMail.email = ''; tmMail.why = ''; renderAuth('signup'); } // v1.77: 주소를 잘못 적었을 때 — 다시 가입
+/* v1.90 로그인은 풀렸고 계정 번호만 기억한 폰(밖에서 로그인이 풀린 공기계 등): 다른 계정의 로그인 링크를 받지 않음(TMAuth.linkForeign) — 그 알림과, 기억한 계정을 지우는 더보기 › 설정의 한 줄 */
+const TM_LINK_LAST = '이 폰은 다른 계정으로 정해져 있어서 이 로그인 링크를 쓰지 않았어요. 그 계정은 비밀번호로 로그인하면 돼요. 비밀번호 재설정 링크였다면 더보기 › 설정에서 [이 폰이 기억한 계정 지우기]를 누른 뒤 재설정 메일을 다시 받아 주세요(메일 링크는 한 번만 쓸 수 있어요)';
+const TM_OUT_UNTOLD = '서버에는 알리지 못했어요. 남의 폰이었다면 비밀번호를 바꿔 주세요(바꾸면 공기계 같은 이 계정의 다른 폰도 모두 로그아웃돼요)'; // v1.90 로그아웃을 서버에 알리지 못함(인터넷·끝난 출입증·서버 답 없음) — 이 폰은 로그아웃됨
+function tmLastOnly() { try { return serverMode() && !TMAuth.isLoggedIn && !TMAuth.storedUid() && !!TMAuth.lastUid(); } catch (e) { return false; } } // v1.90 '이 폰이 기억한 계정 지우기'가 보이는 때 — 로그인 판단·서버 일에는 쓰지 않음
+function tmForgetAsk(on) { const a = $('forget-ask'), ok = tmLastOnly(); if (a) a.style.display = on && ok ? 'grid' : 'none'; if (on && !ok) { try { updateHeader(); } catch (e) {} } } // v1.90 페이지 안 확인 상자(브라우저의 확인 창을 쓰지 않음)
+function tmForgetDo() { tmForgetAsk(false); if (!tmLastOnly()) { try { updateHeader(); } catch (e) {} return; } return authLogout('forget'); } // v1.90 [로그아웃]과 같은 길(기억한 번호·받아 둔 링크 지움, 녹화 중인 클럽캠은 꺼짐, 영상은 그대로)
 function tmLinkSwapTell(ms) { // v1.88: 다른 계정의 로그인 링크를 쓰지 않았다는 알림 — 한 번만
   if (!tmMailLink.swap || tmMailLink.swapTold) return; tmMailLink.swapTold = true;
-  setTimeout(() => { try { toast('다른 계정의 로그인 링크라서 쓰지 않았어요. 지금 로그인한 계정 그대로예요. 그 계정을 쓰려면 먼저 로그아웃해 주세요', 6000); } catch (e) {} }, ms);
+  setTimeout(() => { try { const su = tmMailLink.swapType === 'signup' ? '가입 확인 링크였다면 메일 확인은 이미 끝났어요 — 그 계정은 비밀번호로 로그인하면 돼요' : ''; /* v1.90 1회차 검토: 가입 확인 링크는 서버가 먼저 확인하고 돌아오므로 메일 확인은 이미 끝났음(주소의 종류는 앱이 확인할 수 없어 '였다면') */
+    if (TMAuth.isLoggedIn || TMAuth.storedUid()) toast('다른 계정의 로그인 링크라서 쓰지 않았어요. 지금 로그인한 계정 그대로예요. ' + (su ? su + '(이 폰에서는 로그아웃한 뒤)' : '그 계정을 쓰려면 먼저 로그아웃해 주세요'), su ? 9000 : 6000); else toast(su ? '이 폰은 다른 계정으로 정해져 있어서 이 로그인 링크를 쓰지 않았어요. ' + su : TM_LINK_LAST, 9000); /* v1.90: 계정 번호만 기억한 폰 */ } catch (e) {} }, ms);
 }
 function tmMailLinkReady() { // v1.88: 서버에 붙은 뒤 한 번(initServerAuthRun, onAuthChange보다 먼저) — 라이브러리가 주소의 링크를 읽은 결과대로
   const took = TMAuth.linkTook(); if (took !== null) { tmMailLink.swap = false; tmMailLink.type = took; } // 남아 있던 로그인이 끝난 것이라 링크를 썼음 → 로그인 없던 폰의 링크와 같게
-  if (tmMailLink.swap) setTimeout(() => tmLinkSwapTell(0), 8000); // 인터넷이 없어 로그인 확인을 못 해도 알림
+  if (tmMailLink.swap) setTimeout(() => tmLinkSwapTell(0), TMAuth.isLoggedIn || TMAuth.storedUid() ? 8000 : 1500); // 인터넷이 없어 로그인 확인을 못 해도 알림 · v1.90: 계정 번호만 기억한 폰은 곧바로(로그인 창이 열린 뒤)
   if (tmMailLink.type !== 'recovery') return;
   setTimeout(() => { try { // 새 비밀번호 창 — PASSWORD_RECOVERY 이벤트를 놓쳐도 여기서. 서버가 확인한 링크일 때만(예전엔 주소에 type=recovery만 있어도, 모양만 맞춘 토큰이어도 열렸음). 확인하지 못했으면 주소의 토큰을 지우지 않음 → 새로 불러오면 다시 읽음
     if (!(TMAuth.isLoggedIn && TMAuth.linkOk())) toast('재설정 링크를 확인하지 못했어요. 앱을 새로 불러와 보고, 그래도 안 되면 재설정 메일을 다시 받아 주세요', 6000);
@@ -3508,6 +3555,7 @@ function tmReportGo() { // 카카오톡 채널 열기(문의하기와 같은 주
   if (cp && cp.then) cp.then(() => { const m2 = $('report-msg'); if (m2) m2.textContent = '적을 내용을 복사했어요 — 대화창에 붙여 넣고 채워 보내 주세요'; }, () => {});
 }
 function tmReportClipShow(room, at) { // 매치 방에서 받은 상대 클립 아래 신고 줄 — 내 파일을 열면 숨김(room 없음)
+  if (!room) { try { mrFromShow(null); } catch (e) {} } /* v1.90: 올린 회원 줄도 같이 숨김(내 파일을 열거나 내 클립만 남길 때) */
   const el = $('vc-report'); if (!el) return;
   if (!room) { el.style.display = 'none'; el.innerHTML = ''; return; }
   el.innerHTML = `<span class="muted" style="font-size:12px;flex:1">상대 클립에 부적절한 장면이 있으면</span>${tmReportBtn({ where: '매치 방 클립', room, date: tmRepDate(at || Date.now()), time: tmRepTime(at || Date.now()) })}`;
@@ -3802,8 +3850,9 @@ async function tmTermsAccept() { // v1.76 C6: 확인 → user_metadata에 가입
 }
 async function tmTermsDecline() { // v1.76 C6: 동의하지 않음 → 이 폰 로그아웃(계정은 그대로 — 지우려면 다시 로그인해 [계정 삭제] 또는 카카오톡 채널)
   closeModal('auth'); ccUserSignOut = true; try { localStorage.setItem('tm-local-signout', String(Date.now())); } catch (e) {} /* v1.89: 같은 폰의 다른 탭도 이 폰에서 로그아웃한 것으로 */
-  try { await TMAuth.signOut(); try { tmAcctDataReset(); } catch (e) {} } catch (e) {} finally { ccUserSignOut = false; } /* v1.79: 앞 계정 자료 지움 */
-  toast('로그아웃했어요 — 계정을 지우려면 다시 로그인해 [계정 삭제]를 누르거나 카카오톡 채널로 요청해 주세요', 6000);
+  const slow = setTimeout(() => { try { toast('로그아웃하는 중이에요', 6000); } catch (e) {} }, 1200); /* v1.90 1회차: [로그아웃]과 같게 */
+  let told = true; try { told = await TMAuth.signOut(); try { tmAcctDataReset(); } catch (e) {} } catch (e) {} finally { clearTimeout(slow); ccUserSignOut = false; } /* v1.79: 앞 계정 자료 지움 */
+  toast('로그아웃했어요 — 계정을 지우려면 다시 로그인해 [계정 삭제]를 누르거나 카카오톡 채널로 요청해 주세요' + (told === false ? '. ' + TM_OUT_UNTOLD : ''), told === false ? 9000 : 6000); /* v1.90 */
 }
 function tmTermsDelete() { closeModal('auth'); try { acctDelEntry(); } catch (e) {} } // v1.76 C6: 동의하지 않아도 계정 삭제는 됨
 try { policyRowsInit(); } catch (e) {}
@@ -4428,7 +4477,7 @@ function renderAccountBox() { // v0.38: 프로필 모달의 서버 계정 박스
       <button class="btn outline" style="flex:1" onclick="authLogout()">로그아웃</button>
       ${on ? '<button class="btn outline" style="flex:1" onclick="acctDelOpen()">계정 삭제</button>' : ''}
     </div>
-    <div class="muted" id="pf-out-note" style="font-size:12px;margin-top:8px;line-height:1.5">${gone ? '로그아웃하면 이 폰이 계정을 잊어서 클럽캠 녹화도 할 수 없어요. 폰을 남에게 줄 때 눌러 주세요.' : '로그아웃하면 이 폰만 로그아웃돼요. 공기계 같은 다른 폰은 그대로예요.<br>폰을 잃어버렸으면 여기서 로그아웃한 뒤 [비밀번호 재설정]으로 비밀번호를 바꿔 주세요. 다른 폰은 모두 로그아웃돼요(길면 한 시간 걸려요). 잃어버린 폰에 찍어 둔 영상은 그 폰에 남아 있어요.'}</div></div>`; /* v1.89: 서버는 비밀번호를 바꾸면 바꾼 폰 말고 모든 로그인을 끝냄 */
+    <div class="muted" id="pf-out-note" style="font-size:12px;margin-top:8px;line-height:1.5">${gone ? '로그아웃하면 이 폰이 계정을 잊어서 클럽캠 녹화도 할 수 없어요. 폰을 남에게 줄 때 눌러 주세요.' : '로그아웃하면 이 앱만 로그아웃돼요. 공기계 같은 다른 폰이나 다른 브라우저(옛 주소 github.io 포함)의 로그인은 그대로예요.<br>폰을 잃어버렸으면 여기서 로그아웃한 뒤 [비밀번호 재설정]으로 비밀번호를 바꿔 주세요. 다른 폰은 모두 로그아웃돼요(길면 한 시간 걸려요). 잃어버린 폰에 찍어 둔 영상은 그 폰에 남아 있어요.'}</div></div>`; /* v1.89: 서버는 비밀번호를 바꾸면 바꾼 폰 말고 모든 로그인을 끝냄 */
 }
 function tmAcctDataReset() { /* v1.79: 이 폰에서 로그아웃하면(직접·약관 거절·계정 삭제·같은 폰의 다른 탭) 앞 계정이 서버에서 받은 것을 화면에서 지움 — 10/29 로그아웃한 화면의 지역 정복에 앞 계정이 받은 회원 이름이 남아 있었음. 서버 선수(cloud)·서버 클럽·미니게임 기록·진행 중 대진표 보기·내 전적(다음 로그인 때 enterRealMode가 그 계정 것으로 다시 채움). 진행 중인 내 대진(kdk·cw·ss)·녹화·클럽캠은 건드리지 않음. 인터넷이 끊겨 로그인이 풀린 때(onAuthChange의 localOut 아님)는 부르지 않음 — 코트에서 진행 중인 화면이 비면 안 됨 */
   const keep = new Set(); /* 진행 중인 라이브 점수판의 상대·파트너는 남김 — 지우면 마지막 포인트에서 멈춤(liveTeams가 못 찾음) */
@@ -4445,12 +4494,16 @@ function tmAcctDataReset() { /* v1.79: 이 폰에서 로그아웃하면(직접·
   try { renderClubs(); } catch (e) {} try { renderMap(); } catch (e) {} try { renderHome(); } catch (e) {} try { renderKdkHistory(); renderClubRank(); } catch (e) {}
   try { if (!kdk) renderKdk(); } catch (e) {} try { if (!cw) renderCw(); } catch (e) {} try { if (!ss) renderSs(); } catch (e) {} /* 미니게임 참가자 고르기 목록(서버 선수 이름) — 진행 중인 판은 그리지 않음(svImportPlayers와 같게, 입력 중 점수가 지워지지 않게) */
 }
-async function authLogout() {
-  if (!serverMode()) return;
+async function authLogout(mode) { /* v1.90 mode 'forget' = 더보기 › 설정 › 이 폰이 기억한 계정 지우기(로그인은 이미 풀린 폰 — 같은 길, 알림 글만 다름) */
+  if (!serverMode() || authLogout._busy) return; authLogout._busy = true; /* v1.90: 서버 답을 기다리는 동안(5초쯤까지) 두 번 누름 */
   ccUserSignOut = true; try { localStorage.setItem('tm-local-signout', String(Date.now())); } catch (e) {} // v1.57: 이 폰에서 로그아웃 — 클럽캠도 끔(같은 폰의 다른 탭도 알게)
-  try { await TMAuth.signOut(); try { tmAcctDataReset(); } catch (e) {} closeModal('profile'); toast('이 폰에서 로그아웃했어요. 다른 폰의 로그인은 그대로예요', 3500); if (!initServerAuth._wired) onAuthChange(null, null); /* v1.89: 서버에 붙기 전이면 화면·클럽캠 정리를 직접 */ openAuth('login'); } /* v1.79: 앞 계정 자료 지움 */
+  const slow = setTimeout(() => { try { toast('로그아웃하는 중이에요', 6000); } catch (e) {} }, 1200), cam = mode === 'forget' && !!ccChan; /* v1.90 · 1회차: 기억한 계정 지우기로 녹화 중인 클럽캠이 꺼지면 끄는 알림과 합침 */
+  try { const told = await TMAuth.signOut(); clearTimeout(slow); try { tmAcctDataReset(); } catch (e) {} closeModal('profile'); if (!initServerAuth._wired) onAuthChange(null, null); /* v1.89: 서버에 붙기 전이면 화면·클럽캠 정리를 직접 */
+    if (cam) for (let i = 0; i < 50 && (ccChan || onAuthChange._stopping); i++) await new Promise(r => setTimeout(r, 100)); /* 클럽캠을 끄는 알림이 이 알림을 덮지 않게 — 다 끈 뒤에(5초까지) */
+    if (mode === 'forget') toast(cam ? '클럽캠을 끄고 이 폰이 기억한 계정을 지웠어요. 찍어 둔 영상은 이 폰에 그대로 있어요' : '이 폰이 기억한 계정을 지웠어요', 5000); else toast('이 앱에서 로그아웃했어요. 다른 폰이나 다른 브라우저(옛 주소 github.io 포함)의 로그인은 그대로예요' + (told === false ? '. ' + TM_OUT_UNTOLD : ''), told === false ? 9000 : 4000); /* v1.90 서버에 못 알렸으면 한 줄 더 · 1회차: '이 폰' → '이 앱'(옛 주소·다른 브라우저의 로그인은 따로 — 12/6 점검 6번) */
+    openAuth('login'); } /* v1.79: 앞 계정 자료 지움 */
   catch (e) { toast('⚠️ ' + (e && e.message || e)); }
-  finally { ccUserSignOut = false; }
+  finally { clearTimeout(slow); ccUserSignOut = false; authLogout._busy = false; }
 }
 // ===== v1.72 계정 삭제(진짜 삭제) =====
 // 흐름: 남는 것 안내(rpc account_delete_preview, 015) → 비밀번호 다시(TMAuth.reauth) → Edge Function delete-account(TMAuth.deleteAccount)
@@ -6201,10 +6254,10 @@ async function lvRCJoin1(code, role) {
   await rcDropTopic(client, 'score:' + code);
   const chan = client.channel('score:' + code, { config: { presence: { key: role + '-' + Math.random().toString(36).slice(2, 6) }, broadcast: { self: false } } });
   if (role === 'host') {
-    chan.on('broadcast', { event: 'point' }, p => { const q = (p && p.payload) || {}; const sd = q.side; if (lvRCTake(q.id, !!(live && !live.done && (sd === 0 || sd === 1)))) livePoint(sd); else lvRCSendState(); }); /* v1.77 B5 검증: score:는 익명 공개 채널 — 쪽은 0·1만(다른 값이면 live.p·ptsTotal에 NaN·엉뚱한 칸이 생겨 점수판이 깨짐). v1.84: 번호표(id)가 있으면 같은 번호는 한 번만 — 셌다는 표시(ack)는 상태에 실림, 셀 수 없으면 막기만 */
-    chan.on('broadcast', { event: 'undo' }, p => { const q = (p && p.payload) || {}; if (lvRCTake(q.id, !!(live && !live.done && live.hist.length))) liveUndo(); else lvRCSendState(); });
-    chan.on('broadcast', { event: 'hello' }, () => lvRCSendState()); /* v1.84: 리모컨 상태만 — 워치가 몇 초마다 hello로 폰을 확인하므로 공기계 점수(score)는 다시 보내지 않음 */
-    chan.on('broadcast', { event: 'sync' }, p => lvRCSync(p && p.payload)); /* v1.84: 끊긴 사이 워치가 센 점수 맞추기 */
+    chan.on('broadcast', { event: 'point' }, p => lvRCRun(() => { const q = (p && p.payload) || {}; const sd = q.side, can = !!(live && !live.done && (sd === 0 || sd === 1)); if (lvRCWould(q.id, can) && !lvRCGate()) { lvRCSendState(); return; } if (lvRCTake(q.id, can)) livePoint(sd); else lvRCSendState(); })); /* v1.90: 셀 탭은 초당 4개(한 번에 20개)까지 — 넘으면 세지도 막지도 않음(워치가 같은 번호로 다시 보냄) */ /* v1.77 B5 검증: score:는 익명 공개 채널 — 쪽은 0·1만(다른 값이면 live.p·ptsTotal에 NaN·엉뚱한 칸이 생겨 점수판이 깨짐). v1.84: 번호표(id)가 있으면 같은 번호는 한 번만 — 셌다는 표시(ack)는 상태에 실림, 셀 수 없으면 막기만 */
+    chan.on('broadcast', { event: 'undo' }, p => lvRCRun(() => { const q = (p && p.payload) || {}, can = !!(live && !live.done && live.hist.length); if (lvRCWould(q.id, can) && !lvRCGate()) { lvRCSendState(); return; } if (lvRCTake(q.id, can)) liveUndo(); else lvRCSendState(); }));
+    chan.on('broadcast', { event: 'hello' }, () => lvRCRun(lvRCSendState)); /* v1.84: 리모컨 상태만 — 워치가 몇 초마다 hello로 폰을 확인하므로 공기계 점수(score)는 다시 보내지 않음 */
+    chan.on('broadcast', { event: 'sync' }, p => lvRCRun(() => lvRCSync(p && p.payload))); /* v1.84: 끊긴 사이 워치가 센 점수 맞추기 */
   } else {
     chan.on('broadcast', { event: 'state' }, p => lvRCRemoteState(p.payload));
   }
@@ -6262,7 +6315,7 @@ function lvRCPairOpen() {
 function lvRCPairInput(el) { const v = String(el.value || '').replace(/\D/g, '').slice(0, 6); if (el.value !== v) el.value = v; if (v.length === 6 && !lvPairBusy) lvRCPair(); }
 function lvRCPairTry(client, n, code, ms) { // 번호 n의 워치에 코드를 보내고 답(paired)을 기다림 — 들어간 뒤 바로·1.5초마다 다시, ms 안에 답 없으면 false
   return new Promise((res) => {
-    const id = 'p' + Math.random().toString(36).slice(2, 10);
+    const id = 'p' + tmRandCode('abcdefghijklmnopqrstuvwxyz0123456789', 8); /* v1.90 */
     let ch = null, done = false, iv = null;
     const t = setTimeout(() => fin(false), ms);
     function fin(v) {
@@ -6331,7 +6384,7 @@ function cvRenderScore() { // 뷰어 안 점수판 갱신 (v0.72)
 }
 function lvRCRemoteJoin() {
   const c = ($('lvrc-code-in').value || '').trim().toUpperCase();
-  if (c.length !== 6) { toast('리모컨 코드 6자리를 입력해 주세요'); return; }
+  if (!/^[A-Z0-9]{6}$/.test(c)) { toast('리모컨 코드 6자리를 입력해 주세요'); return; } /* v1.90: 채널 이름에 들어가므로 영문 대문자·숫자 6자리만 */
   lvRCJoin(c, 'remote').catch(e => toast('입장 실패: ' + lvRCErrText(e)));
 }
 function lvRCPoint(side) {
@@ -6359,6 +6412,32 @@ function lvRCPushState() {
 // 끊긴 사이 워치가 센 것은 sync = { id, ids, mid, why, from, to } — 폰의 지금 점수 열쇠(lvRCKey)가 from과 같을 때만 to로 바꿈(그사이 폰이 바뀌었으면 상태만 보내 워치가 다시 판단).
 // ids는 그 sync에 담긴 탭 번호 — 바꾸지 못해도 막아 둠(늦게 도착해 두 번 세지지 않게), 바꾸면 받음 표시. 옛 리모컨(번호 없음)은 예전 그대로.
 const lvRCSeen = new Map(); let lvRCAcks = []; /* 번호 → 1 막음(아직 안 셈) · 2 셈. 최근 600개 */
+/* v1.90 score:는 익명 공개 채널(코드 6자리를 아는 누구나 보냄 — 12/6 점검 H8-1: sync 한 번에 41칸·이어지는지 안 봄·기록 상한 없음·메시지마다 말·화면·다시 보내기)
+   ① 되돌리기 기록(live.hist)·태그 칸(live.tags)은 최근 LV_HIST_MAX칸만 — 실제 경기는 많아야 500점 안쪽, 넘으면 가장 옛 칸부터 버림(되돌리기는 그만큼만)
+   ② 점수를 바꾸는 원격 메시지(point·undo·sync)는 초당 LV_RC_RATE개, 한 번에 LV_RC_BURST개까지 — 넘는 것은 세지 않음(번호도 막지 않음 — 워치가 같은 번호로 다시 보내거나 맞추기로). 틀린 메시지는 수에 안 듦
+   ③ 원격 메시지가 부른 화면 그리기·상태 답은 0.15초에 한 번(처음 것은 바로, 그 사이 것은 0.15초 뒤 한 번 — 그때의 최신 상태). 점수 콜 소리는 그대로 바로. 내 폰에서 누른 것은 예전 그대로 바로 */
+const LV_HIST_MAX = 1000, LV_RC_RATE = 4, LV_RC_BURST = 20, LV_RC_GAP = 150;
+let lvRCTok = LV_RC_BURST, lvRCTokAt = 0, lvRCIn = 0, lvRCStAt = 0, lvRCStT = 0, lvRndAt = 0, lvRndT = 0;
+function lvHistTrim() { if (!live) return; if (Array.isArray(live.hist) && live.hist.length > LV_HIST_MAX) live.hist.splice(0, live.hist.length - LV_HIST_MAX); if (Array.isArray(live.tags) && live.tags.length > LV_HIST_MAX) live.tags.splice(0, live.tags.length - LV_HIST_MAX); }
+function lvRCGate() { const t = Date.now(), d = t - lvRCTokAt; lvRCTokAt = t; if (d > 0) lvRCTok = Math.min(LV_RC_BURST, lvRCTok + d * LV_RC_RATE / 1000); if (lvRCTok < 1) return false; lvRCTok -= 1; return true; } /* 시계가 뒤로 가면 채우지 않음 */
+function lvRCWould(id, can) { return !!can && (id == null || (lvRCIdOk(id) && !lvRCSeen.has(id))); } /* lvRCTake가 이 탭을 지금 셀지(표시는 안 함) */
+function lvRCRun(fn) { lvRCIn++; try { fn(); } finally { lvRCIn--; } } /* 원격 메시지 처리 — 이 안의 renderLive·lvRCSendState는 묶음 */
+function lvRndHold() { /* renderLive 첫 줄: 원격 메시지 안에서 0.15초 안에 또 그리면 미루고 한 번만(그때의 점수). 끝난 경기 화면은 바로 */
+  if (!lvRCIn || !live || live.done) return false;
+  if (lvRndT) return true;
+  const w = LV_RC_GAP - (Date.now() - lvRndAt);
+  if (w <= 0 || w > LV_RC_GAP) { lvRndAt = Date.now(); return false; }
+  const L = live; lvRndT = setTimeout(() => { lvRndT = 0; lvRndAt = Date.now(); if (live === L) renderLive(); }, w);
+  return true;
+}
+function lvRCNext(s, side) { /* 한 점 뒤 점수(열쇠 칸 sets·g·p·tb만) — livePoint·r.html applyPoint·Engine.kt applyPoint와 같은 규칙, 이 경기 방식(live.gT·noAd)으로 */
+  const gT = live.gT || 6, o = 1 - side, sets = s.sets.map(x => [x[0], x[1]]), g = [s.g[0], s.g[1]], p = [s.p[0], s.p[1]]; let tb = !!s.tb;
+  p[side]++;
+  if (tb) { if (p[side] >= 7 && p[side] - p[o] >= 2) { const st = [0, 0]; st[side] = gT + 1; st[o] = gT; sets.push(st); g[0] = g[1] = p[0] = p[1] = 0; tb = false; } }
+  else if (p[side] >= 4 && (live.noAd ? true : p[side] - p[o] >= 2)) { g[side]++; p[0] = p[1] = 0; if (g[side] >= gT && g[side] - g[o] >= 2) { sets.push([g[0], g[1]]); g[0] = g[1] = 0; } else if (g[0] === gT && g[1] === gT) tb = true; }
+  return { sets, g, p, tb };
+}
+function lvRCStepSide(a, b) { if (!a || !b || a.done) return -1; const k = lvRCKeyOf(b); return lvRCKeyOf(lvRCNext(a, 0)) === k ? 0 : lvRCKeyOf(lvRCNext(a, 1)) === k ? 1 : -1; } /* b가 a(lvRCSyncTo 모양)에서 딱 한 점 뒤면 딴 쪽 0·1, 아니면 -1 */
 function lvRCIdOk(id) { return typeof id === 'string' && /^[A-Za-z0-9._-]{1,24}$/.test(id); }
 function lvRCMark(id, done) {
   if (!lvRCIdOk(id)) return;
@@ -6385,7 +6464,13 @@ function lvRCKeyOf(o) { return [o.sets.map(s => s[0] + '-' + s[1]).join(' '), o.
 function lvRCKey() { return live ? lvRCKeyOf(live) : ''; }
 let lvRCSeq = 0; /* 상태 번호(q) — 워치가 늦게 도착한 옛 상태를 버림 */
 function lvRCSendState() {
+  if (lvRCIn) { /* v1.90: 원격 메시지에 대한 답은 0.15초에 한 번 — 그 사이 것은 0.15초 뒤 한 번(그때의 점수·받음 표시) */
+    if (lvRCStT) return;
+    const w = LV_RC_GAP - (Date.now() - lvRCStAt);
+    if (w > 0 && w <= LV_RC_GAP) { lvRCStT = setTimeout(() => { lvRCStT = 0; lvRCSendState(); }, w); return; }
+  }
   if (!lvRC || lvRC.role !== 'host' || !lvRC.chan || !live) return;
+  if (lvRCStT) { clearTimeout(lvRCStT); lvRCStT = 0; } lvRCStAt = Date.now(); /* v1.90: 지금 보내는 것이 최신 */
   if (!live.mid) live.mid = lvRCNewMid();
   const d = live.done ? ['✓', '✓'] : liveDisp();
   lvRC.chan.send({ type: 'broadcast', event: 'state', payload: {
@@ -6437,21 +6522,28 @@ function lvRCSync(q) {
   let chain = Array.isArray(q.chain) && q.chain.length >= 1 && q.chain.length <= 41 ? q.chain.map(lvRCSyncTo) : [];
   if (!chain.length || chain.some(c => !c) || lvRCKeyOf(chain[chain.length - 1]) !== tk) chain = [t];
   const keys = chain.map(lvRCKeyOf);
-  let steps = null, popped = 0;
+  let steps = null, popped = 0, anc = -1, back = 0; /* v1.90: 이어지는 자리(anc)·되감을 칸 수(back)를 먼저 찾고, 검사를 통과한 뒤에만 바꿈 */
   const at = keys.lastIndexOf(cur);
-  if (at >= 0) steps = chain.slice(at + 1); /* 폰 지금 점수에서 이어짐 → 그 뒤 점수들을 한 칸씩 */
-  else for (let d = 1; d <= Math.min(40, live.hist.length) && !steps; d++) { /* 워치가 폰 기록보다 앞으로 되돌림 → 폰 기록에서 만나는 곳까지 되돌린 뒤 이어서(liveUndo처럼, 태그도) */
+  if (at >= 0) anc = at; /* 폰 지금 점수에서 이어짐 → 그 뒤 점수들을 한 칸씩 */
+  else for (let d = 1; d <= Math.min(40, live.hist.length) && anc < 0; d++) { /* 워치가 폰 기록보다 앞으로 되돌림 → 폰 기록에서 만나는 곳까지 되돌린 뒤 이어서(liveUndo처럼, 태그도) */
     const j = keys.lastIndexOf(lvRCKeyOf(JSON.parse(live.hist[live.hist.length - d])));
-    if (j >= 0) { for (let k = 0; k < d; k++) { Object.assign(live, JSON.parse(live.hist.pop())); if (live.tags && live.tags.length) live.tags.pop(); } popped = d; steps = chain.slice(j + 1); }
+    if (j >= 0) { anc = j; back = d; } /* v1.90: 되감기는 검사 뒤에 */
   }
-  if (!steps) steps = [t];
+  if (anc >= 0) { /* v1.90: 한 점씩 넣는 칸은 하나하나 앞 칸에서 딱 한 점 뒤여야(r.html·워치 앱 applyPoint와 같은 규칙) — 아니면 한 점씩 넣지 않음(되감지도 않음). 이어지는 자리 앞 칸은 넣지 않으니 보지 않음 */
+    steps = chain.slice(anc + 1);
+    for (let i = 0, a = chain[anc]; i < steps.length; a = steps[i++]) if ((steps[i].side = lvRCStepSide(a, steps[i])) < 0) { steps = null; break; }
+  }
+  if (!steps) { steps = [t]; back = 0; t.side = -1; } /* 이어지는 자리 없음·한 점씩 이어지지 않음 — 예전처럼 to 한 칸(딴 쪽·총 포인트는 워치 숫자로). 거절하지 않음: 워치 기억에는 폰에 맞춘 이음매가 있을 수 있고(12/6 검토), 한 칸 건너뛰기는 chain 없이도 되므로 거절해도 막는 것이 없음 */
+  if (!lvRCGate()) { lvRCSendState(); return; } /* v1.90: 초당 4개 넘음 — 세지 않음(받음·거절 없이, 워치가 다시 보냄) */
+  for (let k = 0; k < back; k++) { Object.assign(live, JSON.parse(live.hist.pop())); if (live.tags && live.tags.length) live.tags.pop(); } popped = back; /* 워치가 폰 기록보다 앞으로 되돌림 → 만나는 곳까지(liveUndo처럼, 태그도) */
   for (const s of steps) {
-    const side = s.pt && s.pt[0] > live.ptsTotal[0] ? 0 : s.pt && s.pt[1] > live.ptsTotal[1] ? 1 : null;
+    const side = s.side === 0 || s.side === 1 ? s.side : s.pt && s.pt[0] > live.ptsTotal[0] ? 0 : s.pt && s.pt[1] > live.ptsTotal[1] ? 1 : null; /* v1.90: 한 점씩 넣는 칸은 딴 쪽을 점수로 앎 */
     live.hist.push(JSON.stringify({ sets: live.sets, g: live.g, p: live.p, tb: live.tb, ptsTotal: live.ptsTotal, srv: live.srv || 0, fault: live.fault || 0 }));
     live.tags.push({ side, tag: null, sync: true });
     live.sets = s.sets; live.g = s.g; live.p = s.p; live.tb = s.tb; live.srv = s.srv; live.fault = 0;
-    if (s.pt) live.ptsTotal = s.pt;
+    if (s.side === 0 || s.side === 1) { const pt = live.ptsTotal.slice(); pt[s.side]++; live.ptsTotal = pt; } else if (s.pt) live.ptsTotal = s.pt; /* v1.90: 한 점씩 넣는 칸은 총 포인트도 한 점씩(워치가 보낸 숫자는 한 칸짜리 맞추기에만) */
   }
+  lvHistTrim(); /* v1.90 */
   lvRCMark(q.id, true); ids.forEach(x => lvRCMark(x, true));
   const myS = live.sets.filter(s => s[0] > s[1]).length, opS = live.sets.length - myS, sNeed = live.sNeed || 2;
   const fin = steps.length > 0 && (myS === sNeed || opS === sNeed);
@@ -6796,6 +6888,7 @@ function liveSetChips() {
   return live.sets.length ? live.sets.map(s => `<span class="set-chip">${s[0]}-${s[1]}</span>`).join('') : '<span class="muted">아직 없음</span>';
 }
 function renderLive() {
+  if (lvRndHold()) return; /* v1.90: 원격 메시지가 부른 그리기는 0.15초에 한 번 */
   const body = $('live-body');
   if (lvRC && lvRC.role === 'remote') { lvRCRenderRemote(body); return; }
   if (!live) {
@@ -6885,6 +6978,7 @@ function livePoint(side, sayPre) { /* v1.82: sayPre = 점수 콜 앞에 붙일 �
   if (!live || live.done) return;
   live.hist.push(JSON.stringify({ sets: live.sets, g: live.g, p: live.p, tb: live.tb, ptsTotal: live.ptsTotal, srv: live.srv || 0, fault: live.fault || 0 })); /* v1.82: 되돌리기가 서브 쪽·첫 폴트 표시도 되돌림 */
   live.tags.push({ side, tag: null }); // 🏷️ 포인트 태그 슬롯
+  lvHistTrim(); /* v1.90: 기록은 최근 LV_HIST_MAX칸만(원격 point도 이 길) */
   const o = 1 - side;
   const before = { g: live.g.slice(), sets: live.sets.length, tb: live.tb };
   live.fault = 0;
@@ -8332,7 +8426,7 @@ function kdkKeyOf(n) { return n === 12 ? ($('kdk-court') ? $('kdk-court').value 
 function kdkSeedSlots(n) { const s = KDK_SEEDS[kdkKeyOf(n)]; return s ? s.split('·').map(kdkIdx) : []; }
 function kdkDraw(k) { if (!kdkRand.has(k)) kdkRand.set(k, Math.random()); return kdkRand.get(k); }
 function kdkSeedTag(name, seedNames) { // v1.65 대진표·순위표 이름 옆 작은 [고수] 표시
-  return Array.isArray(seedNames) && seedNames.includes(name) ? '<span style="display:inline-block;margin-left:3px;padding:0 5px;border-radius:8px;background:#2f9e5f;color:#fff;font-size:10.5px;font-weight:700;line-height:1.55;vertical-align:1px">고수</span>' : '';
+  return (seedNames instanceof Set ? seedNames.has(name) : Array.isArray(seedNames) && seedNames.includes(name)) ? '<span style="display:inline-block;margin-left:3px;padding:0 5px;border-radius:8px;background:#2f9e5f;color:#fff;font-size:10.5px;font-weight:700;line-height:1.55;vertical-align:1px">고수</span>' : '';
 }
 function kdkNameSeed(name, seedNames) { // 이름 + [고수]를 한 덩어리로 (줄이 바뀌어도 떨어지지 않게)
   const tag = kdkSeedTag(name, seedNames);
@@ -8936,48 +9030,122 @@ async function boardsInit() { // 로그인·클럽 로드 뒤
   try {
     if (boardsChan) { try { await boardsChan.unsubscribe(); } catch (e) {} boardsChan = null; }
     boardsChan = svClient().channel('boards:' + club)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'club_boards', filter: 'club=eq.' + club }, () => boardsLoad())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'club_boards', filter: 'club=eq.' + club }, (p) => boardsKick(p)) /* v1.90 알림이 몰려도 다시 읽기는 한 번에 하나 */
       .subscribe();
   } catch (e) {}
   if (boardsTimer) clearInterval(boardsTimer);
   boardsTimer = setInterval(() => { if (document.visibilityState === 'visible') boardsLoad(); }, 30000);
 }
+/* v1.90 실시간 알림으로 다시 읽기 — 호스트가 점수를 넣을 때마다·회원이 큰 판을 계속 고칠 때 알림이 몰려도 읽기는 한 번에 하나.
+   읽는 중이나 읽은 뒤 2.5초 안에 온 알림은 모아서 한 번만 더 읽음(조용할 때 온 알림은 바로 읽음). 30초 다시 읽기(boardsInit)는 그대로.
+   보고 있지 않은 판이 지워진 알림·차단한 회원 판의 알림(어차피 안 보임)은 다시 읽지 않음 */
+const BOARDS_GAP = 2500;
+let boardsLive = 0, boardsBusyAt = 0, boardsDoneAt = 0, boardsNextT = null, boardsSeq = 0, boardsCost = 0; // boardsCost = 마지막 그리기에 든 시간(ms) · boardsLive = 아직 안 끝난 가장 새 읽기 번호(0 = 없음) — 버릴 옛 읽기가 멈춰 있어도 바쁨으로 치지 않음
+function boardsKick(p) {
+  try {
+    const ev = p && p.eventType, row = p && (ev === 'DELETE' ? p.old : p.new), id = row && row.id != null ? String(row.id) : '';
+    if (ev === 'DELETE' && id && !boardsList.some(b => b && String(b.id) === id)) return;
+    if ((ev === 'INSERT' || ev === 'UPDATE') && row && row.host && tmBlkHas(row.host)) return;
+    if (boardsNextT) return; // 한 번 더 읽기가 이미 잡혀 있음
+    const busy = boardsLive > 0 && Date.now() - boardsBusyAt < 15000; // 15초 넘게 안 끝난 읽기는 기다리지 않음
+    const gap = Math.max(BOARDS_GAP, Math.min(20000, boardsCost * 12)); // 그리기가 무거웠으면(화면에 보이는 큰 판을 다시 만듦) 간격을 늘려 멈춰 있는 시간이 1/13을 넘지 않게
+    const wait = busy ? gap : Math.max(0, boardsDoneAt + gap - Date.now());
+    if (!wait) { boardsLoad(); return; }
+    boardsNextT = setTimeout(() => { boardsNextT = null; boardsKick(); }, wait);
+  } catch (e) {}
+}
+function boardsCostAt(t0) { // 그리기에 든 시간 — 화면에 다시 그린 뒤까지(보이는 탭이면 다음 그림 한 장 뒤) 잼
+  try { const done = () => { boardsCost = performance.now() - t0; }; if (document.visibilityState === 'visible' && typeof requestAnimationFrame === 'function') requestAnimationFrame(() => setTimeout(done, 0)); else setTimeout(done, 0); } catch (e) {}
+}
 async function boardsLoad() {
   if (typeof svLogged !== 'function' || !svLogged()) return;
   const club = (typeof myClub === 'function' && myClub() && myClub().name) || '';
   if (!club) return;
+  const seq = ++boardsSeq; boardsLive = seq; boardsBusyAt = Date.now(); /* v1.90 */
   try {
     const since = new Date(Date.now() - 12 * 3600 * 1000).toISOString();
     const { data, error } = await svClient().from('club_boards').select('id, kind, title, state, status, host, host_name, updated_at')
       .eq('club', club).eq('status', 'live').gte('updated_at', since).order('updated_at', { ascending: false }).limit(6);
     if (error) throw error;
+    if (seq !== boardsSeq || !svLogged() || ((typeof myClub === 'function' && myClub() && myClub().name) || '') !== club) return; /* v1.90 그사이 더 새 읽기가 시작됐거나 클럽·로그인이 바뀜 — 늦게 온 옛 결과는 버림 */
     boardsList = (data || []).filter(b => b && b.state && typeof b.state === 'object');
-    boardsRender();
-  } catch (e) { /* 보조 기능 */ }
+    const t0 = performance.now(); boardsRender(); boardsCostAt(t0); /* v1.90 그리기 시간 → 다음 알림 간격 */
+  } catch (e) { /* 보조 기능 */ } finally { if (boardsLive === seq) { boardsLive = 0; boardsDoneAt = Date.now(); } } /* v1.90 가장 새 읽기가 끝났을 때만 */
 }
 function boardsRender() {
   const el = $('club-live-boards'); if (!el) return;
   const me = kdkMyUid();
   const list = boardsList.filter(b => b.host !== me && !tmBlkHas(b.host)); // 내 보드는 아래 미니게임 카드에서 편집 중 · v1.77 차단: 차단한 회원이 연 보드는 숨김
-  if (!list.length) { el.innerHTML = ''; try { uiTidy(); } catch (e) {} return; }
+  if (!list.length) { el.innerHTML = ''; boardsPaint._m = null; try { uiTidy(); } catch (e) {} return; } /* v1.90 붙여 둔 카드 기억도 비움 */
   const ago = t => { const m = Math.max(0, Math.round((Date.now() - new Date(t).getTime()) / 60000)); return m < 1 ? '방금' : m < 60 ? m + '분 전' : Math.round(m / 60) + '시간 전'; };
-  el.innerHTML = list.map(b => {
+  const cards = list.map(b => { /* v1.90 카드 글은 v1.89와 같음 — 화면에 붙이기는 boardsPaint(바뀐 카드만 새로 만듦) */
     let body = '';
     try {
       if (b.kind === 'kdk') body = boardHtmlKdk(b.state);
       else if (b.kind === 'cw') body = boardHtmlCw(b.state);
       else body = boardHtmlSs(b.state);
     } catch (e) { body = '<div class="muted">표시 오류</div>'; }
-    return `<div class="card" style="border-left:3px solid var(--court, #1b7a43)">
+    if (body.length > BOARD_CAP.html) body = BOARD_BIG; /* v1.90 그린 글이 너무 길면(게임·이름이 아주 많음) 한 줄 — 카드 여섯을 다 다시 만들어도 짧게 */
+    const rep = `${tmReportBtn({ where: '지금 진행 중인 경기', club: (typeof myClub === 'function' && myClub() && myClub().name) || '', title: b.title, host: b.host_name || '', date: tmRepDate(b.updated_at), users: b.host ? [{ uid: b.host, nick: b.host_name || '진행한 회원' }] : [] })}${b.host && svLogged() ? tmUserBtn([{ uid: b.host, nick: b.host_name || '진행한 회원' }], '차단', 'tag-btn tm-blk-btn', '지금 진행 중인 경기') : ''}`; /* v1.90 [신고]·[차단]은 v1.89처럼 그릴 때마다 새 번호(최근 400개만 기억됨) */
+    const html = `<div class="card" style="border-left:3px solid var(--court, #1b7a43)">
       <div class="row"><b>🟢 ${esc(b.title)}</b><span class="muted" style="font-size:12px">진행: ${esc(b.host_name || '')} · ${ago(b.updated_at)}</span></div>
       ${body}
-      <div class="tm-rep-line">${tmReportBtn({ where: '지금 진행 중인 경기', club: (typeof myClub === 'function' && myClub() && myClub().name) || '', title: b.title, host: b.host_name || '', date: tmRepDate(b.updated_at), users: b.host ? [{ uid: b.host, nick: b.host_name || '진행한 회원' }] : [] })}${b.host && svLogged() ? tmUserBtn([{ uid: b.host, nick: b.host_name || '진행한 회원' }], '차단', 'tag-btn tm-blk-btn', '지금 진행 중인 경기') : ''}</div><!-- v1.77: 신고 · 차단(진행한 회원 → 회원 창) -->
+      <div class="tm-rep-line">${rep}</div><!-- v1.77: 신고 · 차단(진행한 회원 → 회원 창) -->
     </div>`;
-  }).join('');
+    return { id: b.id, rep, html };
+  });
+  boardsPaint(el, cards);
+}
+/* v1.90 카드 붙이기 — 카드 글(제목·진행·시간·판)이 앞에 붙인 같은 id 카드와 한 글자까지 같으면 그 카드를 그대로 두고 [신고]·[차단] 줄만 새로 넣음, 다른 카드만 새로 만들어 그 자리에 넣음(안 바뀐 카드는 화면에서 빼지 않음).
+   큰 판을 30초 다시 읽기·알림마다 통째로 다시 만들지 않게(예전엔 카드 여섯을 매번 다시 만듦). 같은지는 updated_at이 아니라 그린 글로 봄 — 탈퇴(015)는 서버가 updated_at을 안 바꾸고 판 속 이름을 바꿈.
+   새 카드는 화면 칸과 같은 div 안에서 읽으므로 v1.89와 같은 모양 · 카드가 하나로 안 읽히면 v1.89처럼 통째로 */
+function boardsPaint(el, cards) {
+  const old = boardsPaint._m || new Map(), next = new Map(), nodes = [];
+  for (const c of cards) {
+    const id = c.id != null ? String(c.id) : '', i = c.html.lastIndexOf(c.rep), key = i < 0 ? c.html : c.html.slice(0, i) + c.html.slice(i + c.rep.length), o = id ? old.get(id) : null;
+    let n = null;
+    if (o && o.k === key && o.n.parentNode === el && !nodes.includes(o.n)) { const r = o.n.querySelector('.tm-rep-line'); if (r) { r.innerHTML = c.rep; n = o.n; } }
+    if (!n) {
+      const d = document.createElement('div'); d.innerHTML = c.html; n = d.firstElementChild;
+      if (!n || d.childNodes.length !== 1) { el.innerHTML = cards.map(x => x.html).join(''); boardsPaint._m = null; return; }
+    }
+    nodes.push(n); if (id && !next.has(id)) next.set(id, { k: key, n });
+  }
+  boardsPaint._m = next;
+  const keep = new Set(nodes); /* 빠진 카드만 빼고 새 카드·자리가 바뀐 카드만 넣음 — 카드를 다 빼고 다시 넣으면 안 바뀐 큰 카드까지 화면 배치를 처음부터 다시 함 */
+  for (let k = el.lastChild; k; ) { const p = k.previousSibling; if (!keep.has(k)) el.removeChild(k); k = p; }
+  nodes.forEach((n, j) => { const at = el.childNodes[j] || null; if (at !== n) el.insertBefore(n, at); });
+}
+/* v1.90 진행 중 경기판 크기 한도 — 판(state)은 같은 클럽 회원 누구나 저장하고 서버는 256KB까지만 봄. 진짜 판(개인전 5~12명·게임 5~12개, 청백전·단식 대전 수십 명·게임)보다 훨씬 넉넉하게.
+   넘으면 판 전체 대신 한 줄(일부만 그리면 틀린 판처럼 보임). 이름 길이도 봄 — 긴 이름 하나를 게임마다 되풀이하면 그릴 글이 수백 MB가 됨. 검사는 길이부터(큰 배열을 끝까지 훑지 않음).
+   html = 판 하나의 그린 글 한도 — 개인전은 1만 자 안팎, 청백전·단식 대전은 게임 30개에 약 1만 자. 이름 20자로 게임 약 100개, 이름 4자면 약 140개까지 그림(클럽 화면에서 보이는 큰 판 여섯을 다시 그리는 시간도 생각함). 아래쪽 어림(boardEst)만으로 넘으면 글을 만들어 보지 않고, 만든 글이 넘으면 boardsRender가 한 줄로 */
+const BOARD_CAP = { list: 64, games: 300, side: 2, name: 100, html: 32000 };
+const BOARD_BIG = '<div class="muted" style="font-size:12.5px;margin:4px 0">이 경기판은 너무 커서 보여 줄 수 없어요</div>';
+function boardTooBig(kind, st) {
+  const C = BOARD_CAP, arr = v => (Array.isArray(v) ? v : []), many = v => arr(v).length > C.list, long = v => v != null && String(v).length > C.name;
+  const games = arr(st.games);
+  if (games.length > C.games) return true;
+  if (kind === 'kdk') { if (many(st.names) || many(st.seedNames) || arr(st.names).some(long) || games.some(g => g && (arr(g.a).length > C.side || arr(g.b).length > C.side))) return true; }
+  else if (kind === 'cw') { if (many(st.blue) || many(st.white) || arr(st.blue).some(long) || arr(st.white).some(long) || games.some(g => g && (arr(g.bp).length > C.side || arr(g.wp).length > C.side || arr(g.bp).some(long) || arr(g.wp).some(long)))) return true; }
+  else if (many(st.names) || arr(st.names).some(long) || games.some(g => g && (long(g.p1) || long(g.p2)))) return true;
+  return boardEst(kind, st, games) > C.html; // 그린 글이 한도를 넘을 게 뻔하면 만들어 보지 않음(카드 여섯을 다시 그려도 큰 글을 만들지 않게)
+}
+/* v1.90 그릴 글 길이의 아래쪽 어림 — 게임 줄마다 150자 + 게임 속 이름 글자(esc 뒤, 개인전 고수 표시 포함)만 셈. 진짜 글은 늘 이보다 길어서(게임 줄 약 200자, 이름 줄·순위표는 안 셈)
+   어림이 한도를 넘으면 진짜 글도 넘음 — 한도 안의 판을 잘못 줄이지 않음. 구조 한도 뒤에 부르므로 셀 것은 게임 300개·이름 64개까지 */
+function boardEst(kind, st, games) {
+  const arr = v => (Array.isArray(v) ? v : []), lens = new Map(), L = v => { const k = String(v); let n = lens.get(k); if (n === undefined) { n = esc(k).length; lens.set(k, n); } return n; };
+  let n = 0;
+  if (kind === 'kdk') {
+    const seeds = new Set(arr(st.seedNames).map(String)), tag = kdkNameSeed('', new Set([''])).length, w = arr(st.names).map(x => { const s = String(x); return L(s) + (seeds.has(s) ? tag : 0); });
+    games.forEach(g => { if (!g) return; n += 150; [arr(g.a), arr(g.b)].forEach(s => s.forEach(i => { if (Number.isInteger(i) && i >= 0 && i < w.length) n += w[i]; })); });
+  } else if (kind === 'cw') games.forEach(g => { if (!g) return; n += 150; [arr(g.bp), arr(g.wp)].forEach(s => s.forEach(x => { if (x) n += L(x); })); });
+  else games.forEach(g => { if (!g) return; n += 150 + L(g.p1 || '?') + L(g.p2 || '?'); });
+  return n;
 }
 function boardHtmlKdk(st) {
+  if (boardTooBig('kdk', st)) return BOARD_BIG; /* v1.90 */
   const names = (st.names || []).map(String), games = st.games || [];
-  const seeds = Array.isArray(st.seedNames) ? st.seedNames.map(String) : []; /* v1.65 회원 보기에도 고수 표시 */
+  const seeds = new Set(Array.isArray(st.seedNames) ? st.seedNames.map(String) : []); /* v1.65 회원 보기에도 고수 표시 · v1.90: 이름마다 명단 전체를 훑지 않게 Set으로 한 번(kdkSeedTag가 Set도 받음) */
   const rows = names.map((name, idx) => ({ name, idx, w: 0, p: 0, gf: 0, ga: 0 }));
   const at = (i) => (Number.isInteger(i) && i >= 0 && i < rows.length ? rows[i] : null); /* v1.77 B5 검증: 보드 state는 같은 클럽 회원 누구나 씀 — 번호는 정수만('__proto__' 번호면 Array.prototype에 글자 점수가 붙던 것), 점수는 숫자로 */
   games.forEach(g => { if (!g || g.sa == null || g.sb == null) return; const sa = Number(g.sa) || 0, sb = Number(g.sb) || 0, aw = sa > sb; (Array.isArray(g.a) ? g.a : []).forEach(i => { const r = at(i); if (r) { r.gf += sa; r.ga += sb; r.p++; if (aw) r.w++; } }); (Array.isArray(g.b) ? g.b : []).forEach(i => { const r = at(i); if (r) { r.gf += sb; r.ga += sa; r.p++; if (!aw) r.w++; } }); });
@@ -8989,6 +9157,7 @@ function boardHtmlKdk(st) {
     <table style="width:100%;margin-top:6px;font-size:12.5px"><thead><tr><th>순위</th><th style="text-align:left">이름</th><th>승</th><th>득실</th></tr></thead><tbody>${rows.map((r, i) => `<tr style="${r.name === realName(ME.name) ? 'background:rgba(47,158,95,.12)' : ''}"><td>${i + 1}</td><td style="text-align:left">${esc(kdkLabel(r.idx))} ${esc(r.name)}${kdkSeedTag(r.name, seeds)}</td><td>${r.w}</td><td>${r.gf - r.ga > 0 ? '+' : ''}${r.gf - r.ga}</td></tr>`).join('')}</tbody></table>`;
 }
 function boardHtmlCw(st) {
+  if (boardTooBig('cw', st)) return BOARD_BIG; /* v1.90 */
   const games = st.games || []; let bw = 0, ww = 0;
   games.forEach(g => { if (g.sb == null) return; if (g.sb > g.sw) bw++; else ww++; });
   return `<div style="font-size:12.5px;margin:4px 0"><b style="color:#2b6cb0">🔵 청</b> ${(st.blue || []).map(esc).join(', ')}<br><b>⚪ 백</b> ${(st.white || []).map(esc).join(', ')}</div>
@@ -8996,6 +9165,7 @@ function boardHtmlCw(st) {
     <div style="font-size:12.5px">${games.map((g, gi) => `<div class="row" style="padding:3px 0;border-top:1px dashed var(--line)"><span class="badge ${g.sb != null ? '' : 'gray'}" style="margin-right:6px">게임${gi + 1}</span><span style="flex:1">${(g.bp || []).filter(Boolean).map(esc).join('·') || '?'} <span class="muted">vs</span> ${(g.wp || []).filter(Boolean).map(esc).join('·') || '?'}</span><b>${g.sb != null ? esc(g.sb + ' : ' + g.sw) : '—'}</b></div>`).join('')}</div>`;
 }
 function boardHtmlSs(st) {
+  if (boardTooBig('ss', st)) return BOARD_BIG; /* v1.90 */
   const games = st.games || []; const stat = Object.create(null); /* v1.77 B5 검증: 이름 키가 '__proto__'여도 Object.prototype에 글자 점수가 붙지 않게(보드 state는 같은 클럽 회원 누구나 씀) · 점수는 숫자로 */
   (st.names || []).forEach(n => stat[n] = { name: n, w: 0, l: 0, gf: 0, ga: 0 });
   games.forEach(g => { if (!g || g.s1 == null || !g.p1 || !g.p2 || !stat[g.p1] || !stat[g.p2]) return; const s1 = Number(g.s1) || 0, s2 = Number(g.s2) || 0; stat[g.p1].gf += s1; stat[g.p1].ga += s2; stat[g.p2].gf += s2; stat[g.p2].ga += s1; if (s1 > s2) { stat[g.p1].w++; stat[g.p2].l++; } else { stat[g.p2].w++; stat[g.p1].l++; } });
@@ -9831,7 +10001,7 @@ async function adminTouch() {
   try {
     if (!serverMode() || !TMAuth.isLoggedIn) return;
     if (Date.now() - adminTouched > 600000) { adminTouched = Date.now(); svClient().rpc('touch_visit', { p_ua: navigator.userAgent.slice(0, 200), p_ver: APP_VERSION + adminAppMark() }).then(() => {}, () => {}); } /* 접속 기록(10분에 한 번만) · v1.81: 플레이 앱이면 ' 앱' */
-    const { data } = await svClient().rpc('is_admin'); adminIs = data === true;
+    const aUid = (TMAuth.session && TMAuth.session.user && TMAuth.session.user.id) || ''; const { data } = await svClient().rpc('is_admin'); adminIs = data === true; adminTouch.uid = aUid; try { ccAcctLine(); } catch (e) {} /* v1.90 클럽캠 계정 줄 · 1회차 검토: 이 답이 어느 계정 것인지(물을 때의 계정 — 계정 줄의 운영자 말은 같은 계정일 때만) */
     const row = $('admin-row'); if (row) row.style.display = adminIs ? '' : 'none';
   } catch (e) {}
 }
@@ -13723,10 +13893,18 @@ function mrNoticeShow() { // 카메라를 켤 때: 버튼 아래 안내를 8초 
   clearTimeout(mrNoticeT); mrNoticeT = setTimeout(() => { el.style.color = ''; el.style.fontWeight = ''; }, 8000);
   toast('챌린지 때 직전 약 ' + MR_CLIP + '초 영상이 서버에 올라가요');
 }
-function mrGenCode() { // 헷갈리는 글자(0/O/1/I) 제외 6자리 — 순수 함수 (v0.47: 4→6, 채널 추측 방지)
-  const cs = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; let r = '';
-  for (let i = 0; i < 6; i++) r += cs[Math.floor(Math.random() * cs.length)];
+function tmRandCode(cs, n) { /* v1.90: 추측하기 어려운 코드 — crypto.getRandomValues(글자 수로 고르게 나뉘지 않는 값은 버려 치우침 없음). crypto가 없는 아주 옛 브라우저만 예전처럼 */
+  let r = '';
+  try {
+    const lim = 256 - (256 % cs.length), b = new Uint8Array(n * 2 + 8);
+    for (let k = 0; r.length < n && k < 64; k++) { crypto.getRandomValues(b); for (let i = 0; i < b.length && r.length < n; i++) if (b[i] < lim) r += cs[b[i] % cs.length]; }
+    if (r.length === n) return r;
+  } catch (e) {}
+  r = ''; for (let i = 0; i < n; i++) r += cs[Math.floor(Math.random() * cs.length)];
   return r;
+}
+function mrGenCode() { // 헷갈리는 글자(0/O/1/I) 제외 6자리 — 순수 함수 (v0.47: 4→6, 채널 추측 방지)
+  return tmRandCode('ABCDEFGHJKMNPQRSTUVWXYZ23456789', 6); /* v1.90: Math.random → crypto (매치 방·리모컨 고정 코드·캠 코드가 같이 씀) */
 }
 function mrSyncPos(atMs, clipEndMs, durSec) { // 챌린지 시각의 클립 내 위치(초) — 순수 함수 (테스트 가능)
   if (!isFinite(atMs) || !isFinite(clipEndMs) || !isFinite(durSec)) return null;
@@ -13766,7 +13944,7 @@ async function mrEnter(code) {
 function mrCreate() { mrEnter(mrGenCode()).catch(e => toast('방 만들기 실패: ' + (e.message || e))); }
 function mrJoin() {
   const c = ($('mr-code-in').value || '').trim().toUpperCase();
-  if (c.length !== 6) { toast('초대 코드 6자리를 입력해 주세요'); return; }
+  if (!/^[A-Z0-9]{6}$/.test(c)) { toast('초대 코드 6자리를 입력해 주세요'); return; } /* v1.90: 채널 이름에 들어가므로 영문 대문자·숫자 6자리만 */
   mrEnter(c).catch(e => toast('입장 실패: ' + (e.message || e)));
 }
 async function mrLeave(silent) {
@@ -13969,7 +14147,7 @@ function mrChallenge() {
   { const s = mrChRest(MR_REST + 3000); /* v1.88: 누르는 쪽은 3초 더 쉼 — 내 폰은 되는데 상대 폰은 아직 쉬는 중이라 한쪽만 올리는 일이 없게. 쉬는 동안엔 신호를 보내지 않음 */
     if (mrBusy || s) { toast(mrBusy ? '앞 챌린지를 처리하고 있어요. 잠시 뒤에 눌러 주세요' : '방금 챌린지가 있었어요. ' + s + '초 뒤에 다시 눌러 주세요', 3000); return; }
     if (mrChFull()) { toast('이 방에서는 챌린지를 ' + MR_MAX + '번까지 할 수 있어요. 방을 새로 만들어 주세요', 4500); return; } }
-  mrChan.send({ type: 'broadcast', event: 'challenge', payload: { at: Date.now(), by: (TMAuth.profile && TMAuth.profile.nickname) || ME.name, uid: svMyId() || '' } }); /* v1.77 차단: 받는 쪽이 차단한 회원의 챌린지를 무시 */
+  mrChan.send({ type: 'broadcast', event: 'challenge', payload: { at: mrFreshAt() /* v1.90 이 방에서 쓴 적 없는 시각 */, by: (TMAuth.profile && TMAuth.profile.nickname) || ME.name, uid: svMyId() || '' } }); /* v1.77 차단: 받는 쪽이 차단한 회원의 챌린지를 무시 */
 }
 async function mrOnChallenge(p) {
   if (p && p.uid && tmBlkHas(p.uid)) return; /* v1.77 차단: 차단한 회원의 챌린지는 무시(클립을 올리지 않음) */
@@ -13977,6 +14155,7 @@ async function mrOnChallenge(p) {
   if (Math.abs(Date.now() - at) > MR_SKEW) { mrStatus('챌린지 신호의 시각이 이 폰과 1분 넘게 달라 무시했어요. 두 폰의 날짜와 시간이 자동 설정인지 봐 주세요'); return; }
   if (mrBusy || mrChRest(MR_REST)) return;
   if (mrChFull()) { mrStatus('이 방에서 챌린지를 ' + MR_MAX + '번 해서 더 올리지 않아요. 계속하려면 방을 새로 만들어 주세요'); return; }
+  if (mrChUsed.code === code && mrChUsed.ats.includes(at)) return; /* v1.90: 이 방에서 이미 올리려 한 챌린지 시각(= 같은 파일 이름)의 신호면 다시 올리지 않음 — 다시 하려면 새로 누른 챌린지(새 시각) */
   mrBusy = true; mrChAt = performance.now();
   toast(`🚨 ${typeof p.by === 'string' && p.by ? p.by.slice(0, 60) : '방 참가자'} 챌린지! 클립을 준비하고 있어요…`);
   mrClips = { at, mine: null, theirs: null };
@@ -13996,6 +14175,7 @@ async function mrOnChallenge(p) {
     const path = `rooms/${code}/${at}-${uid.slice(0, 8)}.${mrFmt.ext}`;
     mrStatus('⬆️ 내 클립 업로드 중… (' + Math.round(blob.size / 1024) + 'KB)');
     if (mrChN.code !== code) mrChN = { code, n: 0 }; mrChN.n++; kept = { blob, endMs };
+    if (mrChUsed.code !== code) mrChUsed = { code, ats: [] }; mrChUsed.ats.push(at); if (mrChUsed.ats.length > 40) mrChUsed.ats.shift(); /* v1.90 올리려 한 시각 기억 */
     const { error } = await TMAuth.client.storage.from('clips').upload(path, blob, { contentType: mrFmt.type, upsert: false }); /* v1.82: upsert면 저장소가 조회 정책(내가 이 방에 올린 파일이 이미 있음)까지 물어 첫 업로드가 거부됨 — 파일 이름이 시각+uid라 겹치지 않음 */
     if (error) throw error;
     kept = null; if (code !== mrCode || !mrClips) return; /* v1.88: 올리는 사이 방을 나감 */
@@ -14005,6 +14185,7 @@ async function mrOnChallenge(p) {
     mrStatus('내 클립 준비 완료 — 상대 클립을 기다리는 중…'); { const c = mrClips; setTimeout(() => { if (mrClips === c && !c.theirs && mrCode === code) mrStatus('상대 클립이 아직 안 왔어요. 상대 폰이 이 방에 있는지, 상대 폰 화면에 다른 안내가 있는지 봐 주세요'); }, 30000); } /* v1.88: 상대 폰이 신호를 무시했거나(시계 차이·20번) 못 올린 까닭은 상대 폰에만 나옴 */
     mrTryOpen();
   } catch (e) {
+    if (tmClipTaken(e)) { mrStatus('같은 이름의 클립이 이미 있어 올리지 못했어요. 이 계정으로 이 방에 들어온 다른 폰이 있으면 한 폰만 올라가요. 아니면 챌린지를 다시 눌러 주세요' + (kept && mrKeep(kept.blob) ? '. 내 클립은 이 폰의 비디오 챌린지 뷰어 영상 A에 열어 뒀어요' : '')); return; } /* v1.90: 같은 이름이 이미 있음(같은 계정의 다른 폰이 먼저 올렸거나 다른 회원이 그 이름을 먼저 씀 — 다시 누르면 새 시각 = 새 이름) — return해도 아래 finally는 돎 */
     mrStatus('클립 처리 실패: ' + tmClipErr(e) + (kept && mrKeep(kept.blob) ? '. 내 클립은 이 폰의 비디오 챌린지 뷰어 영상 A에 열어 뒀어요' : '')); /* v1.88 */
   } finally {
     mrBusy = false;
@@ -14026,16 +14207,53 @@ function mrOnClip(p) {
   if (p.uid === myUid) return; // 내 것 에코
   const head = 'rooms/' + mrCode + '/' + p.at + '-'; /* v1.88: 이 방·이 챌린지의 파일 이름만(신호에 적힌 아무 파일이나 받아 열지 않음) */
   if (typeof p.path !== 'string' || !p.path.startsWith(head) || !/^[0-9a-f]{8}\.(webm|mp4)$/.test(p.path.slice(head.length)) || !Number.isFinite(p.endMs)) return;
-  mrClips.theirs = p;
+  const u8 = mrUid8(p.path), pu = typeof p.uid === 'string' ? p.uid.slice(0, 64) : '', my8 = String(myUid || '').slice(0, 8); /* v1.90 */
+  if (!u8 || pu.slice(0, 8) !== u8 || u8 === my8) return; /* v1.90: 신호를 보낸 회원 번호와 파일 이름의 번호가 같은 것만 · 내 번호가 든 이름은 받지 않음 */
+  if (mrClips.theirs) { if (p.path === mrClips.theirs.path && p.endMs !== mrClips.theirs.endMs) mrClips.theirs.twoT = true; return; } /* v1.90: 챌린지마다 처음 온 맞는 클립 하나만(뒤에 온 신호가 바꿔치지 못하게) · 같은 파일인데 끝난 시각이 다르게 또 오면 어느 쪽도 믿지 않음 */
+  mrClips.theirs = { at: p.at, path: p.path, endMs: p.endMs, uid: pu };
   mrTryOpen();
+}
+// v1.90 매치 방 클립의 주인 — 파일 이름 = rooms/<방>/<챌린지 시각>-<올린 회원 번호 앞 8글자>. 서버가 이름의 번호와 올린 사람을 맞춰 보기 전(022)에는 방의 다른 회원이 남의 번호로 먼저 올릴 수 있었음.
+//   받는 쪽: 신호의 번호와 이름이 맞는 것·처음 온 것 하나만(mrOnClip) → 열기 전에 서버 기록(room_peers = 이 방에 클립을 올린 회원, 저장소가 적은 주인)에 그 회원이 있는지 보고 이름을 적음(mrTryOpen)
+let mrChUsed = { code: '', ats: [] }; // 이 방에서 내 클립을 올리려 한 챌린지 시각 — 같은 시각(= 같은 파일 이름)으로 다시 올리지 않음
+function mrUid8(path) { const m = /^rooms\/[A-Z0-9]{6}\/[0-9]{10,16}-([0-9a-f]{8})\.(webm|mp4)$/.exec(String(path || '')); return m ? m[1] : ''; }
+function mrFreshAt() { const t = Date.now(), u = mrChUsed.code === mrCode ? mrChUsed.ats : []; return u.length ? Math.max(t, Math.max(...u) + 1) : t; } // 내가 누르는 챌린지 시각 = 이 방에서 쓴 적 없는 시각(시계가 뒤로 가도)
+function tmClipTaken(e) { const s = String((e && (e.message || e.error)) || e || ''), c = String((e && e.statusCode) || ''); return c === '409' || /already exists|duplicate/i.test(s); } // 저장소: 같은 이름의 파일이 이미 있음
+function mrClipWho(path, uid) { // 서버 기록에서 그 클립을 올렸다는 회원 → { nick }(나 말고 올린 회원이 그 하나뿐) · { many: true }(둘 이상 — 누구 파일인지 모름) · 목록에 없음 { bad: true } · 모름(016 없음·시간 초과·빈 목록·실패) null
+  const code = (/^rooms\/([A-Z0-9]{6})\//.exec(String(path || '')) || [])[1], u = String(uid || ''), u8 = mrUid8(path);
+  if (!code) return Promise.resolve(null);
+  return Promise.resolve().then(() => tmBlkRpc('room_peers', { p_code: code }, 6000)).then((r) => {
+    if (!r || r.error || !Array.isArray(r.data) || !r.data.length) return null;
+    const ids = new Set(r.data.filter((x) => x && x.id).map((x) => String(x.id))), hit = u ? r.data.find((x) => x && String(x.id || '') === u) : null;
+    if (!hit || (u8 && u.slice(0, 8) !== u8)) return { bad: true };
+    return ids.size === 1 ? { nick: String(hit.nickname || '') || '회원' } : { many: true }; // 남의 이름으로 올린 셋째 회원도 저장소 주인으로 목록에 들어가므로, 둘 이상이면 이름을 적지 않음
+  }).catch(() => null);
+}
+function mrFromShow(nick, o) { // 듀얼 뷰어 아래 영상 B 줄 — 올린 회원(서버 기록, esc로 글자만) · 여럿이라 모름 · 시각이 두 번 옴. 적을 것이 없으면 숨김
+  const el = $('vc-from'); if (!el) return; o = o || {};
+  const a = o.many ? '이 방에 클립을 올린 다른 회원이 여럿이라 누가 올렸는지는 확인하지 못했어요' : nick ? '<b>' + esc(String(nick).slice(0, 40)) + '</b> 님이 올린 클립' : '';
+  const t = o.twoT ? '상대 클립의 시각 정보가 서로 다르게 두 번 와서, 영상 B는 내 클립과 같은 때 끝난 것으로 보고 맞췄어요. 어긋나면 직접 맞춰 주세요' : '';
+  if (!a && !t) { el.style.display = 'none'; el.innerHTML = ''; return; }
+  el.innerHTML = '영상 B: ' + [a, t].filter(Boolean).join('. '); el.style.display = 'block';
+}
+let mrBUrl = null, mrBWatchOn = false; // 매치 방 상대 클립을 연 영상 B 주소 — B 칸이 다른 영상(클럽캠 두 캠 클립 등)으로 바뀌면 신고 줄·올린 회원 줄을 숨김
+function mrBWatch() {
+  const b = vcEl('b'); mrBUrl = vcUrls.b || null; if (!b || mrBWatchOn || !b.addEventListener) return; mrBWatchOn = true;
+  const f = () => { if (mrBUrl && b.getAttribute('src') !== mrBUrl) { mrBUrl = null; try { tmReportClipShow(null); } catch (e) {} } };
+  b.addEventListener('emptied', f); b.addEventListener('loadstart', f);
 }
 async function mrTryOpen() {
   if (!mrClips || !mrClips.mine || !mrClips.theirs) return;
   const c = mrClips; mrClips = null;
   mrStatus('⬇️ 상대 클립 다운로드 중…');
   try {
+    const who = mrClipWho(c.theirs.path, c.theirs.uid); /* v1.90 받기와 함께 서버 기록에서 올린 회원을 찾음 */
     const { data, error } = await TMAuth.client.storage.from('clips').download(c.theirs.path);
     if (error) throw error;
+    const w = await who; /* v1.90 받기 오류 글은 예전 그대로(위가 먼저) */
+    if (w && w.bad) { mrStatus('상대 클립을 올린 회원을 확인하지 못해 열지 않았어요. 챌린지를 다시 눌러 주세요'); return; } /* v1.90: 신호가 말한 회원이 이 방에 클립을 올린 기록이 없음 = 다른 회원이 그 이름으로 먼저 올린 파일 */
+    try { mrFromShow(null); } catch (e) {} /* v1.90 앞 챌린지의 이름이 새 영상에 남지 않게 */
+    const twoT = !!c.theirs.twoT; if (twoT) c.theirs.endMs = c.mine.endMs; /* v1.90: 같은 파일의 끝난 시각이 다르게 두 번 옴 — 어느 쪽도 믿지 않고 내 클립과 같은 때 끝난 것으로 봄(아래 줄에 적음) */
     // 듀얼 뷰어에 자동 로드: A = 내 클립, B = 상대 클립
     if (vcUrls.a) URL.revokeObjectURL(vcUrls.a);
     if (vcUrls.b) URL.revokeObjectURL(vcUrls.b);
@@ -14055,6 +14273,7 @@ async function mrTryOpen() {
     await Promise.all([setSync(a, 'a', c.mine.endMs), setSync(b, 'b', c.theirs.endMs)]);
     vcRenderSync();
     try { tmReportClipShow(mrCode || '-', c.at); } catch (e) {} /* v1.77: 상대 클립 신고 줄 */
+    try { mrFromShow(w && w.nick, { many: !!(w && w.many), twoT }); mrBWatch(); } catch (e) {} /* v1.90: 올린 회원 이름(서버 기록) · B 칸이 바뀌면 숨김 */
     mrStatus('⚖️ 두 앵글 준비 완료! 아래 비디오 챌린지 뷰어에서 함께 돌려보세요 (미세 조정은 B ◀▶)');
     toast('⚖️ 판독 준비 완료 — 챌린지 순간에 맞춰 열렸어요');
     $('vc-player').scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -14469,12 +14688,30 @@ function ccOnlyGo() { // v1.89 로그인 창에서 클럽캠으로 — 이 탭�
   closeModal('auth'); goSection('judge', 'cc-sec');
 }
 function ccAutoSoon() { try { return sessionStorage.getItem('tm-cc-running') === '1' && !tmStoreOn() && !!TMAuth.lastUid(); } catch (e) { return false; } } // v1.89 로그인이 풀린 캠이 새로고침 뒤 저절로 다시 켜지는 중
+/* v1.90 이 폰이 클럽캠을 켜는 계정 — 닉네임만(이메일은 쓰지 않음). 공기계 두 대를 한 계정(캠 계정)으로 쓸 때 어느 계정인지 보이게. 로그인이 풀리고 계정 번호만 기억한 폰은 로그인 없이 녹화만 한다고(녹화 중이거나 그 계정의 촬영 동의가 있을 때만). 새로 저장하는 것·서버 호출 없음 */
+function ccAcctName(uid) { // 서버 프로필(지금 로그인한 그 계정 것) → 이 폰에 기억해 둔 내 이름(tm-my-chip — 같은 계정 번호일 때만) 차례
+  try { const p = TMAuth.profile; if (uid && p && p.id === uid && p.nickname) return String(p.nickname).slice(0, 24); } catch (e) {}
+  try { const m = JSON.parse(localStorage.getItem('tm-my-chip') || 'null'); if (uid && m && m.uid === uid && m.name) return String(m.name).slice(0, 24); } catch (e) {}
+  return '';
+}
+function ccAcctLine() {
+  const el = $('cc-acct'); if (!el) return;
+  let t = '';
+  try {
+    const uid = ccCamOk() ? ccUid() : '', nm = ccAcctName(uid);
+    if (uid && ccAuthOk()) t = '이 폰의 계정: ' + (nm || '닉네임을 아직 못 받았어요') + (TMAuth.isLoggedIn && adminIs && adminTouch.uid === uid && (ccStream || ccSegN > 0) ? ' · 운영자 계정이에요. 공기계에는 따로 만든 캠 계정을 권해요' : ''); /* 운영자 말은 이 폰이 캠으로 찍은 적이 있을 때만 · 1회차 검토: 운영자 답(is_admin)이 지금 계정 것일 때만 — 계정을 바꾼 직후 앞 계정의 답으로 붙지 않게 */
+    else if (uid) t = ccChan && ccStream && !ccSendMode ? (nm ? '이 폰의 계정: ' + nm + ' · 로그인이 풀려 로그인 없이 녹화만 해요' : '이 폰은 로그인이 풀려, 마지막에 로그인한 계정으로 로그인 없이 녹화만 해요') : (nm ? '이 폰의 계정: ' + nm : ''); /* 로그인이 풀린 폰: 녹화 중이면(막는 글이 숨음) 로그인 없이 녹화만 한다고 · 아니면 바로 위 막는 글(cc-gate)이 '로그인이 풀렸어요'와 녹화 여부를 이미 말하므로 계정 이름만(1회차 검토 — 같은 말 두 번) */
+  } catch (e) {}
+  if (el.textContent !== t) el.textContent = t;
+  el.hidden = !t;
+}
 function ccRenderGate() {
   const on = ccCamOk() || !!(ccChan && ccStream && !ccSendMode); // v1.89: 로그인이 풀린 폰도 녹화는 됨 · v1.57: 인터넷이 없어 로그인을 못 살려도 이 폰에 저장된 계정이면 캠 화면(녹화) · v1.57d 로그인이 풀려도 녹화가 도는 동안은 숨기지 않음
   const g = $('cc-gate'), m = $('cc-main');
   { const t = $('cc-gate-t'), w = CC_GATE_TXT[!on ? 'no' : ccConsentOk() ? 'rec' : 'ask']; if (t && t.textContent !== w) t.textContent = w; } /* v1.89 */
   if (g) g.style.display = ccAuthOk() || (ccChan && ccStream && !ccSendMode) ? 'none' : 'block'; /* v1.89: 녹화 중에는 캠 화면의 안내와 [이 폰에서 다시 로그인]이 대신함 */
   if (m) m.style.display = on ? 'block' : 'none';
+  try { ccAcctLine(); } catch (e) {} /* v1.90 */
   if (on && !ccRenderGate._init) { // 지난 세션에 쌓아둔 영상 개수 표시
     ccRenderGate._init = true;
     ccOpenDb().then(db => { ccDb = db; return ccAllSegs(); }).then(segs => {
@@ -14535,12 +14772,12 @@ function ccSessionRecord(sent) { // v1.89 sent: 로그인 없이(또는 인터�
   if (ccSessRecP) return ccSessRecP;
   ccSessRecP = (async () => {
     if (!(serverMode() && TMAuth.isLoggedIn && svClient()) || !ccChan || ccOffline() || (ccSendMode && !(sent && ccConsentOk()))) return; // v1.57: 중계가 붙으면 ccJoinLoop가 다시 부름
-    const day = todayStr(), rows = [], mark = k => { try { return localStorage.getItem('tm-cc-sessrec-' + k) === day; } catch (e) { return false; } };
+    const uid = (TMAuth.session && TMAuth.session.user && TMAuth.session.user.id) || '', day = todayStr(), tag = day + '|' + uid, rows = [], mark = k => { try { return localStorage.getItem('tm-cc-sessrec-' + k) === tag; } catch (e) { return false; } }; /* v1.90 1회차 검토: 표시 = 날짜 + 계정 */
     if (ccSessionOk('allok') && !mark('film')) rows.push({ kind: 'session_film', agreed: true, text_version: CONSENT_VER, note: 'cam ' + (ccCode || '') });
     if (ccSessionOk('alltrain') && !mark('train')) rows.push({ kind: 'session_train', agreed: true, text_version: CONSENT_VER, note: 'cam ' + (ccCode || '') });
     if (!rows.length) return;
     const { error } = await svClient().from('consents').insert(rows);
-    if (!error) { rows.forEach(r => { try { localStorage.setItem('tm-cc-sessrec-' + (r.kind === 'session_train' ? 'train' : 'film'), day); } catch (e) {} }); ccLog('consent-session', rows.map(r => r.kind).join(',')); }
+    if (!error) { rows.forEach(r => { try { localStorage.setItem('tm-cc-sessrec-' + (r.kind === 'session_train' ? 'train' : 'film'), tag); } catch (e) {} }); ccLog('consent-session', rows.map(r => r.kind).join(',')); }
   })().finally(() => { ccSessRecP = null; });
   return ccSessRecP;
 }
@@ -14913,14 +15150,16 @@ async function ccPrune() { // 오래된 세그먼트부터 삭제해 CC_MAX_SEGS
   let spaceDrop = 0; // v1.32: 브라우저 저장 한도의 90%를 넘으면 오래된 것부터 더 지움(1080p는 파일이 커서 개수 상한 전에 공간이 먼저 참)
   try { if (navigator.storage && navigator.storage.estimate) { const est = await navigator.storage.estimate(); if (est.quota && est.usage > est.quota * 0.9 && Date.now() - ccSpaceWarnAt > 600000) { ccSpaceWarnAt = Date.now(); ccLog('space-full', Math.round(est.usage / 1048576) + '/' + Math.round(est.quota / 1048576) + 'MB — 지우지 않고 경고만'); ccStatus('⚠️ 폰 저장 공간이 거의 찼어요 (' + Math.round(est.usage / 1048576) + '/' + Math.round(est.quota / 1048576) + 'MB) — 영상을 PC로 옮기거나 녹화 화질을 720p로 바꿔 주세요. 옛 영상은 지우지 않아요'); clAutoSay('폰 저장 공간이 거의 찼어요. 영상을 옮겨 주세요'); } } } catch (e) {} // v1.34: 공간 때문에 지우지 않음(옮기기 전 영상 보호)
   if (keys.length <= CC_MAX_SEGS && !spaceDrop) return;
-  const drop = keys.sort((a, b) => a - b).slice(0, Math.min(keys.length - 10, Math.max(keys.length - CC_MAX_SEGS, 0) + spaceDrop));
+  keys.sort((a, b) => a - b); let over = 0; /* v1.90 1회차 검토: 보관 상한은 조각 수가 아니라 녹화 시간으로 — 조각 길이 = 앞 조각을 저장한 뒤 지난 시간(60초까지, 맨 앞 조각은 60초로 봄). 1분 조각만 있으면 예전과 같고, 짧은 조각이 많으면 앞 영상을 덜 지움(더 지우는 일은 없음) */
+  { let sum = 0; for (let i = keys.length - 1; i >= 0; i--) { sum += i > 0 ? Math.min(CC_SEG * 1000, Math.max(0, keys[i] - keys[i - 1])) : CC_SEG * 1000; if (sum > CC_MAX_SEGS * 60000) { over = i + 1; break; } } }
+  const drop = keys.slice(0, Math.min(keys.length - 10, over + spaceDrop));
   if (!drop.length) return;
   await new Promise((res, rej) => {
     const tx = ccDb.transaction('segs', 'readwrite'); const st = tx.objectStore('segs');
     drop.forEach(k => st.delete(k));
     tx.oncomplete = res; tx.onerror = () => rej(tx.error);
   });
-  ccStatus('🧹 오래된 구간 ' + drop.length + '개를 지웠어요 (최근 ' + CC_MAX_SEGS + '분만 보관)'); ccLog('prune', drop.length + '개 삭제, ' + CC_MAX_SEGS + '개 유지');
+  ccStatus('🧹 오래된 구간 ' + drop.length + '개를 지웠어요 (최근 ' + CC_MAX_SEGS + '분만 보관)'); ccLog('prune', drop.length + '개 삭제, 최근 ' + CC_MAX_SEGS + '분 유지(조각 ' + (keys.length - drop.length) + '개)');
 }
 let ccDbErr = '';
 async function ccStoreCheck() { // v1.35 저장소 확인: 0개가 진짜 없음인지 못 읽음인지
@@ -15717,7 +15956,9 @@ function ccHlClear() { return new Promise((res, rej) => { const tx = ccDb.transa
 function ccHlRender() { const el = $('cc-hl-n'); if (el) el.textContent = ccHlN; }
 async function ccKeepClip(p) { // 본폰 점수판이 포인트를 넣으면: 직전 10초 청크를 라벨과 함께 보관 (업로드 없음)
   if (ccTrialOn) { ccLog('keepclip-skip', '초당 장수 시험 중'); return; } // v1.48b
-  if (ccBusy || !ccStream || !ccDb || !p || typeof p !== 'object') return; ccBusy = true;
+  if (ccBusy || !ccStream || !ccDb || !p || typeof p !== 'object') return;
+  { const kGap = Date.now() - (ccKeepClip.at || 0) < 15000, kNew = !(ccChunks && ccChunks.length >= 2); if (kGap || kNew) { if (Date.now() - (ccKeepClip.said || 0) > 60000) { ccKeepClip.said = Date.now(); ccLog('keepclip-skip', kGap ? '앞 표시 뒤 15초 안 — 녹화를 끊지 않음' : '녹화를 막 다시 시작함(1초 덩이 2개 미만) — 끊지 않음'); } return; } } ccKeepClip.at = Date.now(); /* v1.90 1회차 검토: 표시마다 녹화를 끊고 조각을 닫음 — 공개 점수 채널로 표시를 몰아 보내면 조각이 1초 덩이 하나뿐이라 저장되지 않거나(초당 1개 넘게) 짧은 조각이 쌓여 보관 상한이 앞 영상을 지웠음. 실제 포인트 끝은 15초보다 촘촘하지 않음(포인트 사이 20~25초) — 끊을 때마다 저장·다시 시작 사이 0.5초쯤 녹화가 비므로 8초로는 몰아 보내기에 녹화 시간의 약 10%를 잃었음 · 녹화를 막 다시 시작해 덩이가 2개 미만이면 끊어도 그 조각은 저장되지 않고 하이라이트도 안 생김(cut < 2) — 끊지 않음 */
+  ccBusy = true;
   try {
     const recAt = ccRecT0 || ccRecAt, vEl = $('cc-cam'), vw = vEl ? vEl.videoWidth : 0, vh = vEl ? vEl.videoHeight : 0; // v1.25
     const chunks = await ccSealSeg();
@@ -17795,6 +18036,7 @@ function updateHeader() {
   chip.textContent = need ? '로그인 / 가입' : tmChipName();
   chip.classList.toggle('login', need);
   const row = $('login-row'); if (row) row.style.display = need ? '' : 'none';
+  { const f = $('forget-row'), on = tmLastOnly(); if (f) f.style.display = on ? '' : 'none'; if (!on) tmForgetAsk(false); } /* v1.90 */
   try { if (serverMode() && tmProfReady && TMAuth.isLoggedIn) { const uid = tmMyUid(); if (uid) localStorage.setItem('tm-my-chip', JSON.stringify({ uid, name: ME.name, ntrp: ME.ntrp })); } } catch (e) {}
   tmExNote(); /* v1.88 */
 }
