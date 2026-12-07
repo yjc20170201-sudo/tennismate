@@ -2552,7 +2552,7 @@ window.TMAuth = TMAuth;
 </script>
 <script>
 // ===== 데이터 (메모리 내 데모 데이터, 추후 서버 연동 예정) =====
-const APP_VERSION = 'v1.90';
+const APP_VERSION = 'v1.90b';
 const ME = { name: '나', ntrp: 3.5, region: '제주시', style: '올라운더', cal: 3.5, calDelta: 0 }; /* v1.71: 데모 기본 이름은 가상('나') — 공개 코드에 회원 실명을 두지 않음. 로그인하면 서버 닉네임으로 바뀜(applyServerProfile) */
 
 /* v0.38 전국 지역 목록 — 온보딩·프로필·필터 셀렉트 공용.
@@ -15700,32 +15700,151 @@ function ccCutReq(p) { // v1.56: 채널로 온 ✂️·챌린지 요청 빈도 �
   }
   q.push(now); return ccOnCut(p);
 }
+const CC_CUT_MIN = 2000, CC_CUT_WAIT = 25000, CC_CUT_LAG = 4000; /* cut190(12/7): 잘라 올 영상이 그 순간의 창을 적어도 이만큼(ms) 덮어야 보냄(1초 안팎 클립을 '성공'으로 보내지 않음) · 자르기 요청이 캠의 저장·카메라 다시 열기가 끝나길 기다리는 한도(ms) · 기다린 뒤에도 받은 때 뒤로는 이만큼(ms)까지만 담음 */
+const CC_CUT_TS = 1000, CC_CUT_TAGE = 10000; /* cut190b(12/7): 조각이 노리는 순간(T)을 담는지 볼 때 시작 쪽 여유(ms) — cut190c: 시작을 추정으로만 알 때만 씀(첫 덩이가 늦어 '첫 덩이 − 1초'로 잡은 지금 녹화, 이 함수가 끊지 않은 바로 앞 조각). 녹화기를 켠 때를 정확히 알면 여유 없음, 끝 쪽도 여유 없음 · 자동 클립이 쓰는 아슬아슬 바운스(clLast)의 나이 한도(ms) */
+const CC_CUT_K = Symbol('ccCut'); /* cut190: 캠이 요청을 받은 때·저절로 자른 클립인지·캠 세션 — 채널로 온 글(JSON)은 이 칸을 만들 수 없어 본폰이 보낸 값으로 바뀌지 않음 */
+let ccCutLast = null, ccCutUpN = 0, ccCutAt = 0, ccCutSeg = null; /* cut190: 마지막으로 올린(올리는 중인) 자르기·자동 클립 {hdr 그 녹화의 머리 덩이, beg 클립 영상의 시작(cut190c), end 끝 덩이 시각, at0 그 요청을 받은 때, g 캠 세션(cut190c), path, at, st 0 올리는 중·1 됨·-1 실패} · 올리는 중인 클립 수 · 마지막 클립 이름 시각(올리기가 겹쳐도 같은 이름이 되지 않게) · cut190c: 이 함수가 마지막으로 끊은 조각 {hdr 머리 덩이, s 그 녹화의 시작} — 그 조각이 바로 앞 조각이 되면 시작을 앎 */
+function ccCutKey(auto) { /* cut190b: 받은 때(at0)와 노리는 순간(T) — 자동 클립은 그 아슬아슬 바운스 시각(clLast, 10초 안), 아니면 받은 때 3초 전(바운스 기록 없는 챌린지가 쓰는 추정과 같음). tb = T가 실제 바운스 시각 */
+  const n = Date.now(); let T = n - CC_CH_FALLBACK_SEEK * 1000, tb = false;
+  if (auto) { try { const x = clLast, ba = x && x.close ? x.bounceAt : NaN; if (typeof ba === 'number' && isFinite(ba) && n - ba >= 0 && n - ba <= CC_CUT_TAGE) { T = ba; tb = true; } } catch (e) {} }
+  return { at0: n, auto: !!auto, g: ccSessGen, T, tb };
+}
+const CC_CUT_WHY = { fresh: '캠 녹화가 방금 다시 시작돼서 아직 잘라 올 영상이 없어요 — 몇 초 뒤 다시 눌러 주세요', gap: '그때는 캠 녹화가 잠깐 멈춰 있어서(영상 저장·카메라 다시 열기·전화 등) 잘라 올 영상이 없어요', bgap: '그 바운스는 캠 녹화가 끊겼다 다시 시작되던 때라(영상 저장·카메라 다시 열기·전화 등) 잘라 올 영상이 없어요', old: '그 순간은 이미 앞 녹화 조각으로 넘어가 바로 잘라 오지 못해요 — 캠 폰에 저장된 영상은 나중에 PC로 받을 수 있어요', stall: '캠 녹화기가 영상을 내지 않고 있어요 — 캠이 스스로 녹화를 다시 시작해요. 잠시 뒤 다시 눌러 주세요', norec: '캠 녹화가 지금 멈춰 있어요 — 캠 폰 화면을 확인해 주세요(아이폰은 화면을 탭해야 카메라가 다시 켜져요)', space: '캠 폰 저장 공간이 가득 차서 녹화가 멈춰 있어요 — 영상을 옮긴 뒤 클럽캠을 껐다 켜 주세요', busy: '캠이 다른 영상을 저장하거나 카메라를 다시 여는 중이라 자르지 못했어요 — 잠시 뒤 다시 눌러 주세요', late: '그 바운스 장면은 캠에서 영상이 늦게 나와 잘라 오지 못해요 — 다시 눌러도 같아요', bstall: '캠 녹화기가 영상을 내지 않고 있어요 — 그 바운스는 지금 잘라 오지 못했어요(계속 안 나오면 캠이 스스로 녹화를 다시 시작해요)' }; /* cut190: '버퍼에 영상이 없어요' 대신 캠이 아는 까닭(본폰 알림 글) · cut190c: late = 바운스는 녹화기를 켠 뒤인데 그 바운스 창에 드는 덩이가 없고 앞으로도 없음(덩이 시각은 도착 시각 — 첫 덩이가 늦게 옴) · cut190d: late 글은 아는 것만(나중에 PC로 받을 수 있다는 말은 재 보지 않아 뺌), bgap 글은 녹화가 꺼져 있던 때와 막 다시 켜진 때 둘 다에 맞게 · cut190e: late 글은 녹화를 막 다시 켠 때와 오래 돌던 녹화에서 영상이 한동안 안 나온 때 둘 다에 맞게('녹화가 다시 시작되던 때'라고 하지 않음) · bstall = 바운스를 고정한 챌린지인데 녹화기가 영상을 내지 않음(stall 글의 '잠시 뒤 다시 눌러 주세요'는 그 바운스에는 맞지 않음 — 다시 눌러도 대개 못 자름) · cut190f: bstall 글은 '지금 잘라 오지 못했어요'(단정하지 않음 — 첫 덩이가 두 덩이로 한꺼번에 늦게 오면 다시 눌러 잘릴 때가 있음) */
+function ccCutCov(c, s, e) { /* cut190: 덩이 목록(끊은 조각 전체 또는 바로 앞 조각)이 [s, e]를 몇 ms 덮는지 — 덩이 at = 그 덩이가 도착한 벽시계, 덩이 하나 = [앞 덩이 at, at](머리 덩이는 1초, 한 덩이는 5초까지 — 아이폰처럼 덩이가 1초보다 드물게 와도 맞게) */
+  let t = 0;
+  for (let i = 0; i < (c ? c.length : 0); i++) { const b = c[i].at, a = Math.max(i ? c[i - 1].at : b - 1000, b - 5000); t += Math.max(0, Math.min(b, e) - Math.max(a, s)); }
+  return t;
+}
+function ccCutBeg(src, cut, s0) { /* cut190c: 올리는 클립 영상의 시작(벽시계) — 그 조각 처음부터 담았으면 그 녹화의 시작 s0(모르면 머리 덩이 − 1초에서 여유 1초), 아니면 첫 덩이의 구간 시작(ccCutCov와 같은 식). 자동 클립이 이 클립의 답을 받을지(이 클립이 그 바운스를 담는지) 볼 때 씀 */
+  const k = cut && cut.length > 1 ? src.indexOf(cut[1]) : -1;
+  if (k < 1) return NaN;
+  if (k === 1) return typeof s0 === 'number' && isFinite(s0) ? s0 : src[0].at - 1000 - CC_CUT_TS;
+  return Math.max(src[k - 1].at, cut[1].at - 5000);
+}
+function ccCutErr(why, info) { const e = new Error(CC_CUT_WHY[why] || CC_CUT_WHY.gap); e.cutWhy = why; e.cutInfo = info || ''; return e; } /* cut190 */
+function ccCutGuessEnd(lastAt, at0, span) { const S = CC_CH_FALLBACK_SEEK * 1000, fe = lastAt - (at0 - S); if (Math.abs(fe - S) <= 1000) return S; return fe >= 500 ? fe : Math.max(0, Math.min(S, span)); } /* cut190: 바운스 기록 없는 챌린지 — 추정 바운스(요청 3초 전)가 클립 끝에서 몇 ms 앞인지. 클립 끝이 요청 때와 1초 안이면 v1.90처럼 3초, 클립이 그 앞에서 끝났으면 클립 끝 3초 전 */
+function ccCutLive() { try { const t = ccStream && ccStream.getVideoTracks ? ccStream.getVideoTracks()[0] : null; return !t || t.readyState !== 'ended'; } catch (e) { return true; } } /* cut190: 끝난 카메라 트랙에 녹화기를 켜면 start가 실패하고(NotSupportedError) H.264 '자동' 폰은 녹화 형식이 VP8로 굳음(v1.50b codec-revert) — 시험으로 확인 */
+function ccCutState() { /* cut190: 이력용 숫자 — 녹화 몇 초째·덩이 수·마지막 덩이·앞 조각이 몇 초 전에 끝났는지·바쁨 표시·올리는 중인 클립·형식 */
+  try {
+    const n = Date.now(), pc = ccPrevChunks && ccPrevChunks.c, r1 = x => Math.round(x / 100) / 10;
+    return '녹화 ' + (ccRec && ccRec.state === 'recording' ? r1(n - ccRecAt) + '초째' : (ccRec ? ccRec.state : '없음')) + ' · 덩이 ' + ccChunks.length + ' · 마지막 덩이 ' + (ccLastChunkAt ? r1(n - ccLastChunkAt) + '초 전' : '-') + ' · 앞 조각 ' + (pc && pc.length > 1 ? r1(n - pc[pc.length - 1].at) + '초 전 끝' : '없음') + (ccBusy ? ' · 바쁨' : '') + (ccSealP ? ' · 저장 중' : '') + (ccReacq ? ' · 카메라 다시 여는 중' : '') + (ccSpaceStopped ? ' · 공간 멈춤' : '') + (ccCutUpN ? ' · 올리는 중 ' + ccCutUpN : '') + ' · ' + (ccFmt && ccFmt.type === 'video/mp4' ? 'H.264' : 'VP8');
+  } catch (e) { return ''; }
+}
 async function ccOnCut(p) { // 뷰어의 ✂️ — 직전 ~20초를 잘라 업로드 (전체 구간은 폰에 저장됨). v1.14: p.challenge면 마지막 바운스 앞뒤만
   if (ccTrialOn && ccChan) { ccChan.send({ type: 'broadcast', event: 'camclip', payload: { err: '캠이 초당 장수 시험 중이에요 (1분)' } }); return; } // v1.48b
+  if (!p || !p[CC_CUT_K]) p = Object.assign({}, p || {}, { [CC_CUT_K]: ccCutKey(!p) }); /* cut190: 받은 때로 고정 — 기다리거나 다시 시도해도 그 순간을 자름(p 없이 부른 것 = 라이브 판정의 자동 클립) */
+  const K = p[CC_CUT_K];
+  if (K.g !== ccSessGen) { try { ccLog('cut-stale', (p.challenge ? '챌린지' : K.auto ? '자동 클립' : '자르기') + ' — 기다리는 사이 클럽캠을 껐다 켬'); } catch (e) {} return; } /* cut190: 새로 켠 캠의 본폰에 옛 요청의 답을 보내지 않음 */
   if (p && p.challenge && !p._pin && clFillBusy && (p._fw | 0) < 25) { setTimeout(() => ccOnCut(Object.assign({}, p, { _fw: (p._fw | 0) + 1 })), 100); return; } /* v1.69b 착지 다시 보기 중(최대 2.5초 기다림)이면 그 콜이 나가 clLast·clServeB가 이번 바운스가 된 뒤에 고정 — 다시 보기는 라인 가까운 바운스(챌린지가 몰리는 바운스)에서만 돌아 앞 바운스·앞 포인트 서브를 판독했음 */
   if (p && p.challenge && !p._pin) { const sb0 = p.serve && clServeB && clServeB.bounceAt && Date.now() - clServeB.bounceAt < CC_CH_MAXAGE * 1000 ? clServeB : null, b0 = sb0 || (clLast && clLast.bounceAt && Date.now() - clLast.bounceAt < CC_CH_MAXAGE * 1000 ? clLast : null); p = Object.assign({}, p, { _pin: 1, _sb: sb0, _b: b0, _bServe: !!b0 && b0 === clServeB }); } /* v1.58d 요청을 받은 때의 바운스로 고정 — 기다리거나 다시 시도하는 동안 새 바운스로 바뀌지 않게 */
-  if (ccBusy && p && p.challenge && ccStream && ccChan && !ccOffline() && (p._retry | 0) < 10) { setTimeout(() => ccOnCut(Object.assign({}, p, { _retry: (p._retry | 0) + 1 })), 1000); return; } // v1.58c 하이라이트 클립을 올리는 중이면 끝난 뒤 다시
-  if (ccBusy || !ccStream || !ccChan || ccOffline()) return; // v1.57: 중계가 없으면 올릴 수 없음(자동 클립 포함 — 녹화 조각을 일찍 닫지 않게)
+  const cutWait = ccBusy || !!ccSealP || (ccReacq && !!((ccRec && ccRec.state !== 'inactive') || ccChunks.length)); /* cut190: 다른 저장(ccSealP)·카메라 다시 열기·크기 바꾸기(ccReacq) 중에 끊으면 빈 조각만 잡히고 그쪽이 녹화를 다시 시작함 — 끝나길 기다림. 카메라 다시 열기가 지난 조각을 이미 저장했으면 기다리지 않음(앞 조각에서 자르고 녹화는 그쪽이 켬) */
+  if (cutWait && p && p.challenge && ccStream && ccChan && !ccOffline() && (p._retry | 0) < 10) { setTimeout(() => ccOnCut(Object.assign({}, p, { _retry: (p._retry | 0) + 1 })), 1000); return; } // v1.58c 하이라이트 클립을 올리는 중이면 끝난 뒤 다시
+  if (cutWait && !p.challenge && !K.auto && ccStream && ccChan && !ccOffline() && Date.now() - K.at0 < CC_CUT_WAIT) { setTimeout(() => ccOnCut(p), 500); return; } /* cut190: 본폰이 누른 자르기도 말없이 버리지 않고 기다림(같은 순간을 자름) */
+  if (cutWait && ccStream && ccChan && !ccOffline()) { /* cut190: 기다려도 바쁨 — 본폰에 까닭을 보냄(저절로 자르는 클립은 이력만) */
+    try { ccLog('cut-busy', (K.auto ? '자동 클립 건너뜀' : (p.challenge ? '챌린지' : '자르기') + ' ' + Math.round((Date.now() - K.at0) / 1000) + '초 기다림') + ' · ' + ccCutState()); } catch (e) {}
+    if (!K.auto) { try { ccChan.send({ type: 'broadcast', event: 'camclip', payload: { err: CC_CUT_WHY.busy, why: 'busy', busy: true, ch: !!p.challenge } }); } catch (e) {} }
+    return;
+  }
+  if (cutWait || !ccStream || !ccChan || ccOffline()) return; // v1.57: 중계가 없으면 올릴 수 없음(자동 클립 포함 — 녹화 조각을 일찍 닫지 않게)
   const ch = !!(p && p.challenge);
+  { const F = ccCutLast; /* cut190b: 앞 자르기·자동 클립을 아직 올리는 중이고 이 요청을 그 요청 뒤 20초 안에 받았으면 새로 자르지 않고 그 클립의 답이 이 요청의 답(v1.90은 말없이 버렸음 — 다시 누름·다른 선수 폰이 그새 끊은 짧은 클립으로 앞 클립을 덮지 않게). 기다리는 동안 바쁨 표시 없음·녹화 계속. 챌린지는 기다리지 않음 · cut190c: 같은 캠 세션의 클립만(껐다 켠 뒤 누른 것을 옛 세션 클립으로 답하지 않음) · 자동 클립은 그 클립이 그 바운스를 담을 때만(beg ≤ T ≤ end — 아니면 새 장면) */
+    if (!ch && F && F.st === 0 && F.w && F.g === K.g && K.at0 - F.at0 < CC_CUT * 1000 && !(K.auto && !(F.beg <= K.T && K.T <= F.end)) && (p._uw | 0) < 3) {
+      await F.w;
+      if (K.g !== ccSessGen) { try { ccLog('cut-stale', (K.auto ? '자동 클립' : '자르기') + ' — 앞 클립을 기다리는 사이 클럽캠을 껐다 켬'); } catch (e) {} return; }
+      if (F.st === 1) { try { ccLog('cut-dup', (K.auto ? '자동 클립' : '자르기') + ' — 올리던 앞 클립(' + Math.round((K.at0 - F.at0) / 100) / 10 + '초 앞 요청)의 답이 이 요청의 답 · ' + ccCutState()); } catch (e) {} ccStatus('방금 보낸 클립과 같은 장면이에요 — 녹화+중계 계속'); return; }
+      return ccOnCut(Object.assign({}, p, { _uw: (p._uw | 0) + 1 })); /* 앞 클립을 못 올렸으면 이 요청이 같은 순간을 자름(처음부터 다시 — 세션·바쁨을 다시 봄, 받은 때는 그대로) */
+    }
+  }
   const wantServe = ch && !!(p && p.serve); // v1.58 서브 챌린지: 마지막 서브의 첫 바운스(점수판을 쓸 때), 없으면 마지막 바운스
   const sb = ch ? p._sb || null : null; /* v1.58d 받은 때 고정한 값 */
   const b = ch ? p._b || null : null;
   if (b) { const wait = b.bounceAt + CC_CH_AFTER * 1000 + 400 - Date.now(); if (wait > 0) { setTimeout(() => ccOnCut(p), wait); return; } } // 반등 뒤 장면이 녹화될 때까지
-  ccBusy = true;
+  const st0 = ccCutState(), lc0 = ccLastChunkAt; /* cut190: 끊기 전 녹화 상태(이력·까닭용 — 끊으면 마지막 덩이 시각이 새로 바뀜) */
+  const prevSeg = ccPrevChunks, prevChunks = prevSeg && prevSeg.c; // v1.58b 점수 표시로 바로 앞 구간이 닫혔으면 그 바운스는 앞 구간에 있음
+  const recOn = !!(ccRec && ccRec.state === 'recording'), curN = ccChunks.length, recAt = ccRecAt, recStart = curN ? (ccRecT0 || recAt) : recAt, fmt0 = ccFmt; /* cut190: 끊기 전 녹화 상태 · 끊을 조각의 형식(끊은 뒤 바로 켜는 새 녹화기가 ccFmt를 바꿈) */
+  const cS = recStart > recAt ? Math.max(recAt, recStart - CC_CUT_TS) : recAt; /* cut190c: 지금 녹화의 시작 — 첫 덩이가 제때 왔으면 녹화기를 켠 때(정확 — 여유 없음), 늦었으면 '첫 덩이 − 1초'(추정)에서 여유 1초 · cut190d: 그래도 녹화기를 켠 때보다 앞일 수는 없음(첫 덩이가 1.5~2초 늦으면 여유가 녹화기를 켜기 전까지 닿아, 저장 틈의 바운스로 자동 클립을 올렸음) */
+  const bLate = !!(b && recOn && b.bounceAt >= recAt && ccPickChunks(ccChunks, b.bounceAt - CC_CH_BEFORE * 1000, b.bounceAt + CC_CH_AFTER * 1000).length < 2); /* cut190d: 바운스는 지금 녹화기를 켠 뒤인데 지금 녹화의 덩이 중 그 바운스 창에 드는 것이 아직 없음(v1.58c 고르는 식 그대로 물어봄) */
+  if (bLate && curN === 0 && Date.now() - recAt <= 6000 && (p._fr | 0) < 14) { setTimeout(() => ccOnCut(Object.assign({}, p, { _fr: (p._fr | 0) + 1 })), 500); return; } /* cut190b: 첫 덩이가 아직 안 옴(녹화기가 늦게 냄) — 0.5초마다 다시(받은 때·바운스는 그대로) · cut190d: 일찍 답하지 않고 녹화 6초가 지날 때까지 기다림(그 뒤에도 없으면 아래에서 까닭 'bstall') · cut190e: 덩이가 하나도 없을 때만 기다림 — 덩이가 있으면 창에 드는 덩이가 저절로 오길 기다리지 않고 아래에서 v1.90처럼 바로 끊음(끊을 때 나오는 끝 덩이가 창에 듦). 4차는 바운스 + 3초까지 기다리다 v1.90이 보내던 클립(머리 + 끝 덩이)을 못 보냈음 — 덩이가 2초 넘게 드물게 오는 캠, 오래 돌던 녹화에서 덩이가 한동안 안 온 때 */
+  let chunks = [], fmt, cut, dup = null, beg = NaN; /* cut190c: beg = 올리는 클립 영상의 시작 */
+  const seal = async () => { /* cut190: 지금 조각을 닫고(폰에 저장) 바로 녹화를 다시 켬 — 바쁨 표시(ccBusy)는 끊는 동안만, 클립을 올리는 동안 녹화는 계속(v1.90은 올리기가 끝날 때까지 녹화가 꺼져 있었음) */
+    ccBusy = true; let got = null;
+    try { got = await ccSealSeg(); }
+    finally {
+      ccBusy = false;
+      if ((recOn || (got && got.length)) && ccStream && !ccReacq) { if (ccCutLive()) { try { ccStartRec(); } catch (x) {} } else { try { ccLog('cut-norestart', '카메라 트랙이 끝나 있어 녹화를 다시 켜지 않음 — 카메라를 다시 열 때 켜짐'); } catch (x) {} } } /* 녹화 중이던 것을 멈췄거나 남은 덩이를 저장했을 때만, 그 사이 카메라를 다시 여는 중이 아닐 때만(그쪽이 새 스트림에서 켬 — 옛 스트림 녹화기·크기가 바뀌는 H.264 조각 방지), 카메라 트랙이 끝나 있지 않을 때만 */
+    }
+    if (got && got.length > 1) ccCutSeg = { hdr: got[0].blob, s: cS }; /* cut190c: 이 조각이 바로 앞 조각이 되면 그 시작을 앎 */
+    return (chunks = got || []);
+  };
+  const whyNone = (s, e, bounce, tgt, pin) => { /* cut190: 잘라 올 영상이 없는 까닭(끊기 전 상태로) · cut190b: tgt = 노리는 순간(바운스 또는 T) · cut190c: pin = 바운스를 고정한 챌린지 */
+    const now = Date.now(), pOk = !!(prevChunks && prevChunks.length > 1), pS = pOk ? Math.max(prevChunks[0].at, prevChunks[1].at - 5000) - 1000 : 0, pE = pOk ? prevChunks[prevChunks.length - 1].at : 0;
+    if (ccSpaceStopped) return 'space';
+    if (pOk && pS > e) return 'old';
+    if (!recOn && chunks.length < 2) return 'norec';
+    if (recOn && now - recAt > 6000 && now - lc0 > 4000) return pin ? 'bstall' : 'stall'; /* cut190e: 바운스를 고정한 챌린지에는 '잠시 뒤 다시 눌러 주세요'(stall 글)라고 하지 않음 — 그 바운스는 다시 눌러도 대개 못 자름(cut190f: 글은 단정하지 않음) */
+    if (pin && recOn && tgt >= recAt) return curN ? 'late' : 'bstall'; /* cut190c: 바운스는 녹화기를 켠 뒤인데 그 바운스 창에 드는 덩이가 없음(덩이 시각 = 도착 시각) · cut190d: 바운스가 녹화기를 켠 뒤면 늘 — '몇 초 뒤 다시'(fresh)·'녹화가 끊겼다'(bgap)라고 하지 않음 · cut190e: 덩이가 있으면 'late'(바운스 + 3초가 지나 끊어도 소용없었거나, 제때 끊었지만 끝 덩이가 창 밖에 나옴), 하나도 없으면 'bstall'(4차는 'stall' — 글에 '다시 눌러 주세요') — 어느 쪽도 그 바운스를 다시 누르라고 하지 않음 */
+    if (recOn && typeof tgt === 'number' && tgt >= recAt) return 'fresh'; /* cut190b: 그 순간에 녹화는 이미 돌고 있었음 — 아직 덩이가 모자랄 뿐(멈춰 있었다고 하지 않음) */
+    if (bounce) return 'bgap';
+    if (recOn && recStart > e - CC_CUT_MIN - 1000 && (!pOk || recStart - pE < 3000)) return 'fresh';
+    return 'gap';
+  };
   ccStatus(ch ? '챌린지 클립 잘라서 올리는 중…' : '✂️ 클립 잘라서 올리는 중…');
   try {
-    const prevSeg = ccPrevChunks, prevChunks = prevSeg && prevSeg.c; // v1.58b 점수 표시로 바로 앞 구간이 닫혔으면 그 바운스는 앞 구간에 있음
-    const chunks = await ccSealSeg();
-    const cutoff = Date.now() - CC_CUT * 1000;
-    const src = ch && b && prevChunks && prevChunks.length > 1 && (chunks.length < 2 || b.bounceAt < chunks[1].at - 1000) && prevChunks[prevChunks.length - 1].at >= b.bounceAt ? prevChunks : chunks; // v1.58c 지금 구간이 짧아도
-    const fmt = src === prevChunks ? prevSeg : ccFmt; // v1.58c 그 구간의 형식
-    const cut = ch ? ccPickChunks(src, b ? b.bounceAt - CC_CH_BEFORE * 1000 : Date.now() - CC_CH_FALLBACK * 1000, b ? b.bounceAt + CC_CH_AFTER * 1000 : Date.now()) : chunks.filter((c, i) => i === 0 || c.at >= cutoff); // 첫 청크(헤더)는 항상 포함
-    if (cut.length < 2) throw new Error('버퍼에 영상이 없어요');
+    if (ch && b) { /* v1.58b·c·d 바운스를 고정한 챌린지 — 고르는 식·창은 그대로 */
+      if (!(recOn && (curN === 0 || (bLate && Date.now() > b.bounceAt + CC_CH_AFTER * 1000 + 1000) || b.bounceAt + CC_CH_AFTER * 1000 <= recStart))) await seal(); /* cut190: 녹화를 막 다시 시작해 덩이가 없거나 바운스 창이 지금 녹화가 시작되기 전에 끝났으면 끊지 않음 — 지금 조각에는 그 바운스가 없어 고르는 식의 결과(앞 조각 또는 실패)는 같고, 끊으면 짧은 조각이 앞 조각 자리를 덮거나 1초 덩이 하나가 저장되지 않고 버려졌음 · cut190e: 바운스가 녹화기를 켠 뒤인데 창에 드는 덩이가 없을 때(bLate)는 끊어도 소용없는 것이 확실할 때만 끊지 않음 = 이미 바운스 + 3초가 지남(끊을 때 나오는 끝 덩이의 도착 시각은 지금 이후라 창에 못 듦 — 끊으면 진짜 앞 조각만 '바로 앞 조각' 자리에서 밀려남). 그 전이면 v1.90처럼 끊음(끝 덩이가 창에 들어 머리 + 끝 덩이로 자름 — 4차는 이때도 끊지 않아 v1.90이 보내던 클립을 못 보냈음). 끝 덩이가 늦게 나와 바운스 + 3초를 넘기면 끊고도 못 자름(v1.90과 같음 — '못 자를 때는 끊지 않음'의 하나뿐인 예외, 까닭 late — 끊기 전 그 녹화가 6초 넘게 돌았고 마지막 덩이가 4초 넘게 전이었으면 bstall) */
+      const src = ch && b && prevChunks && prevChunks.length > 1 && (chunks.length < 2 || b.bounceAt < chunks[1].at - 1000) && prevChunks[prevChunks.length - 1].at >= b.bounceAt ? prevChunks : chunks; // v1.58c 지금 구간이 짧아도
+      fmt = src === prevChunks ? prevSeg : fmt0; // v1.58c 그 구간의 형식 (cut190: 끊기 전 녹화기 형식)
+      cut = ccPickChunks(src, b.bounceAt - CC_CH_BEFORE * 1000, b.bounceAt + CC_CH_AFTER * 1000);
+      if (cut.length < 2) throw ccCutErr(whyNone(b.bounceAt - CC_CH_BEFORE * 1000, b.bounceAt + CC_CH_AFTER * 1000, true, b.bounceAt, true), st0);
+    } else { /* cut190 자르기·자동 클립·바운스 기록 없는 챌린지: 받은 때까지의 창. 지금 조각과 바로 앞 조각 중 그 창을 더 많이 덮는 쪽에서 자름(두 녹화를 한 파일로 잇지 않음) — 지금 조각이 더 덮을 때만 녹화를 끊음 */
+      const e = K.at0, s = e - (ch ? CC_CH_FALLBACK : CC_CUT) * 1000, T = K.T; /* cut190b: T = 노리는 순간 — 자동 클립은 그 바운스, 자르기·바운스 기록 없는 챌린지는 받은 때 3초 전 */
+      const pick = c => ch ? ccPickChunks(c, s, e) : c.filter((x, i) => i === 0 || (x.at >= s && (x.at <= e + CC_CUT_LAG || c[i - 1].at < e))); // 첫 청크(헤더)는 항상 포함 · cut190: 받은 때 뒤로는 4초까지(받은 때를 덮는 덩이는 늘)
+      const pOk = !!(prevChunks && prevChunks.length > 1), pCov = pOk ? ccCutCov(prevChunks, s, e) : 0, pE = pOk ? prevChunks[prevChunks.length - 1].at : 0;
+      const L = !ch && pOk && ccCutLast && ccCutLast.st !== -1 && ccCutLast.g === K.g && prevChunks[0].blob === ccCutLast.hdr ? ccCutLast : null; /* cut190: 바로 앞 조각 = 마지막으로 올린(올리는 중인) 클립의 녹화 · cut190c: 같은 캠 세션에서 올린 것만 */
+      const pNew = L ? ccCutCov(prevChunks, Math.max(s, L.end), e) : pCov; /* 그 클립 뒤로 더 덮는 만큼 */
+      const curMax = recOn ? Math.max(0, Math.min(e, Date.now()) - Math.max(s, recStart)) : 0; /* 지금 녹화를 끊으면 덮을 수 있는 만큼 */
+      const mk = +ccKeepClip.at || 0, mkPrev = !K.tb && pOk && mk > 0 && Math.abs(pE - mk) <= 3000 && K.at0 - mk < CC_CUT * 1000; /* cut190c: 바로 앞 조각을 점수 표시(ccKeepClip — 표시 받은 때를 적고 바로 지금 조각을 닫고 녹화를 다시 켬)가 닫았고 그 표시가 20초 안 — 노리는 순간이 추정(받은 때 3초 전)이면 그 랠리는 앞 조각에 있음 */
+      const curOk = recOn && curN > 0 && curMax >= CC_CUT_MIN, pref = curOk && pOk && pE < T && !mkPrev; /* cut190b: 앞 조각이 노리는 순간 전에 끝났으면 그 순간은 지금 녹화 안 — 앞 조각이 창을 더 덮어도 지금 조각에서(v1.90처럼 마지막 몇 초를 담음) · cut190c: 점수 표시가 닫은 앞 조각이면 이 규칙을 쓰지 않고 창을 더 덮는 쪽(1차 고침 — 포인트 뒤 몇 초가 아니라 그 랠리). 실제 바운스 시각(자동 클립)은 그대로 */
+      const pS0 = pOk && ccCutSeg && prevChunks[0].blob === ccCutSeg.hdr ? ccCutSeg.s : NaN; /* cut190c: 바로 앞 조각을 이 함수가 끊었으면 그 녹화의 시작(cS와 같은 식), 모르면 NaN */
+      const pT = pOk && prevChunks[prevChunks.length - 1].at >= T && ccCutCov(prevChunks, T, T + CC_CUT_TS) > 0 && !(pS0 > T); /* cut190b: 바로 앞 조각이 T를 담는지 — 끝은 T 뒤, 시작은 T 뒤 1초까지(시작을 모름) · cut190c: 시작을 알면 그 시작이 T보다 늦지 않음 */
+      const hasC = c => !!(c && c.length > 1) && c[c.length - 1].at >= T && cS <= T; /* cut190c: 지금 녹화의 덩이(끊은 것 포함)가 T를 담는지 — 끝은 T 뒤, 시작은 cS(정확하면 여유 없음) */
+      const cT = recOn ? cS <= T : hasC(ccChunks); /* 지금 녹화가 돌고 있으면 끝은 지금 */
+      let useCur = !recOn || (curOk && (pref || curMax >= pNew)), src = null;
+      if (K.auto && recOn) { /* cut190b 자동 클립: 그 바운스를 담는 조각에서만 — 둘 다 못 담으면 끊지도 올리지도 않음(두 캠이 같이 쓰는 클립 한도 보호, 본폰에는 알리지 않음) */
+        if (!pT && !cT) throw ccCutErr(whyNone(T - CC_CUT_TS, T, K.tb, T), st0); /* cut190c: 끝 쪽 여유 없음 — 바로 앞 조각이 T 뒤에 시작했으면 'old' */
+        useCur = curOk && cT && !(pT && recStart > T);
+      }
+      if (useCur) { /* 녹화 중이 아니면(남은 덩이를 저장 — v1.90과 같음) 또는 지금 조각이 더 덮거나 그 순간이 지금 녹화 안이면 v1.90처럼 지금 조각을 닫고(폰에 저장) 자름 */
+        await seal();
+        const cc = chunks.length > 1 ? ccCutCov(chunks, s, e) : 0;
+        if (cc >= CC_CUT_MIN && (K.auto ? hasC(chunks) && (recOn || !pT || cc >= pNew) : (pref || cc >= pNew))) { src = pick(chunks); fmt = fmt0; beg = ccCutBeg(chunks, src, cS); }
+      }
+      if (!src && pOk && (!K.auto || pT) && (pNew >= CC_CUT_MIN || (K.auto && L && !(L.beg <= T && T <= L.end) && pCov >= CC_CUT_MIN))) { src = pick(prevChunks); fmt = prevSeg; beg = ccCutBeg(prevChunks, src, pS0); try { ccLog('cut-prev', (ch ? '챌린지(바운스 기록 없음)' : K.auto ? '자동 클립' : '자르기') + ' 바로 앞 조각에서 ' + Math.round(pNew / 100) / 10 + '초 · ' + st0); } catch (x) {} } /* cut190b: 자동 클립의 바운스가 앞 클립 끝 뒤면 새 장면 · cut190c: 앞 클립이 그 바운스를 담지 않으면(beg ≤ T ≤ end가 아님) 새 장면 */
+      if (!src && L && pCov >= CC_CUT_MIN && (!K.auto || (pT && L.beg <= T && T <= L.end))) { src = pick(prevChunks); fmt = prevSeg; dup = L; } /* 앞 클립과 같은 장면 — 아래에서 다시 올리지 않음 */
+      if (!src) throw ccCutErr(K.auto ? whyNone(T - CC_CUT_TS, T, K.tb, T) : whyNone(s, e, false, T), st0);
+      cut = src;
+    }
+    if (dup) { /* cut190: 방금 올린(올리는 중인) 클립과 같은 장면 — 저장소에 같은 영상을 또 올리지 않음(클립 한도 보호) */
+      const wasUp = dup.st === 0;
+      if (wasUp) await dup.w;
+      if (dup.st === 1) {
+        try { ccLog('cut-dup', (K.auto ? '자동 클립' : '자르기') + ' — ' + (wasUp ? '올리던 앞 클립의 답이 이 요청의 답' : '앞 클립을 다시 알림') + ' · ' + st0); } catch (x) {}
+        if (!wasUp && !K.auto && ccChan) ccChan.send({ type: 'broadcast', event: 'camclip', payload: { path: dup.path, at: dup.at, dup: true } });
+        ccStatus('방금 보낸 클립과 같은 장면이에요 — 녹화+중계 계속');
+        return;
+      } /* 앞 클립을 못 올렸으면 이 요청이 올림 */
+    }
     const blob = new Blob(cut.map(c => c.blob), { type: fmt.type });
-    const at = Date.now();
+    const at = Math.max(Date.now(), ccCutAt + 1); ccCutAt = at; /* cut190: 올리기가 겹쳐도 같은 이름(덮어쓰기)이 되지 않게 */
     const path = 'cam/' + ccCode + '/' + at + '.' + fmt.ext;
-    const { error } = await TMAuth.client.storage.from('clips').upload(path, blob, { contentType: fmt.type, upsert: true });
-    if (error) throw error;
+    const up = ch ? null : { hdr: cut[0].blob, beg, end: cut[cut.length - 1].at, at0: K.at0, g: K.g, path, at, st: 0 }; /* cut190: 같은 장면을 다시 올리지 않게 기록 · cut190b: 받은 때(올리는 중에 온 요청이 그 답을 기다릴지) · cut190c: 클립 영상의 시작(자동 클립이 이 답을 받을지)·캠 세션 */
+    if (up) { up.w = new Promise(r => { up.r = r; }); ccCutLast = up; }
+    ccCutUpN++;
+    let upErr = null;
+    try { const { error } = await TMAuth.client.storage.from('clips').upload(path, blob, { contentType: fmt.type, upsert: true }); if (error) upErr = error; } catch (x) { upErr = x || new Error('업로드 실패'); }
+    ccCutUpN--;
+    if (up) { up.st = upErr ? -1 : 1; up.r(); }
+    if (upErr) throw upErr;
     const pay = { path, at };
     if (ch) { // v1.58b 서브 챌린지만 서비스 박스로(듀스/애드는 서브 때 값), 보통 챌린지는 코트 라인(캠이 서브라고 본 바운스면 힌트만)
       const sideSrc = sb || (b && p._bServe ? b : null); // v1.58c 보통 챌린지 힌트도 그 서브 때 쪽
@@ -15733,15 +15852,14 @@ async function ccOnCut(p) { // 뷰어의 ✂️ — 직전 ~20초를 잘라 업�
       pay.serveAgo = sb ? Math.max(0, Math.round((Date.now() - sb.bounceAt) / 1000)) : null; pay.serveHint = !wantServe && !!b && !!p._bServe && b.how === 'score'; pay.serveAlt = !!(sb && sb.altAt && sb.altAt > sb.bounceAt); /* v1.58d */
     }
     try { Object.assign(pay, clCalPayload($('cc-cam'))); } catch (e) {} /* v1.67 출처·관측 수 추가, 다듬지 못한 자동 보정은 cal 대신 calHold */ // v1.58 캠의 코트 보정 · v1.58b 가로 화면일 때만, 이번 세션에 정한 것인지
-    if (ch) { const last = cut[cut.length - 1]; pay.challenge = true; pay.fromEnd = b ? Math.max(0, last.at - b.bounceAt) : CC_CH_FALLBACK_SEEK * 1000; pay.call = b ? b.call : null; pay.distCm = b ? b.distCm : null; pay.close = b ? !!b.close : false; pay.guess = !b; ccLog('challenge', (b ? '바운스 ' + Math.round((Date.now() - b.bounceAt) / 1000) + '초 전' : '바운스 기록 없음') + ' · 청크 ' + cut.length); }
+    if (ch) { const last = cut[cut.length - 1]; pay.challenge = true; pay.fromEnd = b ? Math.max(0, last.at - b.bounceAt) : ccCutGuessEnd(last.at, K.at0, last.at - (cut.length > 1 ? cut[1].at - 1000 : last.at)); /* cut190 */ pay.call = b ? b.call : null; pay.distCm = b ? b.distCm : null; pay.close = b ? !!b.close : false; pay.guess = !b; ccLog('challenge', (b ? '바운스 ' + Math.round((Date.now() - b.bounceAt) / 1000) + '초 전' : '바운스 기록 없음') + ' · 청크 ' + cut.length); }
     ccChan.send({ type: 'broadcast', event: 'camclip', payload: pay });
     ccStatus('✂️ 클립 전송 완료 (' + Math.round(blob.size / 1024) + 'KB) — 🔴 녹화+중계 계속');
   } catch (e) {
-    if (ccChan) ccChan.send({ type: 'broadcast', event: 'camclip', payload: { err: tmClipErr(e) || '업로드 실패' } });
+    const cw = e && e.cutWhy; /* cut190 */
+    if (cw) { try { ccLog('cut-fail', cw + ' · ' + (ch ? '챌린지' : K.auto ? '자동 클립' : '자르기') + ' · ' + e.cutInfo); } catch (x) {} }
+    if (ccChan && !(cw && K.auto)) ccChan.send({ type: 'broadcast', event: 'camclip', payload: cw ? { err: e.message, why: cw, ch } : { err: tmClipErr(e) || '업로드 실패' } }); /* cut190: 잘라 올 영상이 없는 까닭(why) — 저절로 자른 클립이면 본폰에 알리지 않고 이력만 */
     ccStatus('클립 처리 실패: ' + tmClipErr(e) + (tmClipRefused(e) ? ' (캠 녹화는 이 폰에 그대로 저장돼요)' : '')); /* v1.88 */
-  } finally {
-    ccBusy = false;
-    if (ccStream) ccStartRec();
   }
 }
 let ccNoFrame = 0, ccNoFrameRounds = 0, ccPreviewOn = false, ccPreviewRAF = null, ccPreviewLast = 0, ccRs0Ticks = 0;
