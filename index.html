@@ -1302,6 +1302,7 @@ function openExternalBrowser() { // 카톡 웹뷰에서 기본 브라우저로 �
       <label role="button" tabindex="0" class="btn full" style="display:block;text-align:center;margin-top:10px;cursor:pointer">영상 불러오기 / 촬영
         <input type="file" id="vj-file" accept="video/*" style="display:none" onchange="vjLoad(event)">
       </label>
+      <details id="chb-box" class="store-hide" hidden><summary id="chb-sum">챌린지 모음</summary><style>#chb-box{margin:10px 0 2px;border:1.5px solid var(--border);border-radius:12px;padding:0 10px}#chb-box>summary{cursor:pointer;font-weight:700;font-size:13.5px;padding:10px 0}#chb-help{font-size:12px;line-height:1.5;margin:0 0 8px}#chb-empty{font-size:12.5px;padding:2px 0 10px}#chb-list{max-height:52vh;overflow:auto}#chb-box .chb-day{font-size:12px;font-weight:700;padding:8px 0 4px;border-top:1px solid var(--border)}#chb-box .chb-row{padding:8px 0;border-top:1px solid var(--border)}#chb-box .chb-row.cur{background:rgba(46,160,90,.12)}#chb-box .chb-l1{font-size:13.5px;font-weight:700}#chb-box .chb-l1 .ai-verdict{font-size:12px;padding:2px 9px;margin-left:6px}#chb-box .chb-l2{font-size:12px;margin-top:3px;line-height:1.45;overflow-wrap:anywhere}#chb-box .chb-btns{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}#chb-box .chb-b{width:98px;padding:7px 0;margin:0;text-align:center;white-space:nowrap}#chb-box .chb-del{margin-left:auto}#chb-nav,#chb-foot{border-top:1px solid var(--border);padding:8px 0}#chb-now{font-size:12.5px}#chb-foot{text-align:right}</style><p id="chb-help" class="muted">챌린지를 누를 때마다 그 영상과 판정이 여기에 모여요. 한 번 누르고 판정이 붙은 뒤 다시 눌러 주세요(그 전에 또 누르면 영상이 다른 줄에 붙을 수 있어요). 영상은 이 폰에 따로 저장하지 않아요 — 볼 때 서버에서 받고(캠 코드를 등록한 계정과 운영자만 받을 수 있어요), 앱을 닫으면 받아 둔 것도 사라져요. 목록은 이 폰에 최근 100개까지 남고, 넘으면 오래된 것부터 목록에서 빠져요. 서버에 올라간 영상은 그대로예요.</p><div id="chb-body"></div></details> <!-- chbox -->
       <div id="vj-player" style="display:none">
         <div class="ai-wrap"><video id="vj-video" class="vj-video" playsinline controls></video><canvas id="ai-canvas" class="ai-overlay"></canvas></div>
         <div class="vj-ctrl">
@@ -1588,6 +1589,7 @@ function openExternalBrowser() { // 카톡 웹뷰에서 기본 브라우저로 �
           <button type="button" class="btn small full" style="margin-top:6px;background:#c0392b" onclick="cvCut()">✂️ 방금 20초 가져오기 — 시비 순간 판독</button>
           <button type="button" class="btn small full" style="margin-top:6px;background:#8e44ad" onclick="cvChallenge()">챌린지 — 마지막 바운스 바로 판독 (캠이 앞뒤 4초만 보내고 자동 분석)</button>
           <button type="button" class="btn small full" style="margin-top:6px;background:#6c3483" onclick="cvChallenge(true)">서브 챌린지 — 마지막 서브가 서비스 박스 안인지 (폴트 판독)</button>
+          <button type="button" id="chb-open" class="btn small full store-hide" hidden style="margin-top:6px" onclick="chbOpen()">챌린지 모음</button> <!-- chbox -->
         </div>
         <div class="row" style="gap:6px;margin-top:8px">
           <button type="button" class="btn small outline" style="flex:1" onclick="ccShareAll()">캠 영상 내보내기 (<span id="cc-seg-n">0</span>개 · <span id="cc-seg-mb">0</span>MB) — 사진 앨범·드라이브로</button>
@@ -2552,7 +2554,7 @@ window.TMAuth = TMAuth;
 </script>
 <script>
 // ===== 데이터 (메모리 내 데모 데이터, 추후 서버 연동 예정) =====
-const APP_VERSION = 'v1.90b';
+const APP_VERSION = 'v1.90c';
 const ME = { name: '나', ntrp: 3.5, region: '제주시', style: '올라운더', cal: 3.5, calDelta: 0 }; /* v1.71: 데모 기본 이름은 가상('나') — 공개 코드에 회원 실명을 두지 않음. 로그인하면 서버 닉네임으로 바뀜(applyServerProfile) */
 
 /* v0.38 전국 지역 목록 — 온보딩·프로필·필터 셀렉트 공용.
@@ -3958,6 +3960,7 @@ function onAuthChange(session, profile) {
   try { updateHeader(); } catch (e) {} // v1.70: 로그인 / 가입 ↔ 내 이름
   mrRenderGate(); // v0.40: 로그인 상태에 따라 매치 룸 열기/닫기
   svRenderGate(); // v0.43: 서버 경기 카드
+  try { chbSync(); } catch (e) {} /* chbox */
   if (!session && mrChan) mrLeave(true); // 로그아웃 시 방 정리
   if (!session) { // 클럽캠 정리 · v1.57: 이 폰에서 로그아웃·탈퇴면 끔, 다른 곳에서 로그인이 풀렸으면 녹화는 계속(중계만 내림), 저장된 로그인이 남아 있으면(인터넷이 없어 확인만 못 함) 그대로
     let lo = 0; try { lo = parseInt(localStorage.getItem('tm-local-signout') || '0', 10) || 0; } catch (e) {}
@@ -4480,6 +4483,7 @@ function renderAccountBox() { // v0.38: 프로필 모달의 서버 계정 박스
     <div class="muted" id="pf-out-note" style="font-size:12px;margin-top:8px;line-height:1.5">${gone ? '로그아웃하면 이 폰이 계정을 잊어서 클럽캠 녹화도 할 수 없어요. 폰을 남에게 줄 때 눌러 주세요.' : '로그아웃하면 이 앱만 로그아웃돼요. 공기계 같은 다른 폰이나 다른 브라우저(옛 주소 github.io 포함)의 로그인은 그대로예요.<br>폰을 잃어버렸으면 여기서 로그아웃한 뒤 [비밀번호 재설정]으로 비밀번호를 바꿔 주세요. 다른 폰은 모두 로그아웃돼요(길면 한 시간 걸려요). 잃어버린 폰에 찍어 둔 영상은 그 폰에 남아 있어요.'}</div></div>`; /* v1.89: 서버는 비밀번호를 바꾸면 바꾼 폰 말고 모든 로그인을 끝냄 */
 }
 function tmAcctDataReset() { /* v1.79: 이 폰에서 로그아웃하면(직접·약관 거절·계정 삭제·같은 폰의 다른 탭) 앞 계정이 서버에서 받은 것을 화면에서 지움 — 10/29 로그아웃한 화면의 지역 정복에 앞 계정이 받은 회원 이름이 남아 있었음. 서버 선수(cloud)·서버 클럽·미니게임 기록·진행 중 대진표 보기·내 전적(다음 로그인 때 enterRealMode가 그 계정 것으로 다시 채움). 진행 중인 내 대진(kdk·cw·ss)·녹화·클럽캠은 건드리지 않음. 인터넷이 끊겨 로그인이 풀린 때(onAuthChange의 localOut 아님)는 부르지 않음 — 코트에서 진행 중인 화면이 비면 안 됨 */
+  try { chbReset(); } catch (e) {} /* chbox */
   const keep = new Set(); /* 진행 중인 라이브 점수판의 상대·파트너는 남김 — 지우면 마지막 포인트에서 멈춤(liveTeams가 못 찾음) */
   try { if (typeof live !== 'undefined' && live && !live.done) [live.oppId, live.partnerId, live.opp2Id, live.p1Id].forEach((x) => { if (x != null) keep.add(x); }); } catch (e) {}
   try { for (let i = players.length - 1; i >= 0; i--) if (players[i] && players[i].cloud && !keep.has(players[i].id)) players.splice(i, 1); } catch (e) {}
@@ -10003,6 +10007,7 @@ async function adminTouch() {
     if (Date.now() - adminTouched > 600000) { adminTouched = Date.now(); svClient().rpc('touch_visit', { p_ua: navigator.userAgent.slice(0, 200), p_ver: APP_VERSION + adminAppMark() }).then(() => {}, () => {}); } /* 접속 기록(10분에 한 번만) · v1.81: 플레이 앱이면 ' 앱' */
     const aUid = (TMAuth.session && TMAuth.session.user && TMAuth.session.user.id) || ''; const { data } = await svClient().rpc('is_admin'); adminIs = data === true; adminTouch.uid = aUid; try { ccAcctLine(); } catch (e) {} /* v1.90 클럽캠 계정 줄 · 1회차 검토: 이 답이 어느 계정 것인지(물을 때의 계정 — 계정 줄의 운영자 말은 같은 계정일 때만) */
     const row = $('admin-row'); if (row) row.style.display = adminIs ? '' : 'none';
+    try { chbAdm(aUid, data); } catch (e) {} /* chbox */
   } catch (e) {}
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { adminTouch(); try { tmTermsGate(); } catch (e) {} try { svClubsRefresh(60000); } catch (e) {} } }); /* v1.80: 앱으로 돌아오면 가입 신청도(60초에 한 번) */ /* v1.76 C6: 캠을 끄고 돌아오면 재확인 */
@@ -13616,6 +13621,7 @@ function aiFinish(t0, t1, anchor) { // v1.55 anchor = 챌린지에서 캠이 잰
       say = '바운스는 찾았는데 코트 보정이 없어요';
     }
   }
+  if (say && typeof chbHush === 'function' && chbHush()) say = ''; /* chbox */
   if (say) aiSay(say);
   const spBi = bi; // v1.55 판정한 바운스와 같은 점
   if (spBi >= 0 && !(aiCardInfo && (aiCardInfo.netHold || (aiCardInfo.vd && aiCardInfo.vd.net)))) { /* v1.74c 네트(근처) 공은 구질 참고 없음 */
@@ -17723,6 +17729,839 @@ function cvCamUp(p, slot) {
   const k = p && p.kind, st = $('cc-view-status'); if (st) st.textContent = (slot === 'B' ? 'B 캠' : '캠') + (k === 'save' ? ' 영상 저장이 다시 돼요 (저장 못 한 구간이 있을 수 있어요)' : k === 'space' ? ' 저장 공간 알림이 풀렸어요' : ' 카메라가 다시 켜졌어요' + (p && p.sec ? ' (' + p.sec + '초 끊김)' : '')); // v1.51e 종류대로
   cvDownSaid = 0;
 }
+// ===== 챌린지 모음 (chbox) =====
+// [챌린지]를 누를 때마다 그 클립의 서버 이름과 판정(글·거리·결과 카드 자료)을 이 폰의 목록에 남기고 하나씩 다시 열어 봄. 영상은 저장하지 않음 — 볼 때 서버에서 다시 받고, 받은 것은 이 페이지의 메모리에만 둠(최대 6개·60MB).
+// 문은 chbGate() 하나: 로그인한 계정 && 스토어 앱이 아님 && (CHB_OPEN || 운영자 걸쇠 chb.adm). 닫혀 있으면 모으지도 읽지도 쓰지도 않고 상자와 단추를 숨김.
+// 호스트 쪽은 줄 넣기만 — 표시가 붙은 줄 열(try 줄 아홉: SPEC 2.3의 H1~H8 + 12/8 시험자가 cvChGiveUp에 더한 H9 · 12/9 4차 H10: aiFinish의 `if (say) aiSay(say);` 바로 앞에서 chbHush()가 참이면 말하지 않는 줄 하나)과 마크업 두 줄. 이 덩이는 v1.91 워치 카드 쪽 이름을 하나도 쓰지 않음(v1.90b 바탕에도 글자까지 같은 덩이가 들어감).
+// 저장: localStorage 'tm-chbox:' + uid = { v: 1, items: [...] } 최신 먼저, 100개·한 줄 4096자. IndexedDB·OPFS·캐시·서버 표·storage.remove()는 쓰지 않음.
+const CHB_OPEN = false; /* true only together with 처리방침 1.2 (stage 4) */
+const CHB_CAP = 100, CHB_ITEM_MAX = 4096, CHB_CACHE_N = 6, CHB_CACHE_MB = 60, CHB_P_MAX = 2560, CHB_INFO_MAX = 1228, CHB_KEY = 'tm-chbox:', CHB_LATE_S = 600; /* '기다리는 중' 창은 CV_CH_BUSYMAX(180초) — chbOpenItem이 클립을 받는 창과 같게(12/8 2차 고침 C5) · CHB_LATE_S: 그 창이 지나 온 클립을 '늦게 왔거나 다른 폰에서 누른 챌린지 영상'(12/9 리뷰 1차 P1-4 — 처음 글은 '늦게 도착한 챌린지 영상')으로 볼 누름의 나이(12/8 3차 S-2) */
+const CHB_PKEYS = ['path', 'at', 'challenge', 'fromEnd', 'call', 'distCm', 'close', 'guess', 'serve', 'side', 'sideSet', 'sideFeet', 'serveB', 'serveHow', 'serveAlt', 'serveAgo', 'serveHint', 'cal', 'calHold'];
+const CHB_S = {
+  sum: '챌린지 모음',
+  empty: '아직 누른 챌린지가 없어요. 캠에 연결한 뒤 [챌린지]를 누르면 여기에 모여요.',
+  wait: '캠 영상을 기다리는 중…',
+  lost: '영상 알림을 받지 못했어요 (늦게 오면 따로 한 줄로 보일 수 있어요 — 그사이 다시 누르면 새로 누른 줄에 붙을 수 있어요)', /* 12/9 4차 D4-3 → 12/9 리뷰 1차 P1-2: 따로 한 줄을 약속하지 않음 — 다시 누른 뒤(180초 안) 이 누름의 늦은 클립이 오면 chbOpenItem이 새 누름의 줄에 붙이고, 새 누름의 클립이 '늦게 왔거나 다른 폰에서 누른 챌린지 영상' 줄이 됨(캠 시계와 폰 시계를 맞춘 값이 없어 클립의 at으로 가리지 않음) */
+  lostN: '이 줄에는 영상이 오지 않았어요 (늦게 오면 따로 한 줄로 보일 수 있어요 — 그사이 다시 누르면 새로 누른 줄에 붙을 수 있어요)', /* 12/9 5차 D5-1: 캠의 ch 없는 실패 알림(note)이 붙은 줄의 lost 글 — '영상 알림을 받지 못했어요'는 바로 옆 '캠이 … 알렸어요'와 엇갈려 읽힐 수 있어 이 줄에 영상이 없다는 사실만 말함 */
+  note: '이 영상을 보내지 못했다고 알렸어요', /* 12/9 5차 D5-1: 앞에 '캠'(한 캠) 또는 'A 캠'·'B 캠'(두 캠 줄), 뒤에 ': ' + 캠이 보낸 까닭(있으면)과 ' — ' + noteQ */
+  noteQ: '이 챌린지 것인지는 알 수 없어요',
+  rx: '영상 받음 · 아직 판독하지 않았어요',
+  send: '캠에 요청을 보내지 못했어요',
+  cam: '캠이 영상을 보내지 못했어요',
+  dl: '영상을 내려받지 못했어요',
+  ai: '판독을 끝내지 못했어요',
+  gone: '서버에 영상이 없어요 (지워졌거나 이 계정으로는 볼 수 없어요)',
+  t1: '판독이 끝난 뒤 눌러 주세요',
+  t1c: '커버리지 분석이 끝난 뒤 눌러 주세요 (분석이 멈춰 있으면 영상 아래 [다음 프레임]을 한 번 눌러 보세요)', /* 12/9 5차 리뷰 2차 R5P2-1: 판독 센터의 커버리지 분석(covBusy)만 바쁠 때의 [보기]·[받아서 보기]·[다시 판독]·이전·다음 거절 — T1은 판독이 도는 것처럼 읽힘. 호스트(v1.90b)의 커버리지 분석은 기다리던 seek 중에 다른 영상이 들어오면(캠의 [자르기]·자동 클립, 영상 불러오기) 'seeked'를 영영 못 받아 멈추고(covBusy가 참으로 남음), 플레이어를 한 번 옮기면(seek) 다시 돎 — 그래서 [다음 프레임]을 알림. '보세요': 다른 까닭으로 멈춘 것은 재 보지 않음 */
+  t2: '영상을 받는 중…',
+  t3: '이 챌린지를 목록에서 지울까요? 서버에 올라간 영상은 그대로예요.',
+  t5: '인터넷 연결을 확인해 주세요',
+  t8: '목록이 100개를 넘어 가장 오래된 것이 목록에서 빠졌어요 (서버 영상은 그대로)',
+  t9: '이 폰에 목록을 저장하지 못했어요 — 앱을 닫으면 오늘 목록이 사라져요',
+  other: '이 폰에서 누르지 않은 챌린지',
+  late: '늦게 왔거나 다른 폰에서 누른 챌린지 영상', /* 12/9 리뷰 1차 P1-4: chbLate는 클립이 누구의 것인지 모름 — 같은 캠의 다른 뷰어(같은 계정·운영자)가 누른 클립도 이 폰에 답 없는 누름이 10분 안에 있으면 이 줄이 됨 */
+  noCal: '코트 보정이 없어 판정하지 못했어요',
+  noBall: '공을 찾지 못했어요',
+  cover: { out: '로그아웃해서 가렸어요', acct: '다른 계정으로 바뀌어서 가렸어요', gate: '이 계정의 챌린지 모음이 닫혀서 가렸어요' },
+  coverEnd: '판독이 끝나면 이 영상을 닫아요'
+};
+let chb = { uid: '', adm: '', items: [], cache: new Map(), cacheBytes: 0, srcNext: null, lastAsk: null, onEnd: null, onSync: null, onReset: null, saveFail: false, viewTok: 0, cur: null, curUrl: '' };
+let chbTap = 0; /* viewTok of the last [보기]·[다시 판독] tap — a newer own tap drops the older one without the T1 notice */
+let chbUnT = 0, chbUnU = ''; /* C1: 판독이 플레이어를 쓰는 동안 미룬 chbUnload — 타이머 · 그때 비우려던 주소 */
+let chbHushN = 0; /* 12/9 4차 D4-1: 상자의 [다시 판독]이 aiChallengeRun을 기다리는 동안 > 0 — 그동안 끝나는 aiFinish는 H10 줄에서 판정을 말하지 않음(상자의 다시 판독은 늘 조용) */
+let chbCov = null; /* 12/9 4차 D4-2: 문이 닫히거나 계정이 바뀐 때 판독이 아직 쓰고 있어 못 내린 상자 영상 위의 가림막 — { url: 가린 영상 주소, pos·iso: #vj-player의 원래 style.position·isolation } */
+let chbFiled = new Set(); /* 12/9 리뷰 2차 P2-3: 이 탭에서 목록에 붙인 클립 이름(chbAttach) — 내려받는 사이 그 줄이 목록에서 빠졌으면([지우기]·[목록 비우기]·다른 탭·100개 넘침) chbGot이 그 클립을 새 줄로 다시 붙이지 않음(호스트는 v1.90b처럼 그대로 판독). chbDrop에서 비움 · 400개까지(오래된 것부터 뺌) */
+let chbGhosts = []; /* 12/9 5차 리뷰 1차 R5P1-2: 캠을 아직 기다리던 이 폰의 누름이 목록에서 빠진 자리([지우기]·[목록 비우기]·다른 탭) — { ghost: true, slot, t: 누른 때, errs: null 또는 그 캠의 답 } 메모리에만. 그 캠의 차례(FIFO)에 그 누름처럼 서 있고(chbOpenList — 12/9 5차 리뷰 3차 R5P3-1: 그 캠에 다음 누름이 나가기 전까지만, g.old), 그 자리에 온 클립은 목록에 붙이지 않고 이름만 chbFiled에(호스트는 v1.90b처럼 그대로 판독). 누른 때부터 CHB_LATE_S(답을 받은 자리는 CV_CH_BUSYMAX)까지 · chbDrop에서 비움 */
+
+// ── 문 ──
+function chbUid() { try { return (TMAuth.isLoggedIn && TMAuth.session && TMAuth.session.user && TMAuth.session.user.id) || ''; } catch (e) { return ''; } }
+function chbAdm(u, d) { if (d === true && u) chb.adm = u; else if (d === false && chb.adm === u) chb.adm = ''; chbSync(); }
+function chbGate() { try { const u = chbUid(); return !!u && !tmStoreOn() && (CHB_OPEN || chb.adm === u); } catch (e) { return false; } }
+function chbOn() { try { if (!chbGate()) return false; const u = chbUid(); if (chb.uid !== u) chbSync(); return chb.uid === u; } catch (e) { return false; } }
+function chbSync() {
+  const u = chbGate() ? chbUid() : '';
+  if (u !== chb.uid) { const now = chbUid(); chbDrop(!chb.uid ? '' : !now ? 'out' : now !== chb.uid ? 'acct' : 'gate'); chb.uid = u; if (u) chb.items = chbLoad(u); }
+  chbRender();
+  if (typeof chb.onSync === 'function') { try { chb.onSync(); } catch (e) {} }
+}
+function chbDrop(why) {
+  /* why(12/9 4차 D4-2): 'out' 로그아웃 · 'acct' 다른 계정 · 'gate' 같은 계정인데 문이 닫힘 — 판독이 상자 영상을 아직 쓰고 있어 못 내리면 그 까닭으로 가림막을 덮음 */
+  chb.items = []; chb.cache = new Map(); chb.cacheBytes = 0; chb.cur = null; chb.srcNext = null; chb.lastAsk = null; chb.saveFail = false; chb.viewTok++;
+  chbFiled.clear(); chbGhosts = [];
+  chbUnload(why);
+}
+function chbUnload(why) {
+  try {
+    /* C1(12/8 2차): 챌린지 판독·정밀 추적(12/9 리뷰 2차 P2-2: 커버리지 분석도 — chbCoverage)이 이 상자 영상을 쓰는 중이면 지금 비우지 않음 — src를 빼면 호스트의 seek가 'seeked'를 영영 못 받아 판독 사슬이 멈춤. 끝난 뒤 비움(chbUnloadLater, 상자의 [다시 판독]이면 그 일이 끝나는 자리에서 바로 — chbJobEnd) */
+    /* 12/9 4차 D4-2: 그 미루는 동안 문이 닫혔거나 계정이 바뀐 것이면(why) 같은 작업 안에서 플레이어 전체(영상·판독 결과 자리)를 불투명한 가림막으로 덮음 — 영상 src는 그대로(판독이 끝까지 돎) */
+    if (chb.curUrl && vjUrl === chb.curUrl && (aiBusy || cvChRunning > 0 || chbCoverage())) { chbUnU = chb.curUrl; if (!chbUnT) chbUnT = setTimeout(chbUnloadLater, 500); if (why) chbCoverOn(chb.curUrl, why); return; }
+    chbFree(chb.curUrl);
+  } catch (e) {}
+  chb.curUrl = '';
+}
+function chbFree(url) {
+  /* 이 상자가 판독 센터에 연 영상(url)이 아직 거기 있으면 내림 — 영상·결과 카드의 영상·판독 결과(#ai-result는 aiClear가 비움) */
+  if (!url || vjUrl !== url) { chbCoverCheck(); return; }
+  const v = $('vj-video');
+  if (v) { try { v.pause(); } catch (e) {} v.removeAttribute('src'); try { v.load(); } catch (e) {} }
+  try { if (aiCardVid && aiCardVid.src === url) { aiCardVid.removeAttribute('src'); aiCardVid.load(); } } catch (e) {}
+  try { URL.revokeObjectURL(vjUrl); } catch (e) {}
+  vjUrl = null;
+  const pl = $('vj-player'); if (pl) pl.style.display = 'none';
+  try { aiClear(); } catch (e) {}
+  chbPanelsOff(); /* 12/9 리뷰 1차 P1-6: 이 영상에 건 클립 전체 판독 목록(#ai-scan-list·aiScanHits)·폼 측정(#pose-result)·커버리지 그림과 글(#cov-canvas·#cov-result)도 내림 — aiClear·vjLoadBlob은 이것들을 비우지 않아 다음 영상(다른 계정일 수도)을 열 때 다시 보였음 */
+  chbCoverCheck(); /* 플레이어를 숨기고 결과를 비운 같은 작업 안에서 가림막을 걷음 */
+}
+function chbCoverOn(url, why) {
+  /* 12/9 4차 D4-2: #vj-player(영상·궤적 그림·판독 결과 #ai-result·결과 카드가 모두 이 안) 위에 불투명한 덩이를 덮음. 글은 textContent로만. 영상 src·재생·판독은 건드리지 않음 */
+  try {
+    const pl = $('vj-player'); if (!pl || !url || vjUrl !== url) return;
+    if (!chbCov) chbCov = { url, pos: pl.style.position || '', iso: pl.style.isolation || '' };
+    chbCov.url = url;
+    let c = $('chb-cover');
+    if (!c) { c = document.createElement('div'); c.id = 'chb-cover'; }
+    c.style.cssText = 'position:absolute;left:0;top:0;right:0;bottom:0;z-index:5;background:var(--card,#ffffff);pointer-events:auto';
+    const t = document.createElement('div'); t.id = 'chb-cover-t';
+    t.style.cssText = 'padding:18px 14px;text-align:center;font-size:14px;font-weight:700;line-height:1.5;color:var(--text,#1d2b22)';
+    t.textContent = (CHB_S.cover[why] || CHB_S.cover.out) + ' — ' + CHB_S.coverEnd;
+    c.textContent = ''; c.appendChild(t);
+    pl.style.position = 'relative'; pl.style.isolation = 'isolate';
+    if (c.parentNode !== pl) pl.appendChild(c);
+    try { const fe = document.fullscreenElement; if (fe && (fe === pl || pl.contains(fe)) && document.exitFullscreen) { const r = document.exitFullscreen(); if (r && r.catch) r.catch(() => {}); } } catch (e) {}
+    try { const pe = document.pictureInPictureElement; if (pe && pl.contains(pe) && document.exitPictureInPicture) { const r = document.exitPictureInPicture(); if (r && r.catch) r.catch(() => {}); } } catch (e) {}
+    try { const v = $('vj-video'); if (v && v.webkitDisplayingFullscreen && v.webkitExitFullscreen) v.webkitExitFullscreen(); } catch (e) {} /* 12/9 리뷰 1차 P1-7: 아이폰 사파리의 영상 자체 전체 화면(WebKit의 영상 전체 화면은 document.fullscreenElement가 아님 — 그 위로는 가림막이 못 올라감)도 나옴. 재생·판독은 건드리지 않음(멈추지 않음 — 판독이 영상을 재생하며 읽음) */
+  } catch (e) {}
+}
+function chbCoverOff() {
+  try { const c = $('chb-cover'); if (c && c.parentNode) c.parentNode.removeChild(c); } catch (e) {}
+  try { const pl = $('vj-player'); if (pl && chbCov) { pl.style.position = chbCov.pos; pl.style.isolation = chbCov.iso; } } catch (e) {}
+  chbCov = null;
+}
+function chbCoverCheck() { try { if (chbCov && vjUrl !== chbCov.url) { chbPanelsOff(); chbCoverOff(); } } catch (e) {} } /* 가린 영상이 플레이어를 떠났으면(내림·다른 영상이 들어옴) 걷음 · 12/9 5차 리뷰 2차 PP2-1: 걷기 전에 같은 작업 안에서 가린 영상의 판독 목록·폼 측정·커버리지도 내림 — 다른 영상(영상 불러오기 등)이 들어와 가림막을 걷을 때 앞 계정의 이것들이 새 영상 아래에 다시 보였음(chbFree는 그 영상이 이미 떠나 앞에서 돌아감). 걷는 것은 처음 한 번뿐(chbCov가 비면 다시 안 옴) — 그 뒤 새 영상에 쓴 것은 지우지 않음 */
+function chbPanelsOff() { try { aiScanHits = []; const sl = $('ai-scan-list'); if (sl) sl.innerHTML = ''; const pr = $('pose-result'); if (pr) pr.innerHTML = ''; const cr = $('cov-result'); if (cr) cr.innerHTML = ''; const cc = $('cov-canvas'); if (cc) cc.style.display = 'none'; } catch (e) {} } /* 12/9 리뷰 1차 P1-6 · 5차 리뷰 2차 PP2-1: 판독 센터의 클립 전체 판독 목록·폼 측정·커버리지 그림과 글을 내림(chbFree와 chbCoverCheck가 부름) */
+function chbUnloadLater() {
+  chbUnT = 0;
+  try {
+    if (!chbUnU || chb.curUrl !== chbUnU || vjUrl !== chbUnU) { if (chbUnU && chb.curUrl === chbUnU && vjUrl !== chbUnU) chb.curUrl = ''; chbUnU = ''; chbCoverCheck(); return; } /* 그새 다른 [보기]가 플레이어를 가져감 — 그것은 비우지 않음 · 12/9 4차: 다른 영상(실시간 챌린지 등)이 플레이어에 들어왔으면 가린 영상은 이미 떠남 — 가림막만 걷음 */
+    if (aiBusy || cvChRunning > 0 || chbCoverage()) { chbUnT = setTimeout(chbUnloadLater, 500); return; }
+    chbUnU = ''; chbUnload();
+  } catch (e) {}
+}
+function chbJobEnd(url) {
+  /* 12/8 3차 S-3(F3 나머지): 상자의 [다시 판독]이 쓰던 영상(url)을 비우려고 미뤄 둔 것이 있으면(로그아웃·계정 바뀜·문이 닫힘·다른 탭에서 그 줄을 지움) 0.5초 뒤 확인이 아니라 그 일이 끝나는 이 자리에서 바로 — 판독 결과(#ai-result)와 영상을 같은 작업 안에서 내려 화면에 그려지지 않게. 다른 판독(aiBusy)이 그 영상을 쓰면 그대로 미룸(C1 — 가림막도 그대로) */
+  if (!url || chbUnU !== url || aiBusy || chbCoverage()) { chbCoverCheck(); return; }
+  if (chbUnT) { clearTimeout(chbUnT); chbUnT = 0; }
+  chbUnU = '';
+  if (chb.curUrl !== url) { chbCoverCheck(); return; } /* 그새 다른 [보기]가 플레이어를 가져감 */
+  try { chbFree(url); } catch (e) {}
+  chb.curUrl = '';
+  chbCoverCheck();
+}
+function chbHush() {
+  /* 12/9 4차 D4-1 — 호스트 aiFinish의 H10 줄이 부름: 참이면 그 aiFinish는 판정을 말하지 않음(aiSay를 부르지 않으므로 그 앞 음성도 지우지 않음). 상자의 [다시 판독]이 aiChallengeRun을 기다리는 동안만 참 — 그 사이 끝나는 판독은 그 일의 것(다른 판독은 aiBusy로 막힘). 문이 닫히거나 계정이 바뀐 상자 일도 이 안. 실시간 챌린지·캠 콜·상자 밖에서 누른 판독은 그대로 말함 */
+  /* 12/9 리뷰 1차 P1-3: 가림막(chbCov)이 덮은 상자 영상이 아직 판독 센터에 있으면(로그아웃·계정 바뀜·문이 닫힌 뒤, 사용자가 그 영상에 건 판독이 끝날 때) 그 판정도 말하지 않음 — 화면은 가렸다면서 앞 계정의 판정을 소리로 말하던 것. 다른 영상(실시간 챌린지 등)이 플레이어에 들어오면 vjUrl이 바뀌어 그대로 말함 */
+  return chbHushN > 0 || !!(chbCov && vjUrl === chbCov.url);
+}
+function chbReset() {
+  chb.adm = ''; chbDrop(chb.uid ? 'out' : ''); chb.uid = '';
+  chbRender();
+  if (typeof chb.onReset === 'function') { try { chb.onReset(); } catch (e) {} }
+}
+function chbBusy() { try { return chbJudging() || chbCoverage(); } catch (e) { return true; } }
+function chbJudging() { try { return cvChRunning > 0 || !!aiBusy || !!(cvChReq && !cvChReq.run && Date.now() - cvChReq.t <= CV_CH_HOLD * 1000); } catch (e) { return true; } } /* 12/9 5차 리뷰 2차 R5P2-1: chbBusy에서 커버리지 분석을 뺀 것 — 챌린지 판독·정밀 추적이 돌거나 곧 올 챌린지를 기다림. [지우기]·[목록 비우기]는 이것만 봄(플레이어는 chbUnload로만 건드리고, chbUnload는 커버리지 분석 중이면 이미 미룸 — C1) */
+function chbBusyTxt() { try { return !chbJudging() && chbCoverage() ? CHB_S.t1c : CHB_S.t1; } catch (e) { return CHB_S.t1; } } /* R5P2-1: 거절 글 — 커버리지 분석만 바쁘면 t1c, 아니면 T1 */
+function chbCoverage() { try { return typeof covBusy !== 'undefined' && covBusy === true; } catch (e) { return false; } } /* 12/9 리뷰 2차 P2-2: 호스트의 커버리지 분석(covAnalyze — 자기 covBusy를 씀, aiBusy가 아님)이 판독 센터 영상을 쓰는 중 — 그 분석도 'seeked'를 시간 제한 없이 기다리므로 aiBusy처럼 봄(영상을 내리지 않고 미룸 C1 · 상자의 단추는 T1). typeof: 이 덩이만 도는 시험 틀에는 covBusy가 없음 */
+
+// ── 작은 도우미(순수) ──
+function chbCopy(v, d) {
+  d = d | 0;
+  if (v === null || v === undefined) return null;
+  const t = typeof v;
+  if (t === 'string') return v.length > 64 ? v.slice(0, 64) : v;
+  if (t === 'number') return isFinite(v) ? v : null;
+  if (t === 'boolean') return v;
+  if (t !== 'object' || d > 3) return null;
+  if (Array.isArray(v)) { const a = []; for (let i = 0; i < v.length && i < 16; i++) a.push(chbCopy(v[i], d + 1)); return a; }
+  const o = {}; let n = 0;
+  for (const k of Object.keys(v)) {
+    if (k === '__proto__' || k === 'constructor' || k === 'prototype' || k.length > 32) continue;
+    const x = v[k]; if (x === undefined || typeof x === 'function' || typeof x === 'symbol') continue;
+    if (n >= 16) break;
+    o[k] = chbCopy(x, d + 1); n++;
+  }
+  return o;
+}
+function chbTrimP(p) {
+  const o = {};
+  if (!p || typeof p !== 'object') return o;
+  for (const k of CHB_PKEYS) {
+    if (!Object.prototype.hasOwnProperty.call(p, k)) continue;
+    const x = p[k]; if (x === undefined || typeof x === 'function' || typeof x === 'symbol') continue;
+    o[k] = chbCopy(x, 0);
+  }
+  if (JSON.stringify(o).length > CHB_P_MAX) delete o.calHold;
+  if (JSON.stringify(o).length > CHB_P_MAX) delete o.cal;
+  if (JSON.stringify(o).length > CHB_P_MAX) { for (const k of Object.keys(o)) if (o[k] && typeof o[k] === 'object') delete o[k]; }
+  return o;
+}
+function chbPathOk(s) { return typeof s === 'string' && /^cam\/[A-Z0-9]{6}\/[0-9]{10,16}\.(mp4|webm)$/.test(s); }
+function chbCodeOk(slot, path) { try { const code = slot === 'B' ? cvCodeB : cvCode; return typeof code === 'string' && code !== '' && String(path).split('/')[1] === code; } catch (e) { return false; } }
+function chbTxt(s) { return String(s == null ? '' : s).replace(/[^가-힣ㄱ-ㅎㅏ-ㅣA-Za-z0-9 ?·—\-()]/g, '').replace(/ +/g, ' ').trim().slice(0, 40).trim(); }
+function chbCls(txt) {
+  const s = String(txt == null ? '' : txt), q = s.indexOf('?') >= 0;
+  if (!q && s.indexOf('IN') >= 0) return 'in';
+  if (!q && (s.indexOf('OUT') >= 0 || s.indexOf('폴트') >= 0 || s.indexOf('서브 네트') >= 0)) return 'out';
+  return 'unsure';
+}
+function chbDlKind(e) {
+  try {
+    if (typeof navigator !== 'undefined' && navigator && navigator.onLine === false) return 'off';
+    /* 12/8 3차(rv3/gone/RESULT.md): supabase-js 2.119.0이 실제로 돌려주는 모양으로 가름(가짜 저장소에 대고 잰 것, rv3/gone/shapes.json) — HTTP 오류 답은 StorageApiError(status = HTTP 상태 숫자, statusCode = 본문의 statusCode나 code, 없으면 상태 숫자 글자, message = 본문 message, code = 본문 code, error 칸 없음), 연결 실패는 StorageUnknownError('Failed to fetch', originalError = TypeError), 받는 도중 끊기면 TypeError를 그대로 던짐. 서버에 없는 영상(또는 이 계정이 못 읽는 영상)은 400(또는 404) + statusCode "404" + "Object not found"이고, 같은 "not found"라도 저장소 이름이 없음(Bucket not found)·본문 없는 404·게이트웨이 404는 그 영상이 없다는 뜻이 아니므로 err(목록 그대로). 모르는 모양은 err */
+    if (!e || typeof e !== 'object') return 'err';
+    const oe = e.originalError && typeof e.originalError === 'object' ? e.originalError : null;
+    const st = typeof e.status === 'number' ? e.status : (oe && typeof oe.status === 'number' ? oe.status : null), sc = e.statusCode == null ? null : String(e.statusCode);
+    const msg = String(e.message || ''), net = /failed to fetch|networkerror|network error|load failed|network connection was lost/i;
+    if (st === null && sc === null && (net.test(msg) || (oe && (net.test(String(oe.message || '')) || (e.name === 'StorageUnknownError' && oe.name === 'TypeError'))))) return 'off';
+    const obj = String(e.code || '') === 'NoSuchKey' || sc === 'NoSuchKey' || /object not found|resource was not found/i.test(msg);
+    if ((e.status === 400 || e.status === 404) && (sc === '404' || sc === 'NoSuchKey' || (sc === null && e.status === 404)) && obj) return 'gone';
+    return 'err';
+  } catch (x) { return 'err'; }
+}
+function chbP2(n) { return String(n).padStart(2, '0'); }
+function chbHM(t) { const d = new Date(t); return chbP2(d.getHours()) + ':' + chbP2(d.getMinutes()); }
+function chbMD(t) { const d = new Date(t); return (d.getMonth() + 1) + '월 ' + d.getDate() + '일'; }
+function chbDayOf(t) { const d = new Date(t); return d.getFullYear() + '-' + chbP2(d.getMonth() + 1) + '-' + chbP2(d.getDate()); }
+function chbDayHead(day, n) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(day));
+  if (!m) return n + '개';
+  const d = new Date(+m[1], +m[2] - 1, +m[3]);
+  return (d.getMonth() + 1) + '월 ' + d.getDate() + '일 (' + DAYNAMES[d.getDay()] + ') · ' + n + '개';
+}
+function chbCam(slot) { return slot === 'B' ? 'B 캠' : 'A 캠'; }
+function chbVer(r) { return r.txt + (r.cm != null && r.txt.indexOf('네트') < 0 ? ' · 라인에서 ' + r.cm + 'cm' : ''); }
+function chbBadge(it) { let b = null; for (const c of it.clips) if (c.res && (!b || c.res.at < b.res.at)) b = c; return b; }
+function chbResOf(raw, ci, full, now) {
+  let txt = chbTxt(raw);
+  if (!txt) txt = ci && ci.rb ? CHB_S.noCal : CHB_S.noBall;
+  let cm = null;
+  try {
+    if (ci && ci.vd && Number.isFinite(ci.vd.distCm)) cm = Math.round(Math.abs(ci.vd.distCm));
+    else if (ci && ci.netHold && Number.isFinite(ci.netHold.cm)) cm = Math.round(Math.abs(ci.netHold.cm));
+    else if (ci && ci.svHold && Number.isFinite(ci.svHold.cm)) cm = Math.round(Math.abs(ci.svHold.cm));
+  } catch (e) { cm = null; }
+  const o = { at: now, txt, cls: chbCls(txt), cm };
+  if (full) {
+    let info = null;
+    try { if (ci && typeof ci === 'object') { const k = chbCopy(ci, 0); if (chbInfoOk(k) && JSON.stringify(k).length <= CHB_INFO_MAX) info = k; } } catch (e) { info = null; }
+    o.info = info;
+  }
+  return o;
+}
+function chbInfoOk(k) { return !!(k && typeof k === 'object' && !Array.isArray(k) && k.rb && typeof k.rb === 'object' && Number.isFinite(k.rb.t) && Number.isFinite(k.rb.x) && Number.isFinite(k.rb.y)); }
+function chbRes(full) {
+  let raw = '';
+  try { const el = document.querySelector('#ai-result .ai-verdict'); if (el) raw = el.textContent || ''; } catch (e) {}
+  let ci = null; try { ci = aiCardInfo; } catch (e) {}
+  return chbResOf(raw, ci, full, Date.now());
+}
+function chbMini(canvas, res) {
+  try { const i = res && res.info; if (canvas && i && i.cx != null) { aiMiniCourt(canvas, i.cx, i.cy, i.vd); return true; } } catch (e) {}
+  return false;
+}
+
+// ── 메모리 캐시(이 페이지에서만) ──
+function chbCacheGet(path) { const b = chb.cache.get(path); if (!b) return null; chb.cache.delete(path); chb.cache.set(path, b); return b; }
+function chbCacheDel(path) { const b = chb.cache.get(path); if (b) { chb.cacheBytes = Math.max(0, chb.cacheBytes - (b.size || 0)); chb.cache.delete(path); } }
+function chbCachePut(path, blob) {
+  if (!blob || typeof path !== 'string') return;
+  chbCacheDel(path);
+  const max = CHB_CACHE_MB * 1048576, sz = blob.size || 0;
+  if (sz > max) return;
+  chb.cache.set(path, blob); chb.cacheBytes += sz;
+  while (chb.cache.size > CHB_CACHE_N || chb.cacheBytes > max) { const k = chb.cache.keys().next().value; if (k === path) break; chbCacheDel(k); }
+}
+
+// ── 저장·읽기 ──
+function chbResIn(r, full) {
+  if (!r || typeof r !== 'object' || Array.isArray(r)) return null;
+  const txt = chbTxt(typeof r.txt === 'string' ? r.txt : ''); if (!txt) return null;
+  const o = { at: Number.isFinite(r.at) && r.at > 0 ? r.at : 0, txt, cls: r.cls === 'in' || r.cls === 'out' || r.cls === 'unsure' ? r.cls : chbCls(txt), cm: Number.isFinite(r.cm) && r.cm >= 0 && r.cm < 100000 ? Math.round(r.cm) : null };
+  if (full) {
+    let info = null;
+    try { if (r.info && typeof r.info === 'object') { const k = chbCopy(r.info, 0); if (chbInfoOk(k) && JSON.stringify(k).length <= CHB_INFO_MAX) info = k; } } catch (e) { info = null; }
+    o.info = info;
+  }
+  return o;
+}
+function chbClipIn(c) {
+  if (!c || typeof c !== 'object' || Array.isArray(c)) return null;
+  if (c.slot !== 'A' && c.slot !== 'B') return null;
+  if (!chbPathOk(c.path)) return null;
+  if (['ptr', 'rx', 'done', 'dl', 'ai', 'gone'].indexOf(c.st) < 0) return null;
+  const o = { slot: c.slot, path: c.path, at: Number.isFinite(c.at) && c.at > 0 ? c.at : 0, size: Number.isFinite(c.size) && c.size > 0 ? Math.round(c.size) : 0, rx: Number.isFinite(c.rx) && c.rx > 0 ? c.rx : 0, st: c.st, p: null, res: chbResIn(c.res, true), re: chbResIn(c.re, false) };
+  if (o.st === 'gone') { o.p = { path: o.path, at: o.at }; if (o.res) o.res.info = null; o.re = null; }
+  else { o.p = chbTrimP(c.p); o.p.path = o.path; o.p.at = o.at; }
+  if (o.st === 'done' && !o.res) o.st = 'rx';
+  return o;
+}
+function chbItemIn(x) {
+  if (!x || typeof x !== 'object' || Array.isArray(x)) return null;
+  if (typeof x.id !== 'string' || !/^c[0-9a-z]{5,20}$/.test(x.id)) return null;
+  if (!Number.isFinite(x.t) || x.t < 1e12 || x.t > 1e14) return null;
+  if (x.src !== 'phone' && x.src !== 'watch' && x.src !== 'other' && x.src !== 'late') return null;
+  if (['ask', 'got', 'done', 'fail'].indexOf(x.st) < 0) return null;
+  if (x.st === 'fail' && ['send', 'cam', 'dl', 'ai'].indexOf(x.why) < 0) return null;
+  const it = { id: x.id, t: x.t, day: typeof x.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x.day) ? x.day : chbDayOf(x.t), src: x.src, serve: x.serve === 1 ? 1 : 0, side: typeof x.side === 'string' && x.side.length <= 8 ? x.side : null, slots: [], dual: x.dual === 1 ? 1 : 0, st: x.st, errs: {}, clips: [] };
+  if (x.st === 'fail') it.why = x.why;
+  if (Array.isArray(x.slots)) for (const k of ['A', 'B']) if (x.slots.indexOf(k) >= 0) it.slots.push(k);
+  if (x.errs && typeof x.errs === 'object' && !Array.isArray(x.errs)) {
+    for (const k of ['A', 'B']) {
+      const e = Object.prototype.hasOwnProperty.call(x.errs, k) ? x.errs[k] : null;
+      if (e && typeof e === 'object' && !Array.isArray(e)) it.errs[k] = { txt: typeof e.txt === 'string' ? e.txt.slice(0, 120) : '', why: typeof e.why === 'string' ? e.why.slice(0, 16) : '', busy: e.busy === true, limited: e.limited === true };
+    }
+  }
+  if (Array.isArray(x.clips)) {
+    for (let i = 0; i < x.clips.length && i < 4 && it.clips.length < 2; i++) {
+      const c = chbClipIn(x.clips[i]);
+      if (c && !it.clips.some(q => q.slot === c.slot || q.path === c.path)) it.clips.push(c);
+    }
+  }
+  if (it.st === 'done' && !it.clips.some(c => c.res)) it.st = it.clips.length ? 'got' : 'ask';
+  return it;
+}
+function chbParse(raw) {
+  if (typeof raw !== 'string' || !raw || raw.length > CHB_CAP * (CHB_ITEM_MAX + 1) + 64) return [];
+  let o = null; try { o = JSON.parse(raw); } catch (e) { return []; }
+  if (!o || typeof o !== 'object' || Array.isArray(o) || o.v !== 1 || !Array.isArray(o.items)) return [];
+  const out = [], ids = new Set(), paths = new Set();
+  for (let i = 0; i < o.items.length && i < CHB_CAP * 2 && out.length < CHB_CAP; i++) {
+    let it = null; try { it = chbItemIn(o.items[i]); } catch (e) { it = null; }
+    if (!it || ids.has(it.id)) continue;
+    it.clips = it.clips.filter(c => !paths.has(c.path));
+    if (!chbFit(it)) continue;
+    ids.add(it.id); it.clips.forEach(c => paths.add(c.path)); out.push(it);
+  }
+  out.sort((a, b) => b.t - a.t);
+  return out;
+}
+function chbLoad(u) {
+  let raw = null; try { raw = localStorage.getItem(CHB_KEY + u); } catch (e) { raw = null; }
+  return raw ? chbParse(raw) : [];
+}
+function chbOut(it) {
+  const o = { id: it.id, t: it.t, day: it.day, src: it.src, serve: it.serve ? 1 : 0, side: it.side == null ? null : it.side, slots: it.slots.slice(0, 2), dual: it.dual ? 1 : 0, st: it.st };
+  if (it.st === 'fail') o.why = it.why;
+  o.errs = {};
+  for (const k of ['A', 'B']) { const e = it.errs && it.errs[k]; if (e) o.errs[k] = { txt: e.txt, why: e.why, busy: !!e.busy, limited: !!e.limited }; }
+  o.clips = it.clips.map(c => ({ slot: c.slot, path: c.path, at: c.at, size: c.size, rx: c.rx, st: c.st, p: c.p, res: c.res ? { at: c.res.at, txt: c.res.txt, cls: c.res.cls, cm: c.res.cm, info: c.res.info || null } : null, re: c.re ? { at: c.re.at, txt: c.re.txt, cls: c.re.cls, cm: c.re.cm } : null }));
+  return o;
+}
+function chbFit(it) {
+  const len = () => JSON.stringify(chbOut(it)).length;
+  if (len() <= CHB_ITEM_MAX) return true;
+  const b = chbBadge(it);
+  for (const c of it.clips) { if (c !== b && c.res && c.res.info) { c.res.info = null; if (len() <= CHB_ITEM_MAX) return true; } }
+  if (b && b.res && b.res.info) { b.res.info = null; if (len() <= CHB_ITEM_MAX) return true; }
+  for (let i = it.clips.length - 1; i >= 0; i--) { const p = it.clips[i].p; if (p && (p.cal !== undefined || p.calHold !== undefined)) { delete p.cal; delete p.calHold; if (len() <= CHB_ITEM_MAX) return true; } }
+  for (let i = it.clips.length - 1; i >= 0; i--) { const c = it.clips[i]; c.p = { path: c.path, at: c.at }; if (len() <= CHB_ITEM_MAX) return true; }
+  return false;
+}
+function chbPack() { const a = []; for (const it of chb.items) { if (a.length >= CHB_CAP) break; if (chbFit(it)) a.push(chbOut(it)); } return JSON.stringify({ v: 1, items: a }); }
+function chbSave() {
+  if (!chb.uid) return false;
+  const key = CHB_KEY + chb.uid;
+  try { if (!chb.items.length) localStorage.removeItem(key); else localStorage.setItem(key, chbPack()); chb.saveFail = false; return true; } catch (e) {}
+  try {
+    const d = todayStr();
+    for (const it of chb.items) if (it.day !== d) for (const c of it.clips) if (c.res) c.res.info = null;
+    localStorage.setItem(key, chbPack()); chb.saveFail = false; return true;
+  } catch (e) {}
+  chb.saveFail = true;
+  if (!chbSave._said) { chbSave._said = true; try { toast(CHB_S.t9, 6000); } catch (e) {} }
+  return false;
+}
+
+// ── 목록 다루기 ──
+function chbNew(t, src) { return { id: 'c' + Math.floor(t).toString(36) + tmRandCode('abcdefghijklmnopqrstuvwxyz0123456789', 4), t, day: todayStr(), src, serve: 0, side: null, slots: [], dual: 0, st: 'ask', errs: {}, clips: [] }; }
+function chbAdd(it) {
+  chb.items.unshift(it);
+  let cut = false;
+  while (chb.items.length > CHB_CAP) {
+    const o = chb.items.pop(); cut = true;
+    for (const c of o.clips) chbCacheDel(c.path);
+    if (chb.cur && chb.cur.id === o.id) chb.cur = null;
+    if (chb.lastAsk === o) chb.lastAsk = null;
+  }
+  if (cut) { try { toast(CHB_S.t8, 5000); } catch (e) {} }
+}
+function chbFind(id, slot) {
+  const it = chb.items.find(x => x.id === id); if (!it) return null;
+  const clip = slot ? it.clips.find(c => c.slot === slot) : it.clips.find(c => c.st !== 'gone');
+  return clip ? { it, clip } : null;
+}
+function chbByPath(path) { for (const it of chb.items) for (const clip of it.clips) if (clip.path === path) return { it, clip }; return null; }
+function chbOpenList(slot) {
+  /* 캠 slot의 열린 줄 — 받는 창(CV_CH_BUSYMAX) 안에 누르고, 이 캠에 물었고, 이 캠의 클립이 아직 없는 줄, 최신 먼저(chb.items 차례). 12/9 5차 리뷰 1차 R5P1-2: 목록에서 빠진 누름의 자리(chbGhosts, 같은 창 안)도 누른 때대로 그 사이에 끼움 — 지운 줄 때문에 뒤 누름의 차례가 당겨지지 않게.
+     12/9 5차 리뷰 3차 R5P3-1: 단, 지운 뒤 그 캠에 새로 누른 자리(g.old — chbAsk가 적음)는 끼우지 않음. 지운 누름은 캠이 끝내 답하지 않았을 수 있고(캠을 껐다 켬·알림이 사라짐) 운영자는 지우고 다시 눌렀음 — 그 자리가 180초 동안 남으면 다시 누른 챌린지의 클립·실패를 지운 누름이 가져가 목록에서 사라졌음(호스트 화면과도 다름). 지운 누름의 클립이 다시 누른 뒤에 오면 새 줄에 붙음(4차와 같은 FIFO 예외 2) · 지운 누름의 클립이 받을 줄이 없을 때 버리는 일(chbGhostLate)은 그대로 */
+  const now = Date.now(), open = [];
+  for (const it of chb.items) {
+    const a = now - it.t;
+    if (a < 0 || a > CV_CH_BUSYMAX * 1000) continue;
+    if (it.slots.indexOf(slot) < 0 || it.clips.some(c => c.slot === slot)) continue;
+    if (it.st === 'ask' || it.st === 'got' || it.st === 'done' || (it.st === 'fail' && (it.why === 'cam' || it.why === 'dl' || it.why === 'ai'))) open.push(it);
+  }
+  chbGhostGc();
+  for (const g of chbGhosts) {
+    const a = now - g.t;
+    if (g.old || g.slot !== slot || a < 0 || a > CV_CH_BUSYMAX * 1000) continue; /* R5P3-1 */
+    let i = 0; while (i < open.length && open[i].t >= g.t) i++;
+    open.splice(i, 0, g);
+  }
+  return open;
+}
+function chbWaitN(slot) { return chbOpenList(slot).filter(it => !(it.errs && it.errs[slot])).length; } /* 12/9 5차 리뷰 1차 R5P1-1: 캠 slot의 답을 아직 기다리는 열린 줄(지운 누름의 자리 포함 — 그 캠에 다시 누르기 전까지, R5P3-1)의 수 */
+function chbOpenItem(slot, kind) {
+  /* 캠의 답 하나(kind 'clip' 클립 · 'err' 실패 · 'lim' '너무 잦아요' 거절)를 받을 줄(chbOpenList — 지운 누름의 자리 { ghost: true }일 수 있음, 부르는 쪽이 가림).
+     12/8 3차 S-1(C4): 캠은 요청을 받은 차례대로 답함 — 요청마다 ccOnCut 하나가 답 하나를 보내고(차례표·요청 번호 없음), 챌린지는 앞 클립의 답을 나눠 쓰지 않음(cut-dup은 !ch만). 그래서 클립과 늦게 오는 실패는 아직 답이 없는 가장 오래된 줄로(FIFO). ch가 없는 실패(올리기 실패·초당 장수 시험)는 이 캠을 기다리는 줄이 둘 이상일 때만 답이 아니라 가장 오래된 줄에 알림만(12/9 5차 D5-1), 하나뿐이면 그 줄의 답(12/9 5차 리뷰 1차 R5P1-1, chbIn). 거절(limited)은 ccCutReq가 받자마자 보내므로 가장 최근의 답 없는 줄로.
+     답 없는 줄이 없으면: 클립은 실패로 닫힌 줄 중 가장 최근 것(남의 실패가 잘못 앉았을 수 있음), 그다음 거절된 줄(S1-1 — 다른 뷰어의 거절이 이 폰의 누름에 앉은 뒤 이 폰의 클립이 옴); 실패·거절은 버림(이미 답한 줄의 까닭을 덮지 않음, S1-2) */
+  const open = chbOpenList(slot);
+  const ans = it => !!(it.errs && it.errs[slot]), lim = it => !!(it.errs && it.errs[slot] && it.errs[slot].limited);
+  if (kind === 'lim') return open.find(it => !ans(it)) || null;
+  for (let i = open.length - 1; i >= 0; i--) if (!ans(open[i])) return open[i];
+  if (kind !== 'clip') return null;
+  return open.find(it => !lim(it)) || open.find(lim) || null;
+}
+function chbLate(slot) {
+  /* 12/8 3차 S-2(C5): 열린 줄이 없는 클립 — 이 폰에서 누른 줄(폰·워치) 중 CHB_LATE_S 안에 누르고, 이 캠에 물었는데 그 캠의 클립도 답(실패·거절)도 없는 줄이 있으면 그 누름의 클립이 받는 창(180초)이 지나 왔을 수 있음 → '늦게 왔거나 다른 폰에서 누른 챌린지 영상'(12/9 리뷰 1차 P1-4 — 처음 글은 '늦게 도착한 챌린지 영상'). 없으면 '이 폰에서 누르지 않은 챌린지' */
+  const now = Date.now();
+  return chb.items.some(it => (it.src === 'phone' || it.src === 'watch') && now - it.t >= 0 && now - it.t <= CHB_LATE_S * 1000 && it.slots.indexOf(slot) >= 0 && !it.clips.some(c => c.slot === slot) && !(it.errs && it.errs[slot]));
+}
+function chbFile(path) { chbFiled.add(path); if (chbFiled.size > CHB_CAP * 4) chbFiled.delete(chbFiled.values().next().value); }
+function chbGhost(it) {
+  /* 12/9 5차 리뷰 1차 R5P1-2: 줄 it가 목록에서 빠짐([지우기]·[목록 비우기]·다른 탭이 지움) — 이 폰의 누름(폰·워치)이 CHB_LATE_S 안이고 아직 기다리던 캠(물었고, 그 캠의 클립도 답도 없음)마다 그 자리를 chbGhosts에 남김. 이 자리가 없으면 그 누름의 늦은 클립이 다음 누름의 줄에 붙거나 '이 폰에서 누르지 않은 챌린지' 새 줄로 되살아났음(누른 것은 이 폰인데) */
+  if (!it || (it.src !== 'phone' && it.src !== 'watch') || !Array.isArray(it.slots)) return;
+  if (!(it.st === 'ask' || it.st === 'got' || it.st === 'done' || (it.st === 'fail' && (it.why === 'cam' || it.why === 'dl' || it.why === 'ai')))) return; /* 캠에 요청을 보내지 못한 줄(fail·send)은 캠이 답하지 않음 — 자리 없음(chbOpenList와 같은 상태만) */
+  const a = Date.now() - it.t; if (!(a >= 0 && a <= CHB_LATE_S * 1000)) return;
+  for (const k of ['A', 'B']) if (it.slots.indexOf(k) >= 0 && !it.clips.some(c => c.slot === k) && !(it.errs && it.errs[k])) chbGhosts.push({ ghost: true, slot: k, t: it.t, errs: null });
+  chbGhostGc();
+}
+function chbGhostGc() { const now = Date.now(); chbGhosts = chbGhosts.filter(g => now - g.t >= 0 && now - g.t <= (g.errs ? CV_CH_BUSYMAX : CHB_LATE_S) * 1000); while (chbGhosts.length > CHB_CAP * 2) chbGhosts.shift(); }
+function chbGhostEnd(g) { const i = chbGhosts.indexOf(g); if (i >= 0) chbGhosts.splice(i, 1); }
+function chbGhostLate(slot) {
+  /* R5P1-2: 열린 줄이 없는 클립(받는 창이 지나 옴·받을 줄이 없음) — 이 폰의 답 없는 누름(CHB_LATE_S 안) 중 가장 오래된 것이 지운 누름의 자리면(다음 누름이 차례에서 뺀 자리 g.old도 — R5P3-1) 그 자리(그 누름의 늦은 클립으로 봄 — 지운 줄을 되살리지 않음). 남아 있는 답 없는 누름이 더 오래됐으면 없음(그 클립은 chbLate대로 '늦게 왔거나 …' 줄) */
+  chbGhostGc();
+  let g = null; for (const x of chbGhosts) if (x.slot === slot && !x.errs && (!g || x.t < g.t)) g = x;
+  if (!g) return null;
+  const now = Date.now();
+  if (chb.items.some(it => (it.src === 'phone' || it.src === 'watch') && it.t < g.t && now - it.t >= 0 && now - it.t <= CHB_LATE_S * 1000 && it.slots.indexOf(slot) >= 0 && !it.clips.some(c => c.slot === slot) && !(it.errs && it.errs[slot]))) return null;
+  return g;
+}
+function chbAttach(slot, p) {
+  let it = chbOpenItem(slot, 'clip');
+  if (!it) it = chbGhostLate(slot);
+  if (it && it.ghost) { chbGhostEnd(it); chbFile(p.path); return null; } /* R5P1-2: 목록에서 지운 누름의 클립 — 목록에 붙이지 않음(그 자리는 끝남, 호스트는 그대로 판독) */
+  if (!it) { it = chbNew(Date.now(), chbLate(slot) ? 'late' : 'other'); it.serve = p.serve === true ? 1 : 0; it.slots = [slot]; it.dual = cvChan && cvChanB ? 1 : 0; chbAdd(it); }
+  const at = Number.isFinite(p.at) && p.at > 0 ? p.at : 0, tp = chbTrimP(p); tp.path = p.path; tp.at = at;
+  const clip = { slot, path: p.path, at, size: 0, rx: 0, st: 'ptr', p: tp, res: null, re: null };
+  it.clips.push(clip);
+  if (it.note) delete it.note[slot]; /* D5-1: 이 캠의 클립이 왔으면 클립·판정이 알림을 대신함 */
+  chbFile(p.path);
+  if (it.st !== 'done') { it.st = 'got'; delete it.why; }
+  return { it, clip };
+}
+function chbEnd(it, kind, clip) {
+  it.ended = kind;
+  if (typeof chb.onEnd === 'function') { try { chb.onEnd(it, kind, clip); } catch (e) {} }
+}
+function chbParked(it) { return !!(it && it.req && it.req.run === 'none') && it.clips.some(c => c.st === 'rx'); }
+/* F1(12/8 2차): item.req는 호스트의 지금 요청(cvChReq)일 때만 붙들고 있음 — 호스트는 지난 요청을 다시 '포기'(run none)로 바꾸지 않으므로 park 검사에 쓸 일이 없고, 붙들면 그 요청이 쥔 클립(r.got[slot].blob)이 메모리 규칙(6개·60MB) 밖에 쌓임 */
+function chbReqGc() { let cur = null; try { cur = cvChReq; } catch (e) {} for (const x of chb.items) if (x.req && x.req !== cur) x.req = null; }
+function chbPark(it) { setTimeout(() => { try { if (chbParked(it) && it.ended !== 'park') chbEnd(it, 'park'); } catch (e) {} }, 0); }
+// H9(cvChGiveUp 끝): 고른 캠이 끝내 말이 없어 호스트가 제 타이머로 포기한 때도 park 검사를 한 번 — 이 길에는 다른 줄이 하나도 돌지 않음
+function chbGiveUp(r) { if (!r || !chbOn()) return; for (const it of chb.items) if (it.req === r) { chbPark(it); return; } }
+function chbGone(it, clip) {
+  clip.st = 'gone'; clip.p = { path: clip.path, at: clip.at }; if (clip.res) clip.res.info = null; clip.re = null;
+  chbCacheDel(clip.path);
+  chbSave(); chbRender();
+}
+
+// ── 호스트가 부르는 줄(H1~H5) ──
+function chbAsk(r, slots) {
+  if (!chbOn()) return;
+  chb.viewTok++;
+  const ask = r && r.ask, it = chbNew(r && r.t > 0 ? r.t : Date.now(), chb.srcNext === 'watch' ? 'watch' : 'phone');
+  it.serve = ask && ask.serve ? 1 : 0;
+  it.side = ask && typeof ask.side === 'string' && ask.side.length <= 8 ? ask.side : null;
+  if (Array.isArray(slots)) for (const k of ['A', 'B']) if (slots.indexOf(k) >= 0) it.slots.push(k);
+  it.dual = cvChan && cvChanB ? 1 : 0;
+  if (!it.slots.length) { it.st = 'fail'; it.why = 'send'; }
+  for (const g of chbGhosts) if (it.slots.indexOf(g.slot) >= 0) g.old = true; /* 12/9 5차 리뷰 3차 R5P3-1: 이 캠에 새로 누름 — 그 전에 목록에서 지운 누름의 자리는 이 캠의 차례(chbOpenList)에서 빠짐(받을 줄이 없는 그 누름의 클립을 버리는 데만 남음, chbGhostLate). 지운 뒤 다시 누른 것은 지운 누름을 더 기다리지 않는다는 뜻 — 캠이 그 누름에 끝내 답하지 않았으면 그 자리가 이 누름의 클립·실패를 가져갔음 */
+  chbReqGc();
+  it.req = r || null;
+  chb.srcNext = null; chb.lastAsk = it;
+  chbAdd(it); chbSave(); chbRender();
+}
+function chbIn(slot, p) {
+  if (!p || !chbOn()) return;
+  if (slot !== 'A' && slot !== 'B') return;
+  if (p.err) {
+    if (p.limited && !p.ch) return;
+    if (p.ch === false) return; /* S1-4(12/8 3차): 캠이 '챌린지가 아닌 요청([자르기])'이라고 밝힌 실패 — 챌린지 줄의 답이 아님 */
+    if ((p.ch === undefined || p.ch === null) && chbWaitN(slot) > 1) { /* 12/9 5차 D5-1(리뷰 1차 P1-1): ch가 없는 실패(올리기 실패·초당 장수 시험 — 저절로 자른 클립·[자르기]·챌린지 어느 것에서도 옴, 옛 캠)는 어느 줄의 것인지 모름. 이 캠을 기다리는 줄이 둘 이상이면 가장 오래된 줄에 알림(note)으로만 적고 줄은 닫지 않음(errs 없음 — 그 줄은 계속 클립을 기다리고 뒤 클립의 차례(FIFO)도 그대로). 그 줄의 클립이 오면 클립·판정이 알림을 대신함. 저장하지 않음(메모리만).
+      12/9 5차 리뷰 1차 R5P1-1: 기다리는 줄이 하나뿐이면 여기로 오지 않고 아래에서 그 줄의 답(4차와 같음 — 호스트 v1.90b도 이 실패를 지금 요청의 답으로 보고 '캠 쪽 실패'로 끝냄; 올리기에 실패하거나 시험에 거절된 요청은 나중에 클립을 보내지 않음). 알림으로만 두면 그 줄이 180초 동안 열려 있어 다시 누른 챌린지의 클립·판정이 앞 줄에 붙었음 */
+      const nt = chbOpenItem(slot, 'err'); if (!nt || nt.ghost) return;
+      if (!nt.note) nt.note = {};
+      nt.note[slot] = String(tmClipErr(p.err)).slice(0, 120);
+      chbRender();
+      return;
+    }
+    const it = chbOpenItem(slot, p.limited ? 'lim' : 'err'); if (!it) return;
+    if (it.ghost) { if (!it.errs) it.errs = {}; it.errs[slot] = { limited: p.limited === true }; return; } /* R5P1-2: 목록에서 지운 누름의 답 — 그 자리가 받고(지운 줄이 남아 있었을 때처럼 다음 답·클립의 차례가 그대로), 목록에는 아무것도 쓰지 않음 */
+    it.errs[slot] = { txt: String(tmClipErr(p.err)).slice(0, 120), why: typeof p.why === 'string' ? p.why.slice(0, 16) : '', busy: p.busy === true, limited: p.limited === true };
+    if (it.note) delete it.note[slot]; /* D5-1: 이 캠의 답이 왔으므로 '모르는 실패' 알림은 내림 */
+    if (!it.clips.length && it.slots.every(k => it.errs[k]) && !(it.st === 'fail' && it.why === 'cam')) { it.st = 'fail'; it.why = 'cam'; chbEnd(it, 'camf'); }
+    chbPark(it);
+    chbSave(); chbRender();
+    return;
+  }
+  chb.viewTok++;
+  if (!p.challenge || !chbPathOk(p.path) || !chbCodeOk(slot, p.path)) return;
+  if (chbByPath(p.path)) return;
+  if (!chbAttach(slot, p)) return; /* R5P1-2: 지운 누름의 클립 — 목록은 그대로 */
+  chbSave(); chbRender();
+}
+function chbDlFail(slot, p) {
+  if (!p || !chbOn()) return;
+  const f = chbByPath(p.path); if (!f || f.clip.st !== 'ptr') return;
+  const it = f.it; f.clip.st = 'dl';
+  if (!it.clips.some(c => c !== f.clip && (c.st === 'ptr' || c.st === 'rx' || c.st === 'done')) && it.st !== 'done' && !(it.st === 'fail' && it.why === 'ai')) { it.st = 'fail'; it.why = 'dl'; chbEnd(it, 'dl'); }
+  chbSave(); chbRender();
+}
+function chbGot(slot, blob, p) {
+  if (!p || !chbOn()) return;
+  chb.viewTok++; chbReqGc();
+  let f = chbByPath(p.path);
+  if (!f) { if ((slot !== 'A' && slot !== 'B') || !chbPathOk(p.path) || !chbCodeOk(slot, p.path)) return; if (chbFiled.has(p.path)) return; f = chbAttach(slot, p); if (!f) return; } /* P2-3: 붙였다가 빠진 줄의 클립은 다시 붙이지 않음 — 붙이면 다른 누름의 줄(chbOpenItem)이나 '이 폰에서 누르지 않은 챌린지' 새 줄이 됐음 · R5P1-2: 지운 누름의 자리에 온 클립도(chbAttach가 null) */
+  const it = f.it, clip = f.clip;
+  clip.size = blob && blob.size > 0 ? blob.size : 0; clip.rx = Date.now();
+  if (clip.st === 'ptr' || clip.st === 'dl') clip.st = 'rx';
+  if (it.st !== 'done' && it.st !== 'got') { it.st = 'got'; delete it.why; }
+  chbCachePut(clip.path, blob);
+  chbPark(it);
+  chbSave(); chbRender();
+}
+function chbDone(slot, p, r) {
+  if (!p || !chbOn()) return;
+  const f = chbByPath(p.path); if (!f) return;
+  const it = f.it, clip = f.clip;
+  if (aiFinish._last === null || !(aiDeepFrames > 0)) {
+    if (!clip.res) clip.st = 'ai';
+    if (!it.clips.some(c => c.res)) { it.st = 'fail'; it.why = 'ai'; }
+    chbEnd(it, 'ai');
+  } else {
+    if (!clip.res) clip.res = chbRes(true);
+    clip.st = 'done'; it.st = 'done'; delete it.why;
+    chbEnd(it, 'end', clip);
+  }
+  chbSave(); chbRender();
+}
+
+// ── 그리기 ──
+function chbClipSt(c) {
+  if (c.st === 'gone') return CHB_S.gone;
+  if (c.re) return '';
+  if (c.st === 'ptr' || c.st === 'rx') return CHB_S.rx;
+  if (c.st === 'dl') return CHB_S.dl;
+  if (c.st === 'ai') return CHB_S.ai;
+  return '';
+}
+function chbItemSt(it, now) {
+  if (it.st === 'fail') {
+    if (it.why === 'send') return CHB_S.send;
+    if (it.why === 'dl') return CHB_S.dl;
+    if (it.why === 'ai') return CHB_S.ai;
+    const a = it.errs && it.errs.A && it.errs.A.txt, b = it.errs && it.errs.B && it.errs.B.txt;
+    const why = a && b && a !== b ? 'A 캠: ' + a + ' / B 캠: ' + b : (a || b || '');
+    return CHB_S.cam + (why ? ': ' + why : '');
+  }
+  const age = now - it.t; /* C5: 호스트·chbOpenItem이 클립을 이 줄에 받아 주는 동안(CV_CH_BUSYMAX)은 '기다리는 중' — 120초에 '받지 못했어요'라 했다가 클립이 붙던 것 */
+  return it.st === 'ask' && age >= 0 && age <= CV_CH_BUSYMAX * 1000 ? CHB_S.wait : (chbNoteTxt(it, 'A') || chbNoteTxt(it, 'B') ? CHB_S.lostN : CHB_S.lost);
+}
+function chbNoteTxt(it, k) {
+  /* 12/9 5차 D5-1: 캠 k의 ch 없는 실패 알림 한 토막 — 그 캠의 클립도 답(errs)도 아직 없을 때만. 한 캠 줄은 '캠이 …', 두 캠 줄은 'A 캠이 …'·'B 캠이 …' */
+  const t = it.note && it.note[k];
+  if (typeof t !== 'string' || it.clips.some(c => c.slot === k) || (it.errs && it.errs[k])) return '';
+  return (it.dual || it.slots.length > 1 ? chbCam(k) : '캠') + CHB_S.note + (t ? ': ' + t : '') + ' — ' + CHB_S.noteQ;
+}
+function chbRowData(it, now, mem) {
+  const two = it.clips.length > 1, b = chbBadge(it), parts = [], btns = [];
+  if (b && it.dual) parts.push(chbCam(b.slot));
+  if (it.src === 'watch') parts.push('워치에서 누름'); else if (it.src === 'other') parts.push(CHB_S.other); else if (it.src === 'late') parts.push(CHB_S.late);
+  if (b) parts.push('그때 판정');
+  for (const c of it.clips) {
+    const pre = two ? chbCam(c.slot) + ': ' : '';
+    if (c !== b && c.res) parts.push(chbCam(c.slot) + ': ' + chbVer(c.res));
+    if (c.res) { if (c.st === 'gone') parts.push(pre + CHB_S.gone); }
+    else { const s = chbClipSt(c); if (s) parts.push(pre + s); }
+  }
+  if (!it.clips.length) parts.push(chbItemSt(it, now));
+  for (const k of ['A', 'B']) { const n = chbNoteTxt(it, k); if (n) parts.push(n); } /* D5-1 */
+  for (const c of it.clips) if (c.re) parts.push((two ? chbCam(c.slot) + ' ' : '') + '다시 판독: ' + chbVer(c.re));
+  for (const c of it.clips) {
+    if (c.st === 'gone') continue;
+    const pre = two ? chbCam(c.slot) + ' ' : '';
+    btns.push({ fn: 'chbView', slot: c.slot, label: two ? pre + '보기' : (mem && mem(c.path) ? '보기' : '받아서 보기') });
+    btns.push({ fn: 'chbRejudge', slot: c.slot, label: pre + '다시 판독' });
+  }
+  btns.push({ fn: 'chbDel', slot: '', label: '지우기' });
+  return { l1: chbHM(it.t) + ' · ' + (it.serve ? '서브 챌린지' : '챌린지'), badge: b ? { txt: chbVer(b.res), cls: b.res.cls === 'in' || b.res.cls === 'out' ? b.res.cls : 'unsure' } : null, l2: parts.join(' · '), btns };
+}
+function chbRowHtml(it, now, mem, curId) {
+  const d = chbRowData(it, now, mem);
+  let h = '<div class="chb-row' + (curId && curId === it.id ? ' cur' : '') + '" data-id="' + esc(it.id) + '" data-st="' + esc(it.st) + '">';
+  h += '<div class="chb-l1">' + esc(d.l1) + (d.badge ? '<span class="ai-verdict ' + esc(d.badge.cls) + '">' + esc(d.badge.txt) + '</span>' : '') + '</div>';
+  if (d.l2) h += '<div class="chb-l2 muted">' + esc(d.l2) + '</div>';
+  h += '<div class="chb-btns">';
+  for (const b of d.btns) h += '<button type="button" class="btn small outline chb-b' + (b.fn === 'chbDel' ? ' chb-del' : '') + '" onclick="' + esc(b.fn) + '(\'' + esc(it.id) + '\'' + (b.slot ? ',\'' + esc(b.slot) + '\'' : '') + ')">' + esc(b.label) + '</button>';
+  return h + '</div></div>';
+}
+function chbGroups(items) {
+  const g = [];
+  for (const it of items) { const last = g[g.length - 1]; if (last && last.day === it.day) last.items.push(it); else g.push({ day: it.day, items: [it] }); }
+  return g;
+}
+function chbSumText(items, today) {
+  let n = 0; for (const it of items) if (it.day === today) n++;
+  return CHB_S.sum + ' (오늘 ' + n + '개 · 모두 ' + items.length + '개)';
+}
+function chbSeq() { const L = []; for (const it of chb.items) for (const c of it.clips) if (c.st !== 'gone') L.push({ it, c }); return L; }
+function chbCurOk() { try { return !!(chb.cur && chb.curUrl && vjUrl === chb.curUrl); } catch (e) { return false; } }
+function chbNavData() {
+  if (!chbCurOk()) return null;
+  const L = chbSeq(), i = L.findIndex(x => x.it.id === chb.cur.id && x.c.slot === chb.cur.slot);
+  if (i < 0) return null;
+  const x = L[i];
+  return { text: '지금 보는 영상: ' + chbHM(x.it.t) + ' ' + (x.it.serve ? '서브 챌린지' : '챌린지') + (x.it.clips.length > 1 ? ' · ' + chbCam(x.c.slot) : '') + ' (' + (i + 1) + ' / ' + L.length + ')', prev: i > 0, next: i < L.length - 1 };
+}
+function chbBodyHtml(now) {
+  const mem = path => chb.cache.has(path), nv = chbNavData(), curId = nv ? chb.cur.id : '';
+  let h = '';
+  if (!chb.items.length) h += '<div class="muted" id="chb-empty">' + esc(CHB_S.empty) + '</div>';
+  else {
+    h += '<div id="chb-list">';
+    for (const g of chbGroups(chb.items)) {
+      h += '<div class="chb-day">' + esc(chbDayHead(g.day, g.items.length)) + '</div>';
+      for (const it of g.items) h += chbRowHtml(it, now, mem, curId);
+    }
+    h += '</div>';
+  }
+  if (nv) h += '<div id="chb-nav"><div class="muted" id="chb-now">' + esc(nv.text) + '</div><div class="chb-btns"><button type="button" class="btn small outline chb-b" id="chb-prev" onclick="chbStep(-1)"' + (nv.prev ? '' : ' disabled') + '>이전 챌린지</button><button type="button" class="btn small outline chb-b" id="chb-next" onclick="chbStep(1)"' + (nv.next ? '' : ' disabled') + '>다음 챌린지</button></div></div>';
+  if (chb.items.length) h += '<div id="chb-foot"><button type="button" class="btn small outline chb-b" id="chb-clear" onclick="chbClear()">목록 비우기</button></div>';
+  return h;
+}
+function chbRender() {
+  try {
+    const box = $('chb-box'), btn = $('chb-open'), on = chbGate() && chb.uid !== '' && chb.uid === chbUid();
+    if (btn) btn.hidden = !on;
+    if (!box) return;
+    if (!chbRender._tg) { chbRender._tg = true; box.addEventListener('toggle', () => { try { if (box.open) chbRender(); } catch (e) {} }); } /* 상자를 펼 때 다시 그림 — '기다리는 중' 줄은 누른 시각으로 정해짐(타이머 없음) */
+    box.hidden = !on;
+    const sum = $('chb-sum'), body = $('chb-body');
+    if (!on) { if (sum) sum.textContent = CHB_S.sum; if (body) body.innerHTML = ''; return; }
+    if (sum) sum.textContent = chbSumText(chb.items, todayStr());
+    if (!body) return;
+    const old = $('chb-list'), y = old ? old.scrollTop : 0;
+    body.innerHTML = chbBodyHtml(Date.now());
+    const list = $('chb-list'); if (list && y) list.scrollTop = y;
+  } catch (e) {}
+}
+function chbWatch() {
+  if (chbWatch._on) return;
+  const v = $('vj-video'); if (!v) return;
+  chbWatch._on = true;
+  v.addEventListener('loadstart', () => { try { if (chb.cur && !chbCurOk()) { chb.cur = null; chb.curUrl = ''; chbRender(); } chbCoverCheck(); } catch (e) {} });
+}
+
+// ── 누르는 것 ──
+function chbOpen() {
+  if (tmStoreBlocked()) return;
+  if (!chbOn()) return;
+  try { showTab('judge'); } catch (e) {}
+  const box = $('chb-box'); if (!box) return;
+  box.open = true; chbRender();
+  try { box.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {}
+}
+async function chbFetch(path) {
+  /* 12/8 3차(rv3/gone): 2.119.0은 세 번째 인자를 fetch에 그대로 넘김 — cache no-store가 요청에 들어가 지워진 영상을 브라우저 캐시에서 꺼내지 않음(기본 호출은 max-age 3600 답을 캐시에서 다시 줌). 오류 답은 라이브러리가 본문을 읽어 StorageApiError로 주므로 여기서 본문을 읽지 않음, 받는 도중 끊기면 던진 TypeError가 그대로 chbPull로 감 */
+  /* 12/9 리뷰 2차 P2-1: 2.119.0의 저장소 호출은 auth.getSession()이 준 로그인 토큰을 싣고, 로그인이 없으면 공개 키를 실어 보냄 — 로그인 갱신이 실패해 라이브러리가 쉬는 동안(인증 서버 장애·인터넷 끊김, 저장된 로그인은 그대로라 TMAuth.session은 남음)도 그럼. 공개 키로 간 요청에는 비공개 영상도 'Object not found'로 답이 와 chbPull이 그 줄을 '서버에 영상이 없어요'로 깎았음(영상은 서버에 그대로 — rv4/stage1_p2/verify). 그래서 보내기 전에 같은 getSession()으로 묻고 토큰이 없으면 보내지 않음. 서버가 답한 오류(HTTP 상태가 있는 것)를 받은 뒤에도 다시 묻고 그때 토큰이 없으면(그 요청이 로그인 없이 갔을 수 있음) 그 답을 믿지 않음. 둘 다 이 자리의 오류로 던짐 — chbDlKind 'err'(영상을 내려받지 못했어요, 목록 그대로). 인터넷이 끊긴 오류(상태 없음)는 그대로 넘김. auth가 없는 클라이언트(시험의 가짜 클라이언트 — 앱의 supabase-js에는 늘 있음)면 묻지 않음 */
+  const au = TMAuth.client && TMAuth.client.auth;
+  const tok = async () => { if (!au || typeof au.getSession !== 'function') return null; try { const g = await au.getSession(), s = g && g.data && g.data.session; return s && typeof s.access_token === 'string' && s.access_token ? s.access_token : ''; } catch (e) { return ''; } };
+  const noLogin = () => new Error('chbox: no login token for this download');
+  if ((await tok()) === '') throw noLogin();
+  const r = await TMAuth.client.storage.from('clips').download(path, {}, { cache: 'no-store' });
+  if (!r || r.error) { const e = (r && r.error) || new Error('download'); if (e && typeof e.status === 'number' && (await tok()) === '') throw noLogin(); throw e; }
+  if (!r.data) throw new Error('download');
+  return r.data;
+}
+async function chbPull(it, clip) {
+  let blob = chbCacheGet(clip.path);
+  if (blob) return blob;
+  try { toast(CHB_S.t2, 8000); } catch (e) {}
+  try { blob = await chbFetch(clip.path); }
+  catch (e) {
+    const k = chbDlKind(e), f = chbByPath(clip.path);
+    if (k === 'gone' && f && f.clip === clip) chbGone(it, clip);
+    try { toast(k === 'gone' ? CHB_S.gone : k === 'off' ? CHB_S.t5 : CHB_S.dl, 4000); } catch (x) {}
+    return null;
+  }
+  const f = chbByPath(clip.path); if (!f || f.clip !== clip) return null;
+  chbCachePut(clip.path, blob);
+  if (clip.st === 'ptr' || clip.st === 'dl') {
+    clip.st = 'rx'; clip.size = blob.size > 0 ? blob.size : 0; clip.rx = Date.now();
+    if (it.st === 'fail' && it.why === 'dl') { it.st = 'got'; delete it.why; }
+    chbSave();
+  }
+  chbRender(); /* S8: the row's button now says [보기] even when the view is refused after the download (tester fix 12/8) */
+  return blob;
+}
+async function chbSeek(clip, live) {
+  const v = $('vj-video'); if (!v) return;
+  await new Promise(res => { if (v.readyState >= 1) return res(); v.addEventListener('loadedmetadata', res, { once: true }); setTimeout(res, 4000); });
+  if (!live()) return;
+  let dur = v.duration;
+  if (!isFinite(dur) || dur <= 0) {
+    try { v.currentTime = 1e6; } catch (e) {}
+    await new Promise(res => { v.addEventListener('seeked', res, { once: true }); setTimeout(res, 3000); });
+    if (!live()) return;
+    dur = isFinite(v.duration) && v.duration > 0 ? v.duration : v.currentTime;
+  }
+  if (!isFinite(dur) || dur <= 0) dur = 4;
+  const rb = clip.res && clip.res.info && clip.res.info.rb;
+  let t = rb && Number.isFinite(rb.t) ? rb.t - 1 : dur - (Number(clip.p && clip.p.fromEnd) || 0) / 1000 - 1;
+  t = Math.min(Math.max(0.3, t), Math.max(0.3, dur - 0.3));
+  try { v.currentTime = t; } catch (e) {}
+  await new Promise(res => { v.addEventListener('seeked', res, { once: true }); setTimeout(res, 2500); });
+}
+function chbS11(it, clip) {
+  if (clip.res) return '그때 판정: ' + chbVer(clip.res) + ' (' + chbMD(it.t) + ' ' + chbHM(it.t) + ')';
+  if (clip.re) return '다시 판독(' + chbMD(clip.re.at) + ' ' + chbHM(clip.re.at) + '): ' + chbVer(clip.re);
+  return '';
+}
+function chbCard(it, clip) {
+  const el = $('ai-result'); if (!el) return;
+  const line = chbS11(it, clip); if (!line) return;
+  el.innerHTML = '<div id="chb-s11" class="muted" style="font-size:13px;margin-top:6px">' + esc(line) + '</div>';
+  const r = clip.res;
+  if (r && r.info && r.info.rb) {
+    try { aiResultCard(r.info); }
+    catch (e) { try { const c = document.createElement('canvas'); c.width = 120; c.height = 236; c.style.cssText = 'border-radius:10px;margin-top:8px'; if (chbMini(c, r)) el.appendChild(c); } catch (x) {} }
+  }
+}
+async function chbView(id, slot) {
+  if (tmStoreBlocked()) return;
+  if (!chbOn()) return;
+  if (chbBusy()) { toast(chbBusyTxt()); return; }
+  const f = chbFind(id, slot); if (!f || f.clip.st === 'gone') return;
+  const it = f.it, clip = f.clip, tok = ++chb.viewTok; chbTap = tok;
+  const blob = await chbPull(it, clip); if (!blob) return;
+  if (tok !== chb.viewTok || chbBusy()) { if (chbBusy() || chb.viewTok !== chbTap) toast(chbBusyTxt()); return; }
+  vjLoadBlob(blob, '챌린지 모음 영상을 열었어요');
+  const url = vjUrl; chb.cur = { id: it.id, slot: clip.slot }; chb.curUrl = url; chbWatch();
+  const live = () => { if (tok !== chb.viewTok || vjUrl !== url) return false; const g = chbByPath(clip.path); return !!g && g.clip === clip; }; /* S1-3: 목록에서 빠진 줄(다른 탭이 지움 — 그 사이 판독이 플레이어를 써서 내리기가 미뤄짐)의 [보기]는 여기서 멈춤 */
+  await chbSeek(clip, live);
+  if (!live()) return;
+  try { const v = $('vj-video'), pr = v.play(); if (pr && pr.catch) pr.catch(() => {}); } catch (e) {}
+  try { chbCard(it, clip); } catch (e) {}
+  chbRender();
+}
+async function chbRejudge(id, slot) {
+  if (tmStoreBlocked()) return;
+  if (!chbOn()) return;
+  if (chbBusy()) { toast(chbBusyTxt()); return; }
+  const f = chbFind(id, slot); if (!f || f.clip.st === 'gone') return;
+  const it = f.it, clip = f.clip, tok = ++chb.viewTok; chbTap = tok;
+  const blob = await chbPull(it, clip); if (!blob) return;
+  if (tok !== chb.viewTok || chbBusy()) { if (chbBusy() || chb.viewTok !== chbTap) toast(chbBusyTxt()); return; }
+  cvChRunning++;
+  const uid0 = chb.uid; /* S-3: 이 일을 맡긴 계정 — 일이 끝날 때 문이 닫혔거나 다른 계정이면 결과를 어디에도 쓰지 않고, 영상·결과를 바로 내림(그 사이에는 가림막 — 12/9 4차 D4-2; 판정 음성은 처음부터 내지 않음 — D4-1) */
+  let url = '';
+  cvChChain = cvChChain.then(async () => {
+    try {
+      if (aiBusy || chbCoverage()) { toast(!aiBusy ? CHB_S.t1c : CHB_S.t1); return; } /* R5P2-1: 사슬에서 기다리는 동안 커버리지 분석만 시작됐으면 t1c */
+      if (!chbOn() || chb.uid !== uid0) return; /* S-3: 사슬에서 기다리는 사이 로그아웃·계정 바뀜 — 열지 않음 */
+      const g = chbByPath(clip.path); if (!g || g.clip !== clip) return;
+      vjLoadBlob(blob, '챌린지 모음 영상을 다시 판독해요');
+      url = vjUrl; chb.cur = { id: it.id, slot: clip.slot }; chb.curUrl = url; chbWatch(); chbRender();
+      const q = it.serve ? Object.assign({}, clip.p, { serveAsk: true, sideAsk: it.side }) : clip.p;
+      chbHushN++; /* 12/9 4차 D4-1: 상자의 다시 판독은 판정을 말하지 않음(H10) — 문이 닫히거나 계정이 바뀌어도 거둘 음성이 없음 */
+      try { await aiChallengeRun(q, '모음'); } finally { chbHushN = Math.max(0, chbHushN - 1); }
+      const mine = chbOn() && chb.uid === uid0;
+      if (!mine) return;
+      const h = chbByPath(clip.path);
+      if (h && h.clip === clip && vjUrl === url && aiFinish._last !== null && aiDeepFrames > 0) { clip.re = chbRes(false); chbSave(); }
+      chbRender();
+    } finally {
+      cvChRunning = Math.max(0, cvChRunning - 1);
+      chbJobEnd(url);
+    }
+  }).catch(() => {});
+  return cvChChain;
+}
+function chbStep(dir) {
+  const L = chbSeq(); if (!L.length) return;
+  const i = chb.cur ? L.findIndex(x => x.it.id === chb.cur.id && x.c.slot === chb.cur.slot) : -1;
+  const j = i < 0 ? 0 : i + (dir < 0 ? -1 : 1);
+  if (j < 0 || j >= L.length) return;
+  return chbView(L[j].it.id, L[j].c.slot);
+}
+function chbDel(id) {
+  if (!chbOn()) return;
+  if (!chb.items.some(x => x.id === id)) return;
+  if (chbJudging()) { toast(CHB_S.t1); return; } /* 12/9 5차 리뷰 2차 R5P2-1: 커버리지 분석 중에도 지움 — 보던 줄이면 chbUnload가 그 분석이 끝날 때까지 영상을 그대로 둠(C1). 멈춘 분석(호스트 v1.90b)이 목록을 지우지 못하게 막던 것 */
+  if (!confirm(CHB_S.t3)) return;
+  const j = chb.items.findIndex(x => x.id === id); if (j < 0) return;
+  const it = chb.items[j];
+  chb.items.splice(j, 1);
+  chbGhost(it); /* R5P1-2 */
+  for (const c of it.clips) chbCacheDel(c.path);
+  if (chb.cur && chb.cur.id === id) { chb.viewTok++; chbUnload(); chb.cur = null; }
+  if (chb.lastAsk === it) chb.lastAsk = null;
+  chbSave(); chbRender();
+}
+function chbClear() {
+  if (!chbOn()) return;
+  const n = chb.items.length; if (!n) return;
+  if (chbJudging()) { toast(CHB_S.t1); return; } /* R5P2-1: chbDel과 같음 */
+  if (!confirm('이 폰의 챌린지 모음 ' + n + '개를 목록에서 지울까요? 서버에 올라간 영상은 그대로예요.')) return;
+  for (const it of chb.items) chbGhost(it); /* R5P1-2 */
+  chb.items = []; chb.cache = new Map(); chb.cacheBytes = 0; chb.lastAsk = null; chb.viewTok++;
+  chbUnload(); chb.cur = null;
+  chbSave(); chbRender();
+}
+
+// ── 같은 계정의 다른 탭(플레이 앱 + 크롬 탭 등)이 목록을 바꾸면 이 탭도 저장된 목록을 다시 읽음(F2, 12/8 2차) ──
+// 저장은 늘 메모리 목록 통째라, 안 맞추면 낡은 탭의 다음 저장이 다른 탭에서 [지우기]·[목록 비우기]한 줄을 되살림. 같은 id의 줄·같은 이름의 클립은 그 객체를 그대로 두고 값만 맞춤(진행 중인 [보기]·[다시 판독]·워치 요청이 붙든 객체가 살아 있게).
+function chbMerge(o, n) {
+  o.t = n.t; o.day = n.day; o.src = n.src; o.serve = n.serve; o.side = n.side; o.slots = n.slots; o.dual = n.dual; o.st = n.st; o.errs = n.errs;
+  if (n.st === 'fail') o.why = n.why; else delete o.why;
+  o.clips = n.clips.map(c => { const k = o.clips.find(x => x.path === c.path); if (!k) return c; for (const f of ['slot', 'at', 'size', 'rx', 'st', 'p', 'res', 're']) k[f] = c[f]; return k; });
+}
+function chbReload() {
+  if (!chbOn() || chb.saveFail) return; /* 저장에 실패한 탭은 메모리가 유일한 사본 — 덮지 않음 */
+  const old = new Map(chb.items.map(x => [x.id, x]));
+  const next = chbLoad(chb.uid).map(n => { const o = old.get(n.id); if (!o) return n; chbMerge(o, n); return o; });
+  const keep = new Set(); for (const it of next) for (const c of it.clips) if (c.st !== 'gone') keep.add(c.path);
+  for (const k of Array.from(chb.cache.keys())) if (!keep.has(k)) chbCacheDel(k);
+  { const ids = new Set(next.map(x => x.id)); for (const o of old.values()) if (!ids.has(o.id)) chbGhost(o); } /* R5P1-2: 다른 탭이 지운 줄 */
+  chb.items = next;
+  if (chb.lastAsk && next.indexOf(chb.lastAsk) < 0) chb.lastAsk = null;
+  if (chb.cur && !next.some(x => x.id === chb.cur.id && x.clips.some(c => c.slot === chb.cur.slot && c.st !== 'gone'))) { chbUnload(); chb.cur = null; } /* S1-3(12/8 3차): viewTok을 올리지 않음 — 올리면 이 탭에서 받는 중이던 다른 줄의 [받아서 보기]가 '판독이 끝난 뒤 눌러 주세요'로 끝났음. 지운 줄의 [보기]는 chbPull·live()의 목록 확인이 멈춤 */
+  chbRender();
+}
+function chbStorage(e) { if (!e || !chb.uid || (e.key !== null && e.key !== CHB_KEY + chb.uid)) return; chbReload(); }
+addEventListener('storage', e => { try { chbStorage(e); } catch (x) {} });
+addEventListener('pageshow', e => { try { if (e && e.persisted) chbReload(); } catch (x) {} }); /* 뒤로 가기 캐시에서 돌아온 탭은 그동안의 storage 알림을 못 받았음 */
+addEventListener('pageshow', () => { try { chbSync(); } catch (e) {} });
 function cvChallenge(serve) { // v1.14: 캠에 마지막 바운스 앞뒤 짧은 클립을 요청 → 도착하면 aiChallengeRun이 자동 판독 · v1.58 serve = 서브 챌린지(캠이 마지막 서브의 첫 바운스를 보내고 서비스 박스로 판독)
   if (!cvChan && !cvChanB) { toast('먼저 캠에 연결해 주세요'); return; }
   const m = { type: 'broadcast', event: 'cut', payload: { at: Date.now(), challenge: true, serve: !!serve } }; cvClipIn._ask = Date.now(); /* v1.88 */
@@ -17732,6 +18571,7 @@ function cvChallenge(serve) { // v1.14: 캠에 마지막 바운스 앞뒤 짧은
   if (cvChan && pick !== 'B') { try { cvChan.send(m); slots.push('A'); } catch (e) {} }
   if (cvChanB && pick !== 'A') { try { cvChanB.send(m); slots.push('B'); } catch (e) {} }
   cvChStart(slots, dual && !pick ? (serve ? cvServePref() : cvChPrefer()) : null, serve ? { serve: true, side: lvServeSide() } : null); // v1.54 · v1.58b 서브 챌린지는 누른 때의 듀스/애드도
+  try { chbAsk(cvChReq, slots); } catch (e) {} /* chbox */
   const st = $('cc-view-status');
   if (st) st.textContent = slots.length > 1 ? '챌린지 요청을 두 캠에 보냄 — 마지막 바운스를 본 캠 영상부터 자동으로 판독해요 (10초쯤)'
     : '챌린지 요청 보냄' + (dual ? ' (' + cvChName(slots[0]) + ')' : '') + ' — 캠이 바운스 앞뒤 4초를 올리면 자동으로 판독해요 (10초쯤)';
@@ -17764,6 +18604,7 @@ function cvChGiveUp(r) { // 고른 캠 영상이 안 옴 → 다른 캠 영상�
   r.run = 'none'; if (r.timer) { clearTimeout(r.timer); r.timer = null; }
   const k = ['A', 'B'].find(x => r.got[x]); if (!k) return;
   cvLaterSet('ch', k, r.got[k].blob, r.got[k].p, r, cvChName(r.pref) + ' 영상이 안 왔어요 — ' + cvChName(k) + ' 영상은 다른 바운스일 수 있어 아래 버튼으로 열 수 있어요');
+  try { chbGiveUp(r); } catch (e) {} /* chbox */
 }
 function cvChDecide(r) {
   if (!r || r !== cvChReq || r.run) return;
@@ -17786,6 +18627,7 @@ function cvChErr(slot) { // 요청한 캠이 실패하면 다시 판단
   r.err[slot] = true; cvChDecide(r);
 }
 function cvChGot(slot, blob, p) {
+  try { chbGot(slot, blob, p); } catch (e) {} /* chbox */
   let r = cvChReq;
   if (r && r.run && (r.got[slot] || Date.now() - r.t > CV_CH_KEEP * 1000)) r = null; // v1.54d 이미 받은 캠에서 또 옴(다른 뷰어가 누른 새 챌린지) · 오래된 요청 → 새 요청으로
   if (r && r.run) { // 이미 판독했거나 포기한 요청 — 결과를 덮지 않고 버튼으로. 포기한 뒤 고른 캠 영상이 늦게 오면 판독
@@ -17821,6 +18663,7 @@ function cvChRun(slot, blob, p, r) { // 챌린지 클립 하나를 판독 센터
       if (aiBusy) { cvLaterSet('ch', slot, blob, p, r, '다른 판독이 아직 끝나지 않아 ' + cvChName(slot) + ' 챌린지 영상은 아래 버튼으로 뒀어요'); return; }
       vjLoadBlob(blob, cvChName(slot) + ' 챌린지 영상 도착 — 자동으로 판독해요');
       await aiChallengeRun(r && r.ask ? Object.assign({}, p, { serveAsk: !!r.ask.serve, sideAsk: r.ask.side || null }) : p, cvChName(slot)); // v1.58b 옛 캠(서브 표시 없음)도 본폰 요청대로
+      try { chbDone(slot, p, r); } catch (e) {} /* chbox */
       if (r && cvLater && cvLater.req === r) { const st = $('cc-view-status'); if (st) st.textContent += ' · ' + cvChName(cvLater.slot) + ' 영상은 아래 버튼으로'; }
     } finally { cvChRunning = Math.max(0, cvChRunning - 1); }
   };
@@ -17865,6 +18708,7 @@ async function cvClip(p) { return cvClipIn('A', p); }
 async function cvClipIn(slot, p) { // v1.54: A·B 캠 클립 공통 — 챌린지 클립은 cvChGot(한 개만 자동 판독), 판독 중엔 판독 센터 화면을 바꾸지 않음
   if (!p) return;
   const st = $('cc-view-status'), B = slot === 'B';
+  try { chbIn(slot, p); } catch (e) {} /* chbox */
   if (p.err) { if (st) st.textContent = (B ? 'B 캠' : '캠') + ' 쪽 실패: ' + tmClipErr(p.err); { const n = Date.now(); if (n - (cvClipIn._e || 0) > (n - (cvClipIn._ask || 0) < 40000 ? 3000 : 60000)) { cvClipIn._e = n; toast((B ? 'B 캠' : '캠') + ' 쪽 실패: ' + tmClipErr(p.err), 4500); } } /* v1.88: 상태 줄은 1.5초마다 오는 캠 화면 글이 덮어 읽을 수 없었음 → 알림으로도(내가 누른 것은 바로, 저절로 보낸 클립이 거절된 것은 1분에 한 번) */ if (!p.limited || p.ch) cvChErr(slot); return; } /* v1.56: 챌린지 아닌 요청이 빈도 제한에 걸린 건 챌린지 실패가 아님 */
   if (st) st.textContent = B ? '⬇️ B 캠 클립 내려받는 중…' : '⬇️ 클립 내려받는 중…';
   const gen = B ? cvGenB : cvGen; // v1.54c
@@ -17875,6 +18719,7 @@ async function cvClipIn(slot, p) { // v1.54: A·B 캠 클립 공통 — 챌린�
     data = r.data;
   } catch (e) {
     if (st) st.textContent = (B ? 'B ' : '') + '클립 다운로드 실패: ' + (e.message || e);
+    try { chbDlFail(slot, p); } catch (x) {} /* chbox */
     if (p.challenge) cvChErr(slot);
     return;
   }
