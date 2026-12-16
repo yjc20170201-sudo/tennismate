@@ -2554,7 +2554,7 @@ window.TMAuth = TMAuth;
 </script>
 <script>
 // ===== 데이터 (메모리 내 데모 데이터, 추후 서버 연동 예정) =====
-const APP_VERSION = 'v1.90c';
+const APP_VERSION = 'v1.90d';
 const ME = { name: '나', ntrp: 3.5, region: '제주시', style: '올라운더', cal: 3.5, calDelta: 0 }; /* v1.71: 데모 기본 이름은 가상('나') — 공개 코드에 회원 실명을 두지 않음. 로그인하면 서버 닉네임으로 바뀜(applyServerProfile) */
 
 /* v0.38 전국 지역 목록 — 온보딩·프로필·필터 셀렉트 공용.
@@ -4497,6 +4497,7 @@ function tmAcctDataReset() { /* v1.79: 이 폰에서 로그아웃하면(직접·
   try { renderAll(); } catch (e) {}
   try { renderClubs(); } catch (e) {} try { renderMap(); } catch (e) {} try { renderHome(); } catch (e) {} try { renderKdkHistory(); renderClubRank(); } catch (e) {}
   try { if (!kdk) renderKdk(); } catch (e) {} try { if (!cw) renderCw(); } catch (e) {} try { if (!ss) renderSs(); } catch (e) {} /* 미니게임 참가자 고르기 목록(서버 선수 이름) — 진행 중인 판은 그리지 않음(svImportPlayers와 같게, 입력 중 점수가 지워지지 않게) */
+  try { mgKeepOut(); } catch (e) {} /* v193k */
 }
 async function authLogout(mode) { /* v1.90 mode 'forget' = 더보기 › 설정 › 이 폰이 기억한 계정 지우기(로그인은 이미 풀린 폰 — 같은 길, 알림 글만 다름) */
   if (!serverMode() || authLogout._busy) return; authLogout._busy = true; /* v1.90: 서버 답을 기다리는 동안(5초쯤까지) 두 번 누름 */
@@ -8338,6 +8339,7 @@ let kdk = null; // { names: [], games: [{a:[i,i2], b:[j,j2], sa, sb}] }
 function kdkIdx(ch) { return KDK_NUM.indexOf(ch); }
 function kdkLabel(i) { return KDK_NUM[i]; }
 function renderKdk() {
+  try { mgKeepPut('kdk'); } catch (e) {} /* v193k */
   const el = $('kdk-area');
   if (!el) return;
   if (!kdk) { boardPublish('kdk'); // 참가자 선택 화면 (진행 중이던 보드는 끝난 것으로)
@@ -8601,6 +8603,7 @@ function mgScorePair(idA, idB) {
 //   mgTextW — 글자 폭(px): 캔버스로 재고 안 되면 글자 수로 어림 · kdkRowW — 개인전 이름 칸이 두 줄('가·나 vs' / '다·라')로 다 들어가는 폭
 function mgSame(v, sv) { v = String(v == null ? '' : v).trim(); return /^\d{1,2}$/.test(v) && parseInt(v, 10) === sv; }
 function mgMark(el) {
+  try { mgKeepDraft(el); } catch (e) {} /* v193k */
   const row = el && el.closest ? el.closest('.card') : null; if (!row) return;
   const ins = [...row.querySelectorAll('input[type=number]')]; if (ins.length !== 2 || ins.some((e) => e.defaultValue === '')) return; /* 저장 전인 줄은 이미 회색·[저장] */
   const dirty = ins.some((e) => !mgSame(e.value, parseInt(e.defaultValue, 10)));
@@ -8660,6 +8663,7 @@ function kdkStandings() {
 // ===== 클럽 미니게임: 청백전 =====
 let cw = null; // { stage:'team'|'play', blue:[], white:[], games:[{bp:[n,n], wp:[n,n], sb, sw}] }
 function renderCw() {
+  try { mgKeepPut('cw'); } catch (e) {} /* v193k */
   const el = $('cw-area');
   if (!el) return;
   if (!cw) { boardPublish('cw'); // 참가자 선택
@@ -8776,6 +8780,7 @@ function cwAddGame() {
 }
 function cwSetP(gi, side, slot, val) {
   cw.games[gi][side][slot] = val || null;
+  try { mgKeepPut('cw'); /* 선수 칸 */ } catch (e) {} /* v193k */
 }
 function cwScore(gi) {
   const g = cw.games[gi];
@@ -8818,6 +8823,7 @@ async function cwSave() {
   });
   const winner = t.bw > t.ww ? '🔵 청팀 승' : t.ww > t.bw ? '⚪ 백팀 승' : '무승부';
   const saveClub = await kdkSaveClub(); if (!saveClub || !cw) return; /* v1.79: 저장은 클럽 회원만(018) — 클럽을 모르면 저장하지 않음 · 클럽을 불러오는 동안 판을 지웠으면 그만 */
+  try { mgKeepSend('cw'); } catch (e) {} /* v193k */
   try {
     const { error } = await svClient().from('kdk_events').insert({
       club: saveClub,
@@ -8839,6 +8845,7 @@ document.addEventListener('DOMContentLoaded', renderCw);
 // ===== 클럽 미니게임: 단식 대전 =====
 let ss = null; // { names: [], games: [{p1, p2, s1, s2}] }
 function renderSs() {
+  try { mgKeepPut('ss'); } catch (e) {} /* v193k */
   const el = $('ss-area');
   if (!el) return;
   if (!ss) { boardPublish('ss');
@@ -8921,6 +8928,7 @@ function ssAddGame() {
 }
 function ssSetP(gi, slot, val) {
   ss.games[gi][slot === 0 ? 'p1' : 'p2'] = val || null;
+  try { mgKeepPut('ss'); /* 선수 칸 */ } catch (e) {} /* v193k */
 }
 function ssScore(gi) {
   const g = ss.games[gi];
@@ -8957,6 +8965,7 @@ async function ssSave() {
     if (g.p1 === g.p2) { toast('G' + (gi + 1) + ' 게임에 같은 선수가 두 번 들어 있어요 — 고친 뒤 저장해 주세요', 4500); return; }
   }
   const saveClub = await kdkSaveClub(); if (!saveClub || !ss) return; /* v1.79: 저장은 클럽 회원만(018) — 클럽을 모르면 저장하지 않음 · 클럽을 불러오는 동안 판을 지웠으면 그만 */
+  try { mgKeepSend('ss'); } catch (e) {} /* v193k */
   try {
     const { error } = await svClient().from('kdk_events').insert({
       club: saveClub,
@@ -9021,6 +9030,148 @@ async function boardPublishNow(kind) {
     boardIds[kind] = data.id; try { localStorage.setItem('tm-board-ids', JSON.stringify(boardIds)); } catch (e) {}
   } catch (e) { /* 공유 실패는 진행에 영향 없음 */ }
 }
+// ===== 미니게임 이어 하기 (v193k) =====
+// 진행 중인 판을 계정별로(로그인하지 않았으면 로그인하지 않은 이 폰 몫으로) 이 폰에만 남겨(12시간) 다시 열면 되살림. 서버로 안 보냄.
+const MG_KEEP_OPEN = true; /* 12/16 대표 결정: 모두에게(로그인한 계정·로그인하지 않은 이 폰), 처리방침 1.2와 같이 — false면 새 판을 남기지 않음 */
+const MG_KEEP_K = { kdk: 'tm-mg-keep-kdk', cw: 'tm-mg-keep-cw', ss: 'tm-mg-keep-ss' }, MG_KEEP_KS = ['kdk', 'cw', 'ss'], MG_KEEP_GUEST = 'guest-this-phone';
+const MG_KEEP_MS = 12 * 3600 * 1000, MG_KEEP_MAX = 48000, MG_KEEP_ID = /^[0-9A-Za-z-]{8,64}$/, MG_KEEP_DR = /^\d{0,2}$/;
+const MG_KEEP_NM = { kdk: '개인전', cw: '청백전', ss: '단식 대전' }, MG_KEEP_F = { kdk: ['sa', 'sb'], cw: ['sb', 'sw'], ss: ['s1', 's2'] };
+const MG_KEEP_HELP = '진행 중인 미니게임(개인전·청백전·단식 대전)은 앱이 닫혀도 이어서 할 수 있게 이 폰에 남겨 둬요. 마지막으로 바꾼 뒤 12시간 안에 다시 열면 이어서 보여 드려요 — 로그인한 계정의 판은 그 계정으로 열 때만, 로그인하지 않은 판은 로그인하지 않고 열 때만요(로그인하지 않고 하던 판은 그 화면에서 로그인하면 그 계정의 판이 돼요). 결과를 저장하거나 초기화하거나(청백전 [다시 선택] 포함) 로그아웃하면 지워요.';
+const MG_KEEP_T = { t1: '이 폰에 남겨 둔 진행 중 미니게임을 다시 불러왔어요 — 클럽 탭에 있어요', t2: '이 경기는 이 폰에 남겨 두지 못했어요 — 경기는 그대로 할 수 있지만, 앱이 닫히면 이 판은 사라질 수 있어요', t3: '다른 창에서 같은 미니게임을 바꾸고 있어요 — 이 창에서 바꾸는 것은 이 폰에 남기지 않아요',
+  t4: '다른 창에서 이 폰에 남겨 둔 미니게임을 지웠어요 — 이 창에서 바꾸는 것은 이 폰에 남기지 않아요',
+  n2: ' 칸에 쳐 두고 [저장]·[수정]을 누르지 않은 점수도 칸에 다시 넣었어요 — 그 줄의 단추를 눌러야 점수에 들어가요.', n3: ' 이 경기는 [결과 저장]을 누른 적이 있어요. 클럽 기록에 이미 들어갔는지 아래 지난 미니게임 기록에서 먼저 확인해 주세요.' };
+let mgKeepS = { kdk: null, cw: null, ss: null }, mgKeepSw = '';
+function mgKeepWho() { let u = ''; try { u = kdkMyUid() || tmMyUid(); } catch (e) {} return typeof u === 'string' && MG_KEEP_ID.test(u) && u !== MG_KEEP_GUEST ? u : MG_KEEP_GUEST; }
+function mgKeepGate(who) { return MG_KEEP_OPEN === true && typeof who === 'string' && MG_KEEP_ID.test(who); }
+function mgKeepName(s) { return typeof s === 'string' && s.length >= 1 && s.length <= 64 && !/[\u0000-\u001f\u007f<>"']/.test(s); }
+function mgKeepNames(a, lo, hi) { return Array.isArray(a) && a.length >= lo && a.length <= hi && a.every(mgKeepName) && new Set(a).size === a.length; }
+function mgKeepSc(x, y) { const I = Number.isInteger; return (x === null && y === null) || (I(x) && I(y) && x >= 0 && x <= 99 && y >= 0 && y <= 99 && x !== y); }
+function mgKeepIx(i, n) { return i === null || (Number.isInteger(i) && i >= 0 && i < n); }
+function mgKeepObj(o, keys) { return !!o && typeof o === 'object' && !Array.isArray(o) && Object.getPrototypeOf(o) === Object.prototype && Object.keys(o).join() === keys.join(); }
+function mgKeepKey(st) { return st.names.length < 12 ? String(st.names.length) : (st.seed === KDK_SEEDS['12-3'] ? '12-3' : '12-2'); }
+function mgKeepPair(kind) { return MG_KEEP_F[kind].map(f => kind + '-' + f + '-'); }
+function mgKeepSaved(kind, g) { const f = MG_KEEP_F[kind]; return g && g[f[0]] != null ? [g[f[0]], g[f[1]]] : null; }
+function mgKeepUnpack(kind, p) { const A = Array.isArray, I = Number.isInteger;
+  if (kind === 'kdk') {
+    if (!mgKeepObj(p, ['n', 'k', 't', 's', 'c']) || !mgKeepNames(p.n, 5, 12)) return null;
+    const n = p.n.length, k = p.k, tb = KDK_TABLES[k], sl = KDK_SEEDS[k] ? KDK_SEEDS[k].split('·').map(kdkIdx) : [];
+    if ((n < 12 ? k !== String(n) : (k !== '12-2' && k !== '12-3')) || !A(tb) || p.t !== tb.join(' ')) return null;
+    if (!A(p.s) || p.s.length > sl.length || new Set(p.s).size !== p.s.length || !p.s.every(i => I(i) && sl.includes(i))) return null;
+    if (!A(p.c) || p.c.length !== tb.length || !p.c.every(x => x === null || (A(x) && x.length === 2 && x[0] !== null && mgKeepSc(x[0], x[1])))) return null;
+    return { names: p.n.slice(), seed: KDK_SEEDS[k] || null, seedNames: p.s.map(i => p.n[i]), games: tb.map((code, gi) => { const ab = code.split(':'), c = p.c[gi]; return { a: [...ab[0]].map(kdkIdx), b: [...ab[1]].map(kdkIdx), sa: c ? c[0] : null, sb: c ? c[1] : null }; }) };
+  }
+  if (kind === 'cw') {
+    if (!mgKeepObj(p, ['g', 'b', 'w', 'm']) || (p.g !== 'team' && p.g !== 'play') || !A(p.b) || !A(p.w) || !A(p.m) || !mgKeepNames(p.b.concat(p.w), 4, 64)) return null;
+    const nb = p.b.length, nw = p.w.length, at = (L, i) => (i === null ? null : L[i]);
+    if (p.g === 'team' ? p.m.length !== 0 : (nb < 2 || nw < 2 || p.m.length < 1 || p.m.length > 300)) return null;
+    if (!p.m.every(x => A(x) && x.length === 6 && mgKeepIx(x[0], nb) && mgKeepIx(x[1], nb) && mgKeepIx(x[2], nw) && mgKeepIx(x[3], nw) && mgKeepSc(x[4], x[5]))) return null;
+    return { stage: p.g, blue: p.b.slice(), white: p.w.slice(), games: p.m.map(x => ({ bp: [at(p.b, x[0]), at(p.b, x[1])], wp: [at(p.w, x[2]), at(p.w, x[3])], sb: x[4], sw: x[5] })) };
+  }
+  if (kind !== 'ss' || !mgKeepObj(p, ['n', 'm']) || !mgKeepNames(p.n, 2, 64) || !A(p.m) || p.m.length < 1 || p.m.length > 300) return null;
+  const n = p.n.length, at = i => (i === null ? null : p.n[i]);
+  if (!p.m.every(x => A(x) && x.length === 4 && mgKeepIx(x[0], n) && mgKeepIx(x[1], n) && mgKeepSc(x[2], x[3]))) return null;
+  return { names: p.n.slice(), games: p.m.map(x => ({ p1: at(x[0]), p2: at(x[1]), s1: x[2], s2: x[3] })) };
+}
+function mgKeepPack(kind, st) {
+  try { let p = null; const ix = (L, x) => (x === null ? null : L.indexOf(x));
+    if (kind === 'kdk') { const k = mgKeepKey(st); p = { n: st.names.slice(), k, t: (KDK_TABLES[k] || []).join(' '), s: st.seedNames.map(x => st.names.indexOf(x)), c: st.games.map(g => (g.sa === null && g.sb === null ? null : [g.sa, g.sb])) }; }
+    else if (kind === 'cw') { const b = st.blue, w = st.white; p = { g: st.stage, b: b.slice(), w: w.slice(), m: st.games.map(g => [ix(b, g.bp[0]), ix(b, g.bp[1]), ix(w, g.wp[0]), ix(w, g.wp[1]), g.sb, g.sw]) }; }
+    else if (kind === 'ss') { const n = st.names; p = { n: n.slice(), m: st.games.map(g => [ix(n, g.p1), ix(n, g.p2), g.s1, g.s2]) }; }
+    const u = p ? mgKeepUnpack(kind, JSON.parse(JSON.stringify(p))) : null; return u && JSON.stringify(u) === JSON.stringify(st) ? p : null;
+  } catch (e) { return null; }
+}
+function mgKeepPrune(kind, st, dr) {
+  const seen = new Set(), out = [], n = st && Array.isArray(st.games) ? st.games.length : 0, L = Array.isArray(dr) ? dr : [];
+  for (let j = L.length - 1; j >= 0; j--) {
+    const d = L[j]; if (!Array.isArray(d) || d.length !== 3 || !Number.isInteger(d[0]) || d[0] < 0 || d[0] >= n || seen.has(d[0])) continue;
+    seen.add(d[0]); const a = d[1], b = d[2]; if (typeof a !== 'string' || typeof b !== 'string' || !MG_KEEP_DR.test(a) || !MG_KEEP_DR.test(b)) continue;
+    const s = mgKeepSaved(kind, st.games[d[0]]); if (s ? !(mgSame(a, s[0]) && mgSame(b, s[1])) : (a !== '' || b !== '')) out.push([d[0], a, b]);
+  }
+  return out.sort((x, y) => x[0] - y[0]);
+}
+function mgKeepParse(text, kind, now) {
+  try { if (typeof text !== 'string' || text.length > MG_KEEP_MAX) return null; const r = JSON.parse(text), I = Number.isInteger;
+    if (!mgKeepObj(r, ['v', 'uid', 'kind', 'gid', 'at', 'sent', 'st', 'dr']) || r.v !== 1 || r.kind !== kind || typeof r.uid !== 'string' || !MG_KEEP_ID.test(r.uid) || typeof r.gid !== 'string' || !/^[0-9a-z]{12}$/.test(r.gid)) return null;
+    if (!I(r.at) || !I(r.sent) || r.sent < 0 || r.sent > r.at + 600000 || r.at > now + 600000 || now - r.at > MG_KEEP_MS) return null;
+    const st = mgKeepUnpack(kind, r.st), gs = new Set(), D = s => typeof s === 'string' && MG_KEEP_DR.test(s); if (!st) return null;
+    if (!Array.isArray(r.dr) || r.dr.length > st.games.length || !r.dr.every(d => Array.isArray(d) && d.length === 3 && I(d[0]) && d[0] >= 0 && d[0] < st.games.length && !gs.has(d[0]) && gs.add(d[0]) && D(d[1]) && D(d[2]))) return null;
+    return { uid: r.uid, gid: r.gid, at: r.at, sent: r.sent, st, dr: mgKeepPrune(kind, st, r.dr) };
+  } catch (e) { return null; }
+}
+function mgKeepNew(st, who) { return { obj: st, gid: tmRandCode('0123456789abcdefghijklmnopqrstuvwxyz', 12), own: who, sent: 0, last: '', at: 0, dr0: 0, dr: [] }; }
+function mgKeepDel(kind, gid) {
+  try { const k = MG_KEEP_K[kind], t = localStorage.getItem(k); if (t === null) return;
+    if (gid) { let g = null; try { g = JSON.parse(t).gid; } catch (e) {} if (typeof g === 'string' && g !== gid) return; }
+    localStorage.removeItem(k); } catch (e) {}
+}
+function mgKeepWrite(kind, S) {
+  try { if (!S || S.off === true) return; const who = mgKeepWho();
+    if (S.own === MG_KEEP_GUEST && who !== MG_KEEP_GUEST) { S.own = who; S.last = ''; } /* 로그인하지 않고 시작한 판 → 이 탭에서 로그인한 계정 것 */
+    if (who !== S.own) { if (S.had) { mgKeepDel(kind, S.gid); S.had = false; S.last = ''; } return; }
+    if (S.off) { if (who === MG_KEEP_GUEST || localStorage.getItem(MG_KEEP_K[kind]) !== null) return; S.off = false; }
+    if (!S.ok) S.ok = mgKeepGate(who); if (!S.ok) return; S.dr = mgKeepPrune(kind, S.obj, S.dr);
+    const p = mgKeepPack(kind, S.obj), body = p ? JSON.stringify([p, S.dr, S.sent]) : ''; if (body && body === S.last) return;
+    const txt = p ? JSON.stringify({ v: 1, uid: who, kind, gid: S.gid, at: Date.now(), sent: S.sent, st: p, dr: S.dr }) : '';
+    if (txt && txt.length <= MG_KEEP_MAX) { try { localStorage.setItem(MG_KEEP_K[kind], txt); S.had = true; S.last = body; S.dr0 = 0; return; } catch (e) {} }
+    mgKeepDel(kind, S.gid); S.had = false; S.last = '';
+    if (!S.err) { S.err = true; Promise.resolve().then(() => { try { toast(MG_KEEP_T.t2, 5000); } catch (e) {} }); }
+  } catch (e) {}
+}
+function mgKeepPut(kind) {
+  if (!MG_KEEP_KS.includes(kind)) return; mgKeepSweep(mgKeepWho()); const st = boardStateOf(kind); let S = mgKeepS[kind];
+  if (S && S.obj !== st) { mgKeepDel(kind, S.gid); S = mgKeepS[kind] = null; } /* 판이 끝남(저장·초기화·다시 선택): 다른 창이 넘겨받아 이 창은 쓰지 않던 판이라도 같은 판(gid)이면 지움 — 다른 판은 그대로 */
+  if (st) { if (!S) S = mgKeepS[kind] = mgKeepNew(st, mgKeepWho()); mgKeepWrite(kind, S); if (S.shown) Promise.resolve().then(() => { try { mgKeepNote(kind); } catch (e) {} }); }
+  mgKeepHelp();
+}
+function mgKeepSweep(who) { if (who === mgKeepSw) return; mgKeepSw = who; if (who === MG_KEEP_GUEST) return; /* 로그인한 때: 로그인하지 않은 판은 이 계정이 이어 받고 그 기록은 지움 */
+  for (const kind of MG_KEEP_KS) { const S = mgKeepS[kind]; if (S && S.own === MG_KEEP_GUEST && S.obj === boardStateOf(kind)) mgKeepWrite(kind, S); let g = null; try { g = JSON.parse(localStorage.getItem(MG_KEEP_K[kind])).uid; } catch (e) {} if (g === MG_KEEP_GUEST) mgKeepDel(kind, ''); }
+}
+function mgKeepDraft(el) {
+  const m = el && typeof el.id === 'string' ? /^(kdk|cw|ss)-(?:sa|sb|sw|s1|s2)-(\d{1,3})$/.exec(el.id) : null; if (!m) return;
+  const kind = m[1], gi = Number(m[2]), S = mgKeepS[kind], st = boardStateOf(kind); if (!S || !st || S.obj !== st || !Array.isArray(st.games) || gi >= st.games.length) return;
+  const pr = mgKeepPair(kind), a = $(pr[0] + gi), b = $(pr[1] + gi); if (!a || !b) return;
+  S.dr = S.dr.filter(d => d[0] !== gi).concat([[gi, String(a.value), String(b.value)]]); mgKeepWrite(kind, S);
+}
+function mgKeepSend(kind) { const S = mgKeepS[kind], st = boardStateOf(kind); if (S && st && S.obj === st) { S.sent = Date.now(); mgKeepWrite(kind, S); } }
+function mgKeepOut() { for (const kind of MG_KEEP_KS) { const S = mgKeepS[kind]; if (S) { if (S.off !== true) S.off = 'out'; S.had = false; S.shown = false; S.last = ''; } try { localStorage.removeItem(MG_KEEP_K[kind]); } catch (e) {} } mgKeepHelp(); }
+function mgKeepBoot() {
+  const who = mgKeepWho(), now = Date.now(); mgKeepSw = who;
+  for (const kind of MG_KEEP_KS) { let t = null; try { t = localStorage.getItem(MG_KEEP_K[kind]); } catch (e) { t = null; }
+    if (t === null || boardStateOf(kind)) continue;
+    const r = mgKeepParse(t, kind, now); if (!r || r.uid !== who) { mgKeepDel(kind, ''); continue; }
+    if (kind === 'kdk') kdk = r.st; else if (kind === 'cw') cw = r.st; else ss = r.st;
+    const p = mgKeepPack(kind, r.st); mgKeepS[kind] = { obj: r.st, gid: r.gid, own: who, ok: true, had: true, sent: r.sent, last: JSON.stringify([p, r.dr, r.sent]), p0: JSON.stringify(p), at: r.at, shown: true, dr0: r.dr.length, dr: r.dr };
+  }
+  window.addEventListener('storage', mgKeepEv); document.addEventListener('visibilitychange', mgKeepVis); if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mgKeepAfter); else mgKeepAfter();
+}
+function mgKeepAfter() {
+  let any = false;
+  for (const kind of MG_KEEP_KS) {
+    const S = mgKeepS[kind]; if (!S || !S.shown || S.obj !== boardStateOf(kind)) continue;
+    any = true; const pr = mgKeepPair(kind); for (const d of S.dr) { try { const a = $(pr[0] + d[0]), b = $(pr[1] + d[0]); if (a && b) { a.value = d[1]; b.value = d[2]; mgMark(a); } } catch (e) {} }
+    try { mgKeepNote(kind); } catch (e) {}
+  }
+  if (any) { try { toast(MG_KEEP_T.t1, 4500); } catch (e) {} } mgKeepHelp();
+}
+function mgKeepVis() { try { if (document.hidden) for (const kind of MG_KEEP_KS) mgKeepPut(kind); } catch (e) {} }
+function mgKeepEv(e) {
+  try { if (!e || e.storageArea !== localStorage) return;
+    for (const kind of MG_KEEP_KS) { const S = mgKeepS[kind]; if (!S || S.off || (e.key !== null && e.key !== MG_KEEP_K[kind])) continue; S.off = true; S.had = false; toast(e.key !== null && e.newValue !== null ? MG_KEEP_T.t3 : MG_KEEP_T.t4, 5000); }
+  } catch (x) {}
+}
+function mgKeepNote(kind) {
+  const S = mgKeepS[kind], st = boardStateOf(kind), area = $(kind + '-area'); if (!S || !S.shown || !st || S.obj !== st || !area) return;
+  const card = area.querySelector('.card'); if (!card || card.querySelector('.mg-keep-note')) return;
+  const same = JSON.stringify(mgKeepPack(kind, st)) === S.p0, txt = ((same ? (kind === 'cw' && st.stage === 'team' ? '팀을 나눠 둔 청백전' : '진행 중이던 ' + MG_KEEP_NM[kind]) + '을 이 폰에 남겨 둔 그대로 다시 불러왔어요 (마지막으로 바꾼 때 ' + mgKeepHm(S.at) + ').' + (S.dr0 > 0 ? MG_KEEP_T.n2 : '') : '') + (S.sent > 0 ? MG_KEEP_T.n3 : '')).trim();
+  if (!txt) return; const d = document.createElement('div'); d.className = 'muted mg-keep-note'; d.style.cssText = 'font-size:12px;margin-top:6px;line-height:1.5;text-align:left'; d.textContent = txt; card.appendChild(d);
+}
+function mgKeepHm(t) { const d = new Date(t), p = x => String(x).padStart(2, '0'), day = d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); return (day === todayStr() ? '' : day === todayStr(-1) ? '어제 ' : day + ' ') + p(d.getHours()) + ':' + p(d.getMinutes()); }
+function mgKeepHelp() {
+  try { const on = mgKeepGate(mgKeepWho()); let h = $('mg-keep-help');
+    if (!h) { if (!on) return; const a = $('ss-area'); if (!a || !a.parentNode) return; h = document.createElement('div'); h.id = 'mg-keep-help'; h.className = 'muted'; h.style.cssText = 'font-size:12px;margin-top:8px;line-height:1.5'; h.textContent = MG_KEEP_HELP; a.parentNode.insertBefore(h, a.nextSibling); }
+    if (h.hidden !== !on) h.hidden = !on; } catch (e) {}
+}
+// ===== 미니게임 이어 하기 끝 (v193k) =====
 // ── 회원: 보기 ──
 let boardsChan = null, boardsTimer = null, boardsList = [];
 async function boardsInit() { // 로그인·클럽 로드 뒤
@@ -9190,6 +9341,7 @@ async function kdkSaveServer() { // ☁️ 완료된 개인전을 서버에 저�
     return { name: r.name, w: r.w, l: played - r.w, gf: r.gf, ga: r.ga };
   });
   const saveClub = await kdkSaveClub(); if (!saveClub || !kdk) return; /* v1.79: 저장은 클럽 회원만(018) — 클럽을 모르면 저장하지 않음 · 클럽을 불러오는 동안 판을 지웠으면 그만 */
+  try { mgKeepSend('kdk'); } catch (e) {} /* v193k */
   try {
     const { error } = await svClient().from('kdk_events').insert({
       club: saveClub,
@@ -9250,6 +9402,7 @@ async function kdkDelEvent(cid) {
   } catch (e) { toast('삭제 실패: ' + ((e && e.message) || e), 4500); }
 }
 document.addEventListener('DOMContentLoaded', renderKdk);
+try { mgKeepBoot(); } catch (e) {} /* v193k */
 // 지난 개인전 결과 — v1.71: 2026-09-02 SBC 9명 기록은 서버 kdk_events로 옮김(backend/kdk_0902_to_server.sql) · 공개 코드에 회원 실명·전적을 두지 않음. 상수 이름은 유지(아래 합치는 코드가 씀)
 const CLUB_KDK_HISTORY = [];
 function kdkHistIsMe(nm) { return !!nm && (nm === ME.name || nm === realName(ME.name) || nm === nameMap[ME.name]); } // v1.71: 기록·클럽 랭킹의 '내 줄' — 예전엔 실명을 코드에 박아 비교. 이 폰의 실명 통일 매핑에 적힌 내 실명도 나
