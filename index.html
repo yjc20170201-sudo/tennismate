@@ -8,15 +8,15 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>테니스메이트 — 클럽 대진표·랭킹·경기 하이라이트</title>
 <!-- v1.70: 검색 결과 설명 · 공유 카드(카톡은 og 태그만 읽음, 주소는 절대 주소) · 지금 주소는 옮길 예정이라 검색 제외(noindex) — 새 도메인에서는 noindex를 빼고 og:url·og:image도 새 주소로 -->
-<meta name="description" content="테니스 클럽 미니게임(개인전·청백전·단식) 대진표와 점수, 클럽 랭킹, 라이브 점수판, 폰으로 찍은 경기 영상 하이라이트 자동 편집과 AI 인아웃 판독(베타). 제주 테니스 클럽 베타.">
+<meta name="description" content="테니스 클럽 미니게임(개인전·청백전·단식) 대진표와 점수, 클럽 랭킹, 라이브 점수판, 폰으로 찍은 경기 영상 하이라이트 자동 편집과 AI 인아웃 판독(베타). 전국 테니스 동호인 앱.">
 <meta name="apple-mobile-web-app-title" content="테니스메이트">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="테니스메이트">
 <meta property="og:locale" content="ko_KR">
 <meta property="og:title" content="테니스메이트 — 클럽 대진표·랭킹·경기 하이라이트">
-<meta property="og:description" content="클럽 미니게임 대진표와 점수, 클럽 랭킹, 폰으로 찍은 경기 영상 하이라이트 자동 편집, AI 인아웃 판독(베타). 제주 테니스 클럽 베타.">
+<meta property="og:description" content="클럽 미니게임 대진표와 점수, 클럽 랭킹, 폰으로 찍은 경기 영상 하이라이트 자동 편집, AI 인아웃 판독(베타). 전국 테니스 동호인 앱.">
 <meta property="og:url" content="https://app.tennismate.kr/">
-<meta property="og:image" content="https://app.tennismate.kr/og-image.png?v=2">
+<meta property="og:image" content="https://app.tennismate.kr/og-image.png?v=3">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="테니스메이트 — 초록 코트와 테니스공, 클럽 대진표·랭킹·경기 하이라이트·AI 인아웃 판독">
@@ -36,6 +36,8 @@
 })();
 </script>
 <script>
+var TM_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1); // v1.90i 아이폰·아이패드(아이패드는 자기를 맥이라고 함) — 아이폰 고침은 모두 이 값으로만 켜짐
+if (TM_IOS) document.documentElement.classList.add('ios');
 // PWA: 설치형 웹앱 등록 (크롬 메뉴에 "앱 설치"가 뜨게 함). 실패해도 앱 동작엔 무관.
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
@@ -74,7 +76,7 @@ if (window.caches) addEventListener('load', async () => { try { if (!await cache
     try { if (typeof ccStream !== 'undefined' && ccStream) return; } catch (e) {}
     if (!document.body || document.getElementById('tm-notice')) return;
     const d = document.createElement('div'); d.id = 'tm-notice'; d.setAttribute('role', 'status');
-    d.style.cssText = 'position:fixed;left:8px;right:8px;bottom:76px;z-index:10000;max-width:640px;margin:0 auto;background:#1b5e20;color:#fff;border-radius:12px;padding:10px 52px 10px 14px;font-size:13px;line-height:1.5;box-shadow:0 4px 14px rgba(0,0,0,.3)';
+    d.style.cssText = 'position:fixed;left:8px;right:8px;bottom:76px;z-index:45;max-width:640px;margin:0 auto;background:#1b5e20;color:#fff;border-radius:12px;padding:10px 52px 10px 14px;font-size:13px;line-height:1.5;box-shadow:0 4px 14px rgba(0,0,0,.3)';
     const t = document.createElement('div'); t.textContent = String(n.text).slice(0, 300); d.appendChild(t);
     const u = String(n.url || '');
     if (/^https:\/\/app\.tennismate\.kr\/[^\s"'<>`]*$/.test(u)) { const a = document.createElement('a'); a.href = u; a.target = '_blank'; a.rel = 'noopener'; a.textContent = '자세히 보기'; a.style.cssText = 'color:#d4e94e;font-weight:700'; d.appendChild(a); }
@@ -424,6 +426,30 @@ if (window.caches) addEventListener('load', async () => { try { if (!await cache
     padding: 7px 4px; border-bottom: 1px solid var(--border); font-size: 13px;
   }
   .terr-chip:last-child { border-bottom: none; }
+  /* v1.90m 전국 지도·지역 고르기 */
+  .nmap { --m-none: #dfe6e0; --m-has: #b9dcc6; --m-top: #5fb583; --m-tx: #1d2b22; --m-ttx: #1d2b22; --m-card: #ffffff; --m-edge: #5f6e64; }
+  body.dark .nmap { --m-none: #36433b; --m-has: #2c5a41; --m-top: #1f7a47; --m-tx: #e7ede8; --m-ttx: #ffffff; --m-card: #1a231d; --m-edge: #98a69d; }
+  .nmap .m-none { fill: var(--m-none); } .nmap .m-has { fill: var(--m-has); } .nmap .m-top { fill: var(--m-top); }
+  .nm-s { stroke: var(--m-card); stroke-width: 1.3; stroke-linejoin: round; cursor: pointer; } .nm-h { fill: transparent; cursor: pointer; }
+  .nm-s:focus, .nm-h:focus { outline: none; } .nm-s:focus-visible, .nm-h:focus-visible { stroke: var(--m-tx); stroke-width: 3; }
+  .nm-my { fill: none; stroke: var(--m-tx); stroke-width: 2.2; stroke-linejoin: round; } .nm-l { stroke: var(--m-edge); stroke-width: 1; } .nm-d { fill: var(--m-tx); }
+  .nm-p { stroke: var(--m-edge); stroke-width: 1; } .nm-p.m-me { stroke: var(--m-tx); stroke-width: 2.2; }
+  .nm-t { font-size: 14px; font-weight: 800; fill: var(--m-tx); } .nm-t.m-t, .nm-c.m-t { fill: var(--m-ttx); }
+  .nm-c.m-p { fill: var(--m-tx); stroke: var(--m-card); stroke-width: 4; paint-order: stroke; stroke-linejoin: round; }
+  .nmap .sw-none { background: var(--m-none); } .nmap .sw-has { background: var(--m-has); } .nmap .sw-top { background: var(--m-top); } .nmap .sw-me { background: transparent; border: 2px solid var(--m-tx); }
+  .nm-row { min-height: 44px; cursor: pointer; } .nm-row > b { white-space: nowrap; } .nm-ch { text-align: right; min-width: 0; overflow-wrap: anywhere; } .nm-pt { white-space: nowrap; }
+  .rg-pick { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; } .rg-pick select, #rank-place select { min-width: 0; min-height: 44px; } .rg-pick .rg-d, .rg-pick .rg-now { grid-column: 1 / -1; }
+  .rg-pick [hidden], #rank-place [hidden], #rank-place[hidden], #rank-mine[hidden], #rank-msg[hidden], #rank-table[hidden] { display: none !important; }
+  .filters > .rg-pick { flex: 1 1 100%; } .search-bar + .rg-pick { margin-bottom: 10px; }
+  #rank-place { display: flex; gap: 8px; margin-bottom: 8px; } #rank-place select { flex: 1 1 0; } .rg-btn, #rank-place .tag-btn { min-height: 44px; flex-shrink: 0; white-space: nowrap; }
+  #rank-mine { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; } .rk-my { font-size: 15px; }
+  #rank-msg { text-align: center; padding: 10px 4px; } #rank-msg .rg-btn { margin-top: 8px; } .rk-rg { font-size: 11.5px; color: var(--muted); line-height: 1.35; margin-top: 1px; }
+  #rank-table th, #rank-table td { padding-left: 5px; padding-right: 5px; } #rank-table th, #rank-table td:nth-child(4) { white-space: nowrap; } #rank-table td:nth-child(2) { overflow-wrap: anywhere; } .rk-rg { word-break: keep-all; overflow-wrap: normal; } .rk-rg.rk-any { overflow-wrap: anywhere; }
+  #champ-title[hidden] { display: none; } .nm-top { border-bottom: 0; padding-left: 0; padding-right: 0; } .nm-top > b, .nm-row > span > b { white-space: nowrap; }
+  @media (max-width: 330px) { /* 큰 글씨로 화면이 좁아진 폰: 고르는 칸은 한 줄에 하나, 순위표는 NTRP 칸을 접어 이름 자리를 넓힘 */
+    #rank-place { flex-wrap: wrap; } #rank-place select, #rank-place .tag-btn { flex: 1 1 100%; } .rg-pick { grid-template-columns: minmax(0, 1fr); }
+    #rank-table th:nth-child(3), #rank-table td:nth-child(3) { display: none; }
+  }
   /* v0.15: 장비 관리 & 홈 화면 편집 */
   .gear-bar { height: 8px; background: #eef1ee; border-radius: 6px; overflow: hidden; margin-top: 8px; }
   .gear-fill { height: 100%; background: var(--green); border-radius: 6px; }
@@ -794,6 +820,15 @@ header .profile-chip { flex: 0 1 auto; min-width: 0; white-space: nowrap; overfl
      .vj-ctrl은 줄바꿈하는 줄이라 min-width:0을 주면 줄바꿈 대신 찌그러짐(랭킹 탭 경기 기록 날짜 '2026-10-2'로 잘림 — 검토에서 발견) → 폭 상한만(매치 방 코드) */
 .row > input:not([type=checkbox]):not([type=radio]):not([type=date]) { min-width: 0; }
 .vj-ctrl > input:not([type=checkbox]):not([type=radio]) { max-width: 100%; }
+/* v1.90i 아이폰·아이패드만(html.ios는 머리 스크립트가 붙임) — 안드로이드·PC 모양은 그대로 */
+html.ios { -webkit-text-size-adjust: 100%; }
+html.ios select, html.ios textarea, html.ios input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=button]) { font-size: 16px !important; } /* 16px보다 작은 칸을 누르면 사파리가 화면을 확대함 */
+html.ios button, html.ios .btn { touch-action: manipulation; }
+html.ios input[type=checkbox], html.ios input[type=radio] { flex: none; }
+html.ios #tab-judge .row, html.ios #tab-judge .vj-ctrl { overflow-x: clip; }
+html.ios .tm-name-btn { text-decoration: underline; -webkit-text-decoration-style: dotted; text-decoration-style: dotted; }
+html.ios button[onclick="lvMicToggle()"] { display: none; } /* 음성 점수 입력은 아이폰에서 믿을 수 없어 뺌 */
+html.ios body.cc-full #cc-stage { width: 100%; height: 100%; } /* 100vh는 사파리 아래 막대 밑까지 내려감 */
 </style>
 </head>
 <body>
@@ -808,9 +843,14 @@ header .profile-chip { flex: 0 1 auto; min-width: 0; white-space: nowrap; overfl
   if (/KAKAOTALK/i.test(navigator.userAgent)) {
     document.getElementById('kakao-warn').style.display = 'block';
   }
+  var w = document.getElementById('kakao-warn'), kk = /KAKAOTALK/i.test(navigator.userAgent);
+  if (kk) { w.style.position = 'relative'; w.style.zIndex = 60; } /* v1.90i: 로그인 창(50) 밑에 깔려 단추를 누를 수 없었음 */
+  if (TM_IOS && kk) w.innerHTML = '카카오톡 안에서 열렸어요. 가입과 로그인은 사파리에서 해 주세요. <button type="button" onclick="openExternalBrowser()" style="padding:4px 10px;border:none;border-radius:8px;background:#ffd45e;color:#3a2c00;font-weight:800">사파리로 열기</button><div id="kakao-alt" hidden>열리지 않으면 사파리를 열고 주소창에 app.tennismate.kr을 적어 주세요. 카카오톡 안에서 한 로그인은 사파리로 이어지지 않아요.</div>';
+  else if (TM_IOS && !navigator.standalone && !/Safari\//.test(navigator.userAgent)) { w.textContent = '다른 앱 안에서 열렸어요. 가입과 로그인은 사파리에서 app.tennismate.kr을 열어 해 주세요.'; w.style.display = 'block'; w.style.position = 'relative'; w.style.zIndex = 60; }
 })();
 function openExternalBrowser() { // 카톡 웹뷰에서 기본 브라우저로 현재 주소 열기
   location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.href);
+  if (TM_IOS) setTimeout(function () { var a = document.getElementById('kakao-alt'); if (a && !document.hidden) a.hidden = false; }, 1500);
 }
 </script>
 
@@ -951,10 +991,7 @@ function openExternalBrowser() { // 카톡 웹뷰에서 기본 브라우저로 �
     </div>
     <div class="section-title">파트너 찾기</div>
     <div class="filters">
-      <select id="f-region" onchange="renderPartners()">
-        <option value="">모든 지역</option>
-        <option>제주시</option><option>애월읍</option><option>조천읍</option><option>성산읍</option><option>서귀포시</option>
-      </select>
+      <div class="rg-pick" data-rg="f-region"></div>
       <select id="f-ntrp" onchange="renderPartners()">
         <option value="">모든 실력</option>
         <option value="2.5">NTRP 2.5</option><option value="3.0">NTRP 3.0</option>
@@ -973,10 +1010,7 @@ function openExternalBrowser() { // 카톡 웹뷰에서 기본 브라우저로 �
     <div hidden id="lesson-block"><!-- v0.47: 실제 코치 연동 없음 — 베타 동안 숨김 -->
     <div class="section-title">레슨/코치 찾기</div>
     <div class="filters">
-      <select id="c-region" onchange="renderCoaches()">
-        <option value="">모든 지역</option>
-        <option>제주시</option><option>애월읍</option><option>조천읍</option><option>성산읍</option><option>서귀포시</option>
-      </select>
+      <div class="rg-pick" data-rg="c-region"></div>
       <select id="c-spec" onchange="renderCoaches()">
         <option value="">모든 분야</option>
         <option>스트로크</option><option>서브</option><option>발리/네트플레이</option><option>입문/기초</option><option>전략/경기 운영</option>
@@ -995,7 +1029,7 @@ function openExternalBrowser() { // 카톡 웹뷰에서 기본 브라우저로 �
   <!-- ============ 예약 ============ -->
   <div class="tab-content" id="tab-court">
     <div class="section-title">제주 테니스장 정보</div>
-    <div class="muted" style="margin:-4px 0 8px;font-size:12px">[공식 예약처] 단추가 있는 코트는 2026-12-03에 예약 방법을 확인했어요(psf.kr). 바뀔 수 있으니 <b>예약 전에 다시 확인해 주세요</b>. 앱에서는 예약을 받지 않아요.</div>
+    <div class="muted" style="margin:-4px 0 8px;font-size:12px">지금은 제주만 있어요. [공식 예약처] 단추가 있는 코트는 2026-12-03에 예약 방법을 확인했어요(psf.kr). 바뀔 수 있으니 <b>예약 전에 다시 확인해 주세요</b>. 앱에서는 예약을 받지 않아요.</div>
     <div id="jeju-court-list"></div>
     <div hidden id="court-demo-block"><!-- v0.47: 데모 예약·체크인·양도·빈자리 알림 — 실제 예약처 연동 전까지 숨김 -->
     <div class="section-title" style="margin-top:14px">코트 예약 <span class="badge gray">데모</span></div>
@@ -1037,7 +1071,7 @@ function openExternalBrowser() { // 카톡 웹뷰에서 기본 브라우저로 �
     <div class="ex-note" data-ex="club" role="note" hidden></div><!-- v1.88: 예시 안내 한 줄(tmExNote) -->
     <div class="section-title">지역 정복 지도</div>
     <div id="map-area"></div>
-    <div class="section-title">동네 1짱 현황</div>
+    <div class="section-title" id="champ-title">전국 지역별 1위</div>
     <div id="champ-list"></div>
   </div>
 
@@ -1057,24 +1091,21 @@ function openExternalBrowser() { // 카톡 웹뷰에서 기본 브라우저로 �
     <div class="section-title">클럽 둘러보기</div>
     <div class="search-bar">
       <input type="text" id="club-q" placeholder="클럽 이름·소개·레벨 검색" oninput="renderClubList()">
-      <select id="club-region" onchange="renderClubList()">
-        <option value="">모든 지역</option>
-        <option>제주시</option><option>애월읍</option><option>조천읍</option><option>성산읍</option><option>서귀포시</option>
-      </select>
     </div>
+    <div class="rg-pick" data-rg="club-region"></div>
     <div class="muted" id="club-count" style="margin-bottom:8px"></div>
     <button class="btn small outline full" style="margin-bottom:8px" onclick="const f=$('club-new-form');f.style.display=f.style.display==='none'?'block':'none'">내 클럽 등록</button>
     <div id="club-new-form" class="card" style="display:none">
       <label>클럽 이름</label>
       <input type="text" id="cb-name" maxlength="30" placeholder="예: SBC">
-      <label>활동 지역</label>
-      <select id="cb-region"></select>
+      <label style="display:block;margin-top:8px">활동 지역 (고르지 않아도 돼요)</label>
+      <div class="rg-pick" data-rg="cb-region"></div>
       <label>레벨 (선택)</label>
       <input type="text" id="cb-level" maxlength="12" placeholder="예: 2.5~3.5">
       <label>이모지 (선택)</label>
       <input type="text" id="cb-emoji" maxlength="4" value="🎾">
       <label>한 줄 소개 (선택)</label>
-      <input type="text" id="cb-desc" maxlength="60" placeholder="예: 한경 청백전·복식 모임">
+      <input type="text" id="cb-desc" maxlength="60" placeholder="예: 주말 복식 모임">
       <button class="btn full" onclick="svCreateClub()">클럽 등록</button>
     </div>
     <div id="club-list"></div>
@@ -1165,11 +1196,13 @@ function openExternalBrowser() { // 카톡 웹뷰에서 기본 브라우저로 �
       <button class="tag-btn" data-k="s" onclick="setRankKind('s', this)">단식</button>
       <button class="tag-btn" data-k="d" onclick="setRankKind('d', this)">복식</button>
     </div>
+    <div id="rank-place"><select id="rk-s" aria-label="시·도" autocomplete="off" onchange="rankPick(1)"></select><select id="rk-g" aria-label="시·군·구" autocomplete="off" onchange="rankPick(2)" hidden></select><button class="tag-btn" onclick="rankMyPlace()">내 지역</button></div>
     <div class="muted" id="rank-period-label" style="margin-bottom:8px"></div>
-    <div class="card"><table id="rank-table">
+    <div class="card" id="rank-mine" hidden></div>
+    <div class="card"><div id="rank-msg" hidden></div><table id="rank-table">
       <thead><tr><th>순위</th><th>이름</th><th>NTRP</th><th>전적</th><th id="rank-pts-th">포인트</th></tr></thead>
       <tbody></tbody>
-    </table></div>
+    </table><div id="rank-foot"></div></div>
     <div class="section-title">내 포인트 추이</div>
     <div id="rank-trend"></div>
     <div class="section-title">최근 경기 기록</div>
@@ -1607,8 +1640,8 @@ function openExternalBrowser() { // 카톡 웹뷰에서 기본 브라우저로 �
     <div class="section-title">더보기</div>
     <div class="card" style="padding:4px 16px">
       <div role="button" tabindex="0" class="more-row store-hide" onclick="showTab('match')"><div><b>매칭</b><div class="muted">파트너 찾기 · 오픈 매치 · 신청함 (준비 중)</div></div><span class="chev" aria-hidden="true">›</span></div>
-      <div role="button" tabindex="0" class="more-row" onclick="showTab('court')"><div><b>코트</b><div class="muted">제주 테니스장 정보 · 예약처 바로가기</div></div><span class="chev" aria-hidden="true">›</span></div>
-      <div role="button" tabindex="0" class="more-row" onclick="showTab('map')"><div><b>지역 정복 지도</b><div class="muted">제주 14구역 동네 1짱</div></div><span class="chev" aria-hidden="true">›</span></div>
+      <div role="button" tabindex="0" class="more-row" onclick="showTab('court')"><div><b>코트</b><div class="muted">테니스장 정보 · 예약처 바로가기 (지금은 제주만)</div></div><span class="chev" aria-hidden="true">›</span></div>
+      <div role="button" tabindex="0" class="more-row" onclick="showTab('map')"><div><b>지역 정복 지도</b><div class="muted">전국 시·도와 우리 동네 1위</div></div><span class="chev" aria-hidden="true">›</span></div>
       <div role="button" tabindex="0" class="more-row store-hide" onclick="showTab('tourney')"><div><b>대회</b><div class="muted">토너먼트 · 디비전·플렉스 리그(준비 중)</div></div><span class="chev" aria-hidden="true">›</span></div>
       <div role="button" tabindex="0" class="more-row store-hide" onclick="showTab('board')"><div><b>커뮤니티</b><div class="muted">소모임 · 번개 · 게시판 (준비 중)</div></div><span class="chev" aria-hidden="true">›</span></div>
     </div>
@@ -1774,7 +1807,7 @@ function openExternalBrowser() { // 카톡 웹뷰에서 기본 브라우저로 �
     <label>NTRP 실력</label>
     <select id="pf-ntrp"><option>2.5</option><option>3.0</option><option>3.5</option><option>4.0</option><option>4.5</option><option>5.0</option></select>
     <label>지역</label>
-    <select id="pf-region"><option>제주시</option><option>애월읍</option><option>조천읍</option><option>성산읍</option><option>서귀포시</option></select>
+    <div class="rg-pick" data-rg="pf-region"></div>
     <label>플레이 스타일</label>
     <input type="text" id="pf-style" placeholder="예: 공격형 베이스라이너">
     <div id="pf-account"></div><!-- v0.38: 서버 계정 박스 (서버 모드 + 로그인 시에만 채워져요) -->
@@ -2554,24 +2587,107 @@ window.TMAuth = TMAuth;
 </script>
 <script>
 // ===== 데이터 (메모리 내 데모 데이터, 추후 서버 연동 예정) =====
-const APP_VERSION = 'v1.90f';
-const ME = { name: '나', ntrp: 3.5, region: '제주시', style: '올라운더', cal: 3.5, calDelta: 0 }; /* v1.71: 데모 기본 이름은 가상('나') — 공개 코드에 회원 실명을 두지 않음. 로그인하면 서버 닉네임으로 바뀜(applyServerProfile) */
+const APP_VERSION = 'v1.90m';
+const ME = { name: '나', ntrp: 3.5, region: '', style: '올라운더', cal: 3.5, calDelta: 0 }; /* v1.71: 데모 기본 이름은 가상('나') — 공개 코드에 회원 실명을 두지 않음. 로그인하면 서버 닉네임으로 바뀜(applyServerProfile) */
 
-/* v0.38 전국 지역 목록 — 온보딩·프로필·필터 셀렉트 공용.
-   데모 데이터·정복 지도는 제주 기반 (2026-09-01 제주 베타 전환). 서울 구 이름들은 선택지로만 남음. */
-const REGION_GROUPS = [
-  // 클로즈드 베타는 제주 집중(밀도 전략) — 제주를 맨 앞 + 읍면 단위로 세분화
-  ['제주', ['제주시','애월읍','한림읍','한경면','조천읍','구좌읍','서귀포시','중문','성산읍','표선면','남원읍','대정읍','안덕면','우도면']],
-  ['서울', ['강남구','강동구','강북구','강서구','관악구','광진구','구로구','금천구','노원구','도봉구','동대문구','동작구','마포구','서대문구','서초구','성동구','성북구','송파구','양천구','영등포구','용산구','은평구','종로구','중구','중랑구']],
-  ['경기', ['분당구','수원시','성남시','고양시','용인시','부천시','안양시','안산시','화성시','평택시','의정부시','파주시','김포시','광명시','군포시','하남시','남양주시','구리시','과천시','시흥시','오산시','이천시','양주시']],
-  ['인천', ['인천 연수구','인천 남동구','인천 서구','인천 부평구','인천 계양구','인천 미추홀구','인천 중구','인천 동구']],
-  ['부산', ['부산 해운대구','부산 수영구','부산 동래구','부산 부산진구','부산 남구','부산 북구','부산 사하구','부산 금정구','부산 기장군']],
-  ['광역·특별시', ['대구','대전','광주','울산','세종']],
-  ['강원', ['춘천','원주','강릉','속초']],
-  ['충청', ['청주','천안','아산','충주','제천','공주','서산','당진']],
-  ['전라', ['전주','군산','익산','정읍','목포','여수','순천','광양','나주']],
-  ['경상', ['창원','김해','양산','진주','거제','통영','구미','포항','경주','안동','경산']]
-];
+/* 전국 지역(행정구역 2026-12-23 — 시·도 16, 시·군·구 227 + 제주 읍·면·동 14구역). 저장 글자: '서울 중구'·'경기 성남시 분당구'·'세종', 제주는 예전 그대로 '제주시'·'한경면' */
+const RG = [
+  ['서울', '서울특별시', '강남구 강동구 강북구 강서구 관악구 광진구 구로구 금천구 노원구 도봉구 동대문구 동작구 마포구 서대문구 서초구 성동구 성북구 송파구 양천구 영등포구 용산구 은평구 종로구 중구 중랑구'],
+  ['부산', '부산광역시', '강서구 금정구 기장군 남구 동구 동래구 부산진구 북구 사상구 사하구 서구 수영구 연제구 영도구 중구 해운대구'],
+  ['대구', '대구광역시', '군위군 남구 달서구 달성군 동구 북구 서구 수성구 중구'],
+  ['인천', '인천광역시', '강화군 검단구 계양구 남동구 미추홀구 부평구 서해구 연수구 영종구 옹진군 제물포구'],
+  ['전남광주', '전남광주통합특별시', '강진군 고흥군 곡성군 광산구 광양시 구례군 나주시 남구 담양군 동구 목포시 무안군 보성군 북구 서구 순천시 신안군 여수시 영광군 영암군 완도군 장성군 장흥군 진도군 함평군 해남군 화순군'],
+  ['대전', '대전광역시', '대덕구 동구 서구 유성구 중구'],
+  ['울산', '울산광역시', '남구 동구 북구 울주군 중구'],
+  ['세종', '세종특별자치시', ''],
+  ['경기', '경기도', '가평군 고양시 과천시 광명시 광주시 구리시 군포시 김포시 남양주시 동두천시 부천시 성남시 수원시 시흥시 안산시 안성시 안양시 양주시 양평군 여주시 연천군 오산시 용인시 의왕시 의정부시 이천시 파주시 평택시 포천시 하남시 화성시'],
+  ['강원', '강원특별자치도', '강릉시 고성군 동해시 삼척시 속초시 양구군 양양군 영월군 원주시 인제군 정선군 철원군 춘천시 태백시 평창군 홍천군 화천군 횡성군'],
+  ['충북', '충청북도', '괴산군 단양군 보은군 영동군 옥천군 음성군 제천시 증평군 진천군 청주시 충주시'],
+  ['충남', '충청남도', '계룡시 공주시 금산군 논산시 당진시 보령시 부여군 서산시 서천군 아산시 예산군 천안시 청양군 태안군 홍성군'],
+  ['전북', '전북특별자치도', '고창군 군산시 김제시 남원시 무주군 부안군 순창군 완주군 익산시 임실군 장수군 전주시 정읍시 진안군'],
+  ['경북', '경상북도', '경산시 경주시 고령군 구미시 김천시 문경시 봉화군 상주시 성주군 안동시 영덕군 영양군 영주시 영천시 예천군 울릉군 울진군 의성군 청도군 청송군 칠곡군 포항시'],
+  ['경남', '경상남도', '거제시 거창군 고성군 김해시 남해군 밀양시 사천시 산청군 양산시 의령군 진주시 창녕군 창원시 통영시 하동군 함안군 함양군 합천군'],
+  ['제주', '제주특별자치도', '제주시 애월읍 한림읍 한경면 조천읍 구좌읍 서귀포시 중문 성산읍 표선면 남원읍 대정읍 안덕면 우도면']
+].map((r) => ({ k: r[0], full: r[1], u: r[2] ? r[2].split(' ') : [] }));
+const RG_GU = new Map([['경기 수원시','권선구 영통구 장안구 팔달구'],
+  ['경기 성남시','분당구 수정구 중원구'],
+  ['경기 안양시','동안구 만안구'],
+  ['경기 부천시','소사구 오정구 원미구'],
+  ['경기 안산시','단원구 상록구'],
+  ['경기 고양시','덕양구 일산동구 일산서구'],
+  ['경기 용인시','기흥구 수지구 처인구'],
+  ['경기 화성시','동탄구 만세구 병점구 효행구'],
+  ['충북 청주시','상당구 서원구 청원구 흥덕구'],
+  ['충남 천안시','동남구 서북구'],
+  ['전북 전주시','덕진구 완산구'],
+  ['경북 포항시','남구 북구'],
+  ['경남 창원시','마산합포구 마산회원구 성산구 의창구 진해구']].map((r) => [r[0], r[1].split(' ')])); /* 일반구 39 — 고를 수만 있고 순위는 시로 셈 */
+const RG_OLD = new Map([['강남구','서울 강남구'],['강동구','서울 강동구'],['강북구','서울 강북구'],['강서구','서울 강서구'],['관악구','서울 관악구'],['광진구','서울 광진구'],['구로구','서울 구로구'],['금천구','서울 금천구'],['노원구','서울 노원구'],['도봉구','서울 도봉구'],['동대문구','서울 동대문구'],['동작구','서울 동작구'],['마포구','서울 마포구'],['서대문구','서울 서대문구'],['서초구','서울 서초구'],['성동구','서울 성동구'],['성북구','서울 성북구'],['송파구','서울 송파구'],['양천구','서울 양천구'],['영등포구','서울 영등포구'],['용산구','서울 용산구'],['은평구','서울 은평구'],['종로구','서울 종로구'],['중구','서울 중구'],['중랑구','서울 중랑구'],['수원시','경기 수원시'],['성남시','경기 성남시'],['고양시','경기 고양시'],['용인시','경기 용인시'],['부천시','경기 부천시'],['안양시','경기 안양시'],['안산시','경기 안산시'],['화성시','경기 화성시'],['평택시','경기 평택시'],['의정부시','경기 의정부시'],['파주시','경기 파주시'],['김포시','경기 김포시'],['광명시','경기 광명시'],['군포시','경기 군포시'],['하남시','경기 하남시'],['남양주시','경기 남양주시'],['구리시','경기 구리시'],['과천시','경기 과천시'],['시흥시','경기 시흥시'],['오산시','경기 오산시'],['이천시','경기 이천시'],['양주시','경기 양주시'],['분당구','경기 성남시 분당구'],['춘천','강원 춘천시'],['원주','강원 원주시'],['강릉','강원 강릉시'],['속초','강원 속초시'],['청주','충북 청주시'],['충주','충북 충주시'],['제천','충북 제천시'],['천안','충남 천안시'],['아산','충남 아산시'],['공주','충남 공주시'],['서산','충남 서산시'],['당진','충남 당진시'],['전주','전북 전주시'],['군산','전북 군산시'],['익산','전북 익산시'],['정읍','전북 정읍시'],['목포','전남광주 목포시'],['여수','전남광주 여수시'],['순천','전남광주 순천시'],['광양','전남광주 광양시'],['나주','전남광주 나주시'],['창원','경남 창원시'],['김해','경남 김해시'],['양산','경남 양산시'],['진주','경남 진주시'],['거제','경남 거제시'],['통영','경남 통영시'],['구미','경북 구미시'],['포항','경북 포항시'],['경주','경북 경주시'],['안동','경북 안동시'],['경산','경북 경산시'],['광주','전남광주']]); /* v1.90i까지 고르던 글자 → 새 글자 */
+const RG_MOVED = new Map([['인천 동구','인천 제물포구'],['인천 중구','인천'],['인천 서구','인천']]); /* 없어진 구. 둘로 나뉜 곳은 시·도까지만 */
+const RG_ALIAS = new Map([['전남','전남광주'],['광주','전남광주'],['광주특별시','전남광주'],['광주광역시','전남광주'],['전라남도','전남광주'],['전라북도','전북'],['강원도','강원'],['제주도','제주']]); RG.forEach((r) => { RG_ALIAS.set(r.k, r.k); RG_ALIAS.set(r.full, r.k); });
+const RG_S = new Map(RG.map((r) => [r.k, r])), RG_MEMO = new Map();
+function rgRead(text) { /* 저장된 글자 → { s 시·도, g 순위를 세는 구역, d 일반구, key 구역 열쇠, st }. st: ok 다 읽음 · blank 빈칸 · part 시·도만 앎 · bad 모르는 글자. 값을 고쳐 쓰지 않음 */
+  const t = String(text == null ? '' : text).replace(/\s+/g, ' ').trim(), m = RG_MEMO.get(t); if (m) return m;
+  const out = (s, g, d, st) => { const r = Object.freeze({ s, g, d, key: !s ? '' : s === '세종' ? s : !g ? '' : s === '제주' ? g : s + ' ' + g, st }); if (RG_MEMO.size > 2000) RG_MEMO.clear(); RG_MEMO.set(t, r); return r; };
+  if (!t) return out('', '', '', 'blank');
+  if (RG_S.get('제주').u.includes(t)) return out('제주', t, '', 'ok');
+  const w = (RG_MOVED.get(t) || RG_OLD.get(t) || t).split(' '), s = RG_ALIAS.get(w[0]) || '';
+  if (!s) return out('', '', '', 'bad');
+  if (s === '세종') return out(s, '', '', 'ok');
+  const u = RG_S.get(s).u; let g = w[1] || '', d = w[2] || '';
+  if (s === '제주' && d && u.includes(d)) { g = d; d = ''; } /* '제주 제주시 애월읍' */
+  if (!u.includes(g)) return out(s, '', '', 'part');
+  return out(s, g, (RG_GU.get(s + ' ' + g) || []).includes(d) ? d : '', 'ok');
+}
+function rgText(s, g, d) { /* 고른 것 → 저장할 글자(모자라면 '') */ return s === '세종' ? s : !s || !g ? '' : s === '제주' ? g : s + ' ' + g + (d ? ' ' + d : ''); }
+function rgName(text) { /* 사람에게 보이는 이름 — 서버 글자가 그대로 나올 수 있으니 HTML에는 esc() */
+  const r = rgRead(text); if (r.st === 'blank') return '지역 미정'; if (r.st === 'bad') return String(text).trim();
+  return !r.g ? r.s : r.s === '제주' && r.g === '제주시' ? r.g : r.s + ' ' + r.g + (r.d ? ' ' + r.d : ''); }
+function rgPlace(at) { /* 범위 열쇠('' 전국 · '경기' · '경기 성남시' · '한경면')의 이름 */ return !at ? '전국' : RG_S.has(at) ? at : rgName(at); }
+function rgIn(text, at) { /* 이 글자가 그 범위에 드나 */ if (!at) return true; const r = rgRead(text); return RG_S.has(at) ? r.s === at : !!r.key && r.key === at; }
+function rgSame(a, b) { const x = rgRead(a), y = rgRead(b); return !!x.key && x.key === y.key; }
+function rgUnits(s) { const r = RG_S.get(s); return !r ? [] : r.u.length ? r.u.map((g) => (s === '제주' ? g : s + ' ' + g)) : [s]; }
+function rgOr(at) { /* 서버에서 그 범위의 회원만 받는 조건 — PostgREST or() 글자. 시·도는 앞글자 + 옛 글자, 구역은 글자 목록 */
+  const L = (a) => a.map((t) => '"' + t + '"').join(','), olds = [...RG_OLD.keys(), ...RG_MOVED.keys()].filter((t) => rgIn(t, at) && !(RG_S.has(at) && t.startsWith(at)));
+  if (at === '제주') return 'region.in.(' + L(['제주', ...RG_S.get(at).u]) + ')';
+  if (RG_S.has(at)) return 'region.like.' + at + '*' + (olds.length ? ',region.in.(' + L(olds) + ')' : '');
+  return 'region.in.(' + L([...new Set([at, ...(RG_GU.get(at) || []).map((d) => at + ' ' + d), ...olds])]) + ')'; }
+/* 순위 차례 — 서버 rankings_singles·rankings_doubles와 같음: 점수 높은 순 → 승수 많은 순 → 회원 번호. 그 종목 한 경기도 안 한 사람은 순위가 없음(맨 뒤, rk null) */
+const RG_KIND = { all: ['pts', 'matches', 'wins', 'elo_pts', 'matches', 'wins'], s: ['sPts', 'sMatches', 'sWins', 'singles_pts', 'singles_matches', 'singles_wins'], d: ['dPts', 'dMatches', 'dWins', 'doubles_pts', 'doubles_matches', 'doubles_wins'] };
+const RG_MIN = 1; /* 순위에 오르는 데 필요한 경기 수(0으로 바꾸면 경기를 안 한 회원도 순위에 오름 — v1.90i까지의 셈) */
+function rgCmp(kind) { const [p, m, w] = RG_KIND[kind] || RG_KIND.all, v = (x, k, z) => (x[k] == null ? z : Number(x[k]) || 0), u = (x) => String(x.uid == null ? x.id == null ? '' : x.id : x.uid);
+  return (a, b) => { const ga = v(a, m, 0) >= RG_MIN, gb = v(b, m, 0) >= RG_MIN; if (ga !== gb) return ga ? -1 : 1; return v(b, p, 1000) - v(a, p, 1000) || v(b, w, 0) - v(a, w, 0) || (u(a) < u(b) ? -1 : u(a) > u(b) ? 1 : 0); }; }
+function rgRankList(people, kind, at) { const m = (RG_KIND[kind] || RG_KIND.all)[1]; let n = 0; return people.filter((x) => rgIn(x.region, at)).slice().sort(rgCmp(kind)).map((x) => ({ ...x, rk: (Number(x[m]) || 0) >= RG_MIN ? ++n : null })); }
+const RG_MAP = {view:[360,462],regions:[{name:'경기',short:'경기',d:'M91 97.4q-2.4-5.8-2.1-9.8t.3-4t4.3 .5t4.3-6.6t5.9-10.1t10.5-11t13.8-15.8q7 10.6 9.5 13.6t7.8 2.2t7.1 4t5.3 7t4.9 6.6t-2.5 8.4t-1.8 7.5t8.1 7t8.1 7t.4 8.8t-.3 10.6t0 12.3q-6.4 5.2-10.6 9.6t-8.1 6.2t-6.4 4t-7.3 6.6q-7.2 1.8-11.4-.9t-8.8-.9t-11.6-2.6q-1.4-8.8-7.4-9.7t-4.9-6.6t-4.2-6.1t-4.6-4t4.2-4.4t6.3-7.4q5.4-4 4.3-5.8t-1.1-4.4t1.4-4q3.8-.4 4.2 2.7t2.3 2.4t1.8 2.6t2.3 2.7t5.2-1.5t6.4-1.1t5.3-2.4t2.1-4.9t-2.8-2.2t-2.8-2.6t-.3-6.6t-4.3-3.1t-7.1 2.2t-3.5 5.3t-2.5 2.6t-6.3 1.7q-3.8-.4-4.5-2.4t-2.5-3.1t-6.4-.1z',lx:152,ly:137,mx:152,my:117,hit:[104,96,54,54]},
+  {name:'강원',short:'강원',d:'M128 40.6q21.2-5.4 34.6-4.9t22.9 2.2t15.5-2.2t8.5-11.4t7.3-12.7q7.8 16.6 13.1 25.9t7.1 15t8.5 14.5t10.9 14.5t9.1 13.6t8.1 15.4t7.4 12.8t5.6 16.7q-10.6 8-15.8 6.6t-10.5 0t-15.9 2.2q-8.6 0-13.1-3.1t-10.2-2.2t-7.1-5.3t-6.3-6.6t-9.2 2.2t-9.5 .4t-14.4 1.4q1.4-7 0-12.3t.3-10.6t-.4-8.8t-8.1-7t-8.1-7t1.8-7.5t2.5-8.4t-4.9-6.6t-5.3-7t-7.1-4t-7.8-2.2t-9.5-13.6z',lx:213,ly:96,mx:213,my:76},
+  {name:'충북',short:'충북',d:'M174.6 135.6q9.2-3.6 14.4-1.4t9.5-.4t9.2-2.2t6.3 6.6t7.1 5.3t10.2 2.2t13.1 3.1q-9.2 6.2-13.4 7.9t-7.4 6.1t-8.8 4.9t-11.6 1.8t-9.2 5.7t-5.7 9.7t-5.3 9.7t.7 9.7t4.6 10.5t-2.1 10.1t-3.2 13.7q-9.2-4.4-18.4-1.8q0-6.2-1-10.1t-7.4-6.7q-.6-6 .4-9.1t0-7.1t-6.8-5.8q-1.4-4.4-3.5-6.1t-2.1-4.8t-4.8-8.3q1.4-4.4 2.8-7.1t0-9.7q4.8-4.4 7.3-6.6t6.4-4t8.1-6.2t10.6-9.6z',lx:171,ly:180,mx:171,my:160,hit:[142,151,54,54]},
+  {name:'충남',short:'충남',d:'M110.4 157.6q7 4.4 11.6 2.6t8.8 .9t11.4 .9q1.4 7 0 9.7t-2.8 7.1q-6.4 2.6-7.1 7.9t.7 9.7t6.4 7.8q1.4 8 1.5 12.4t2.8 6.6t5.5 2.2t7-5.4q6.4 2.8 7.4 6.7t1 10.1q-8.4 6.2-11.2 6.6t-7-2.7t-8.5-6.1t-9.9-4.4t-9.8 2.2t-7.8 6.2t-10.6 2.6q-5.6-1.8-9.8-2.2t-3.5-7.9t-.7-13.7t-.7-15t-1.5-11.4t-2.9 6.2t-3.5 10.6t-4.5-7.9t-7.7-11.9t-6-11.9t6.7-8.8t4.9-4.8t3.1-8.8t12-3.6t12.7 .9t12 6.6z',lx:107,ly:199,mx:107,my:179,hit:[78,162,54,54]},
+  {name:'전북',short:'전북',d:'M164.6 236.8q9.2-2.6 18.4 1.8q0 6.2-3.6 12.2q-7 5.4-9.8 11.1t-3.2 11t-.7 11.4t-3.9 15.9q-7.6 4.4-11.5 .9t-8.9-2.2t-9.5 1.7t-7-4.9t-7.4-6.1t-7.8 4t-7.8 4.4t-8.8 1.3t-11.7-2.7q-1.4-9.6 1.8-11.4t7.1-4t-1.4-2.6t-6-5.7t8.1-7.5t7.1-8.8t-8.1-8.8t-2.5-4.4t12.3-2.2q7 0 10.6-2.6t7.8-6.2t9.8-2.2t9.9 4.4t8.5 6.1t7 2.7t11.2-6.6z',lx:128,ly:274,mx:128,my:254,hit:[96,240,54,54]},
+  {name:'전남광주',short:'전남광주',d:'M161.8 300.2q6.4 7.8 4.3 11.8t1.8 7.1t6 6.2t2.7 9.1q-6.2 3.6-8.7 4.5t2.8 2.6t5.6 8.8t-2.8 11.5t-7 2.6t-3.6-8.8t-3.5-12.7t-7.4-.5t1.4 11t5 13.2t-6 10.5t-14.8 .9t-6.4-9.2t6.7-11t.7-7.1t-8.8 1.3t-5.6 14.1t-4.6 11t-7.4-2.2t-4.3-10.5t-2.5 2.7t-4.9 12.3t-7.4 9.2t-7.4 3.5t-3.5-11t-4.2-11.4t-7-7.9t2.8-6.2t4.5-5.7t-5.6-4.4t-4.2-5.3t3.8-7.9t-1.8-6.2t1.4-6.6t2.5-7.5t7-15.4q7.8 4.4 11.7 2.7t8.8-1.3t7.8-4.4t7.8-4t7.4 6.1t7 4.9t9.5-1.7t8.9 2.2t11.5-.9zM63.2 383.7q-5.6-3.5-2.8-9.6t8.1-6.6t6.7 5.2t-2.5 10.1t-9.5 .9zM94.5 387.7q.3-3.9 5.3-4.8t7.1 2.6t-1.8 6.6t-7.4 1.3t-3.2-5.7zM52.9 342.4q-1.1-6.2 3.2-6.2t5.7 5.3t-3.2 6.2t-5.7-5.3zM47.3 354.8q.3-4.4 4.2-3.1t3.6 6.1t-4.2 3.1t-3.6-6.1z',lx:114,ly:332,mx:114,my:312},
+  {name:'경북',short:'경북',d:'M244.4 148.8q10.6-.8 15.9-2.2t10.5 0t15.8-6.6q5.6 13.2 6.7 26.4t0 24.2t-.7 21.1t-1.7 15.4t-1.1 9.3t5.3-.4t7.1-3.1t1.4 8.3t-3.9 13.2t-5.3 16.8q-8.4-1-12.7-3.2t-8.5-1.7t-10.6 8.3q-5.6-.8-8.4 .1t-7.4 2.6t-13-7.1q5-2.6 6.4-5.2t0-5.3t.7-5.3t4.2-5.7t.3-7.1t2.8-7t2.8-7.4t-7-7.5t-9.5-5.3t-7.8 1.3t-4.2 9.2t1.8 10.1t1.1 8.8t-5.3 6.2t-3.6 5.3t2.4 7t-1.3 12.3q-6.4-1.8-10.6-5.7t-7.7-8.8t-7.4-5.3t-12.5-4q3.6-6 3.6-12.2q0-8.8 3.2-13.7t2.1-10.1t-4.6-10.5t-.7-9.7t5.3-9.7t5.7-9.7t9.2-5.7t11.6-1.8t8.8-4.9t7.4-6.1t13.4-7.9zM321.9 107.4q-3.5 0-3.5 3.5t3.5 3.5t3.5-3.5t-3.5-3.5zM343.1 129.4q-2.1 0-2.1 2.2t2.1 2.2t2.1-2.2t-2.1-2.2z',lx:238,ly:199,mx:238,my:179},
+  {name:'경남',short:'경남',d:'M179.4 250.8q8.6 3.6 12.5 4t7.4 5.3t7.7 8.8t10.6 5.7q7 2.6 9.8 1.8t6.4-6.2q8.4 8.8 13 7.1t7.4-2.6t8.4-.1q0 8 2.5 11.5t9.5 7.9q-4.8 2.6-6.9 7t-4.3 4.9t-4.6 3.1t-5.3 3.9t-5.7 8.3q-6.2 1-9.4-.8t-3.9-5.7t-2.8 0t-2.8 8.3t-4.6 3.5t-3.2 3.5t2.8 9.7t-.4 7.1t-5.6-1.3t-2.8-7.5t-5.3-1.3t-9.1 2.2t-5-7.1t-3.6-2.2t-5.6 3.1t-9.9 1.7q-.6-6-2.7-9.1t-6-6.2t-1.8-7.1t-4.3-11.8q3.6-9.8 3.9-15.9t.7-11.4t3.2-11t9.8-11.1zM227.1 342.4q-1.1-4.4 1.7-7.9t6.7-7t7.4 2.6t1.8 11.4t-4.2 11t-5.7 1.8t-4.9-5.7t-2.8-6.2zM178.8 348.5q0-3.5 1.4-9.2t6-3.5t8.5 6.6t1.7 9.7t-5.3 1.3t-5.6 0t-4.6 1.3t-2.1-6.2z',lx:203,ly:311,mx:203,my:291,hit:[176,278,54,54]},
+  {name:'제주',short:'제주',d:'M56.3 441q-2.7-4-1.8-9.7t7.7-10.9t16-8t18.4-5.1t17.9-1.2t13.3 6.9t1.8 13.2t-9.7 10.8t-16 7.4t-17.4 2.3t-14.2 2.3t-9.6 0t-6.4-8z',lx:92,ly:440,mx:92,my:420,hit:[56,398,72,62]},
+  {name:'서울',short:'서울',d:'M104.4 103q3.8-2.6 6.3-1.7t2.5-2.6t3.5-5.3t7.1-2.2t4.3 3.1t.3 6.6t2.8 2.6t2.8 2.2t-2.1 4.9t-5.3 2.4t-6.4 1.1t-5.2 1.5t-2.3-2.7t-1.8-2.6t-2.3-2.4t-4.2-2.7l0-2.2z',lx:28,ly:49,mx:28,my:25,pill:[3,28,50,32],line:[53,44,119,104],hit:[0,13,62,62]},
+  {name:'인천',short:'인천',d:'M91 97.4q4.6-1 6.4 .1t2.5 3.1t4.5 2.4l0 2.2q-1.4 1.4-1.4 4t1.1 4.4t-4.3 5.8q-6.4 5.6-6.4 .8t.4-9.7t-2.8-13.1zM80.4 101.3q-4.6-.9-5.6-7.1t.7-10.6t6-4.4t5 6.2t-.4 11.5t-5.7 4.4zM78.6 115q-2.8-2.2-.7-6.2t6.7-3.6t5.3 4t-3.9 5.8t-7.4 0z',lx:28,ly:112,mx:28,my:88,pill:[3,91,50,32],line:[53,107,98,109],hit:[0,76,62,62]},
+  {name:'세종',short:'세종',d:'M139.4 178.8q4.8 5.2 4.8 8.3t2.1 4.8t3.5 6.1q-5.6 5.4-10.4 6.2q-5-3.4-6.4-7.8t-.7-9.7t7.1-7.9z',lx:28,ly:175,mx:28,my:151,pill:[3,154,50,32],line:[53,170,138,189],hit:[0,139,62,62]},
+  {name:'대전',short:'대전',d:'M139.4 204.2q4.8-.8 10.4-6.2q5.8 1.8 6.8 5.8t0 7.1t-.4 9.1q-4.2 5.4-7 5.4t-5.5-2.2t-2.8-6.6t-1.5-12.4z',lx:28,ly:238,mx:28,my:214,pill:[3,217,50,32],line:[53,233,147,212],hit:[0,202,62,62]},
+  {name:'대구',short:'대구',d:'M217.6 274.6q3.4-8.8 1.3-12.3t-2.4-7t3.6-5.3t5.3-6.2t-1.1-8.8t-1.8-10.1t4.2-9.2t7.8-1.3t9.5 5.3t7 7.5t-2.8 7.4t-2.8 7t-.3 7.1t-4.2 5.7t-.7 5.3t0 5.3t-6.4 5.2q-3.6 5.4-6.4 6.2t-9.8-1.8z',lx:332,ly:211,mx:332,my:187,pill:[307,190,50,32],line:[307,206,231,254],hit:[298,175,62,62]},
+  {name:'울산',short:'울산',d:'M262.6 274.6q6.4-7.8 10.6-8.3t8.5 1.7t12.7 3.2q1.4 8.8 .3 12.7t-3.9 3t-2.1 3.5t-4.9 9.8q-4.2-4.4-9.2-6.2q-7-4.4-9.5-7.9t-2.5-11.5z',lx:332,ly:274,mx:332,my:250,pill:[307,253,50,32],line:[307,269,283,282],hit:[298,238,62,62]},
+  {name:'부산',short:'부산',d:'M274.6 294q5 1.8 9.2 6.2q-3.4 11.4-5.9 14.5t-4.6 4t-3.5 4.8t-3.6 1.3t-3.9 .5t-4.2 .4t-5 1.7t-5.3-6.2q2.8-7 5.7-8.3t5.3-3.9t4.6-3.1t4.3-4.9t6.9-7z',lx:332,ly:337,mx:332,my:313,pill:[307,316,50,32],line:[307,332,266,315],hit:[298,301,62,62]}]}; /* 전국 지도 그림 — 우리가 그림(남의 지도 파일 아님). 만든 곳 research/results/2026-12-23/nationwide/map */
+/* ===== v1.90m 전국 랭킹 — 화면 상태 ===== */
+let rankAt = '', rankMax = 100;      // 랭킹 탭에서 고른 범위('' 전국 · '경기' · '경기 성남시' · '한경면')와 그리는 줄 수. 저장하지 않음(앱을 열면 늘 전국)
+let mapAt = '', mapRest = false;     // 지도 탭이 보여 주는 곳('' 전국 · 시·도)과 회원 없는 구역을 펼쳤는지
+let rgLoad = { more: false, cut: false, mine: true, uid: null }; // 회원을 500명까지만 받음(경기한 회원 먼저): more = 더 있음, cut = 경기한 회원도 다 못 받음, mine = 받은 줄에 내가 있음
+const rgPool = new Map(); let rgSeq = 0;             // 범위별로 따로 받은 줄(500명을 넘을 때만). 로그아웃·차단·프로필 저장·경기 승인 때 비움
+function rgClear() { rgPool.clear(); rgSeq++; }
+function rgMine() { /* 내 지역 글자. 회원인데 프로필을 아직 못 받았으면 '' — 아직 모르는 것을 내 지역이라고 하지 않음 */
+  try { if (serverMode() && !tmProfReady && (TMAuth.isLoggedIn || (realModeOn ? ME.name === '나' : tmHasLogin()))) return ''; } catch (e) {}
+  return ME.region || '';
+}
+function rgMineLate() { try { return !!(TMAuth.isLoggedIn && !tmProfReady); } catch (e) { return false; } } /* 로그인은 됐는데 프로필이 아직 */
+function rgDot(text, end) { const r = rgRead(text); return r.st === 'blank' ? '' : end ? ' · ' + esc(rgName(text)) : esc(rgName(text)) + ' · '; } /* 가운뎃점까지 — 지역이 비면 둘 다 뺌 */
+function rgEnd(t, a, b) { const c = String(t).charCodeAt(String(t).length - 1) - 0xAC00; return t + (c >= 0 && c < 11172 && c % 28 ? a : b); } /* 받침이 있으면 a, 없으면 b */
+function rgIyo(t) { return rgEnd(t, '이에요', '예요'); }
 /* 제주 테니스장 정보 (2026-09-02 조사, 공공 코트 아홉 곳은 2026-12-03에 https://psf.kr/sports/tennis 에서 다시 확인 — 여덟 곳 운영중·예약가능, 공천포는 전화문의. 전화번호는 9월에 서귀포시청 안내에서 본 것)
    v1.88: 공사·휴장 상태는 앱에 적지 않음(9월에 적은 '공사중' 셋이 문을 연 뒤에도 남았음) — 다시 확인하면 화면의 날짜(코트 탭 첫 줄)도 같이 바꿀 것
    출처: psf.kr(제주 공공체육시설 예약통합시스템) 테니스장 목록, seogwipo.go.kr 공공체육시설 안내.
@@ -2608,26 +2724,43 @@ function renderJejuCourts() {
   </div>`).join('');
 }
 document.addEventListener('DOMContentLoaded', renderJejuCourts);
-function regionOptionsHtml(sel) {
-  return REGION_GROUPS.map(g => `<optgroup label="${g[0]}">${g[1].map(r => `<option ${r === sel ? 'selected' : ''}>${r}</option>`).join('')}</optgroup>`).join('');
+/* 지역 고르기 두 단계: 숨은 칸(id)에 저장할 글자, 옆에 시·도 / 시·군·구 / 구. 거르기(RG_FILTER)는 숨은 칸에 범위 열쇠. 처음 값을 미리 골라 두지 않음 */
+const RG_FILTER = { 'f-region': () => renderPartners(), 'c-region': () => renderCoaches(), 'club-region': () => renderClubList() };
+const RG_GJ = ['광산구', '남구', '동구', '북구', '서구'];
+function rgLabel(s, g) { return s === '제주' && (g === '제주시' || g === '서귀포시') ? g + ' (동 지역)' : s === '전남광주' && RG_GJ.includes(g) ? g + ' (광주)' : g; }
+function rgOpts(list, sel, first, label) { return '<option value="">' + first + '</option>' + list.map((k) => `<option value="${k}"${k === sel ? ' selected' : ''}>${label ? label(k) : k}</option>`).join(''); }
+function rgPickIn(id, val) { /* 상자 안 HTML — 회원 글자(옛 값)는 esc */
+  const f = !!RG_FILTER[id], v = val == null ? '' : String(val), r = f && RG_S.has(v) ? { s: v, g: '', d: '', st: 'ok' } : rgRead(v), U = r.s ? RG_S.get(r.s).u : [], D = f ? [] : RG_GU.get(r.s + ' ' + r.g) || [];
+  const now = f ? '' : r.st === 'part' ? '지금 저장된 지역은 ' + rgIyo(v.trim()) + '. 시·군·구를 골라 주세요.' : r.st === 'bad' ? '지금 저장된 지역은 ' + rgIyo(v.trim()) + '. 목록에서 다시 골라 주세요.' : '';
+  return `<input type="hidden" id="${id}" value="${esc(v)}">` +
+    `<select id="${id}-s" aria-label="시·도" autocomplete="off" onchange="rgPickGo('${id}',1)">${rgOpts(RG.map((x) => x.k), r.s, f ? '전국' : '시·도')}</select>` +
+    `<select id="${id}-g" aria-label="시·군·구" autocomplete="off" onchange="rgPickGo('${id}',2)"${U.length ? '' : ' hidden'}>${rgOpts(U, r.g, f ? '전체' : '시·군·구', (g) => rgLabel(r.s, g))}</select>` +
+    `<select id="${id}-d" class="rg-d" aria-label="구" autocomplete="off" onchange="rgPickGo('${id}',3)"${D.length ? '' : ' hidden'}>${rgOpts(D, r.d, '구 고르기(안 골라도 돼요)')}</select>` +
+    `<div id="${id}-now" class="muted rg-now"${now ? '' : ' hidden'}>${esc(now)}</div>`;
 }
-/* 정적 HTML에 5개만 박혀 있던 셀렉트를 전국 목록으로 교체 (첫 "모든 지역" 옵션은 유지) */
-(function fillRegionSelects() {
-  [['f-region', true], ['c-region', true], ['club-region', true], ['pf-region', false], ['cb-region', false]].forEach(pair => {
-    const el = document.getElementById(pair[0]);
-    if (!el) return;
-    el.innerHTML = (pair[1] ? '<option value="">모든 지역</option>' : '') + regionOptionsHtml('');
-  });
-})();
+function rgPickHtml(id, val) { return `<div class="rg-pick" id="${id}-box">${rgPickIn(id, val)}</div>`; }
+function rgPickSet(id, val) { const b = document.getElementById(id + '-box'); if (b) b.innerHTML = rgPickIn(id, val); }
+function rgPickGo(id, step) { /* 고르는 칸을 바꿈 — 덜 고르면 숨은 칸은 빈칸이고 dataset.part = '1' */
+  const q = (x) => document.getElementById(id + x), f = RG_FILTER[id], h = q(''), S = q('-s'), G = q('-g'), D = q('-d'), s = S.value;
+  if (step === 1) { const U = s ? RG_S.get(s).u : []; G.innerHTML = rgOpts(U, '', f ? '전체' : '시·군·구', (g) => rgLabel(s, g)); G.hidden = !U.length; }
+  const g = G.hidden ? '' : G.value;
+  if (step < 3) { const L = f || !g ? [] : RG_GU.get(s + ' ' + g) || []; D.innerHTML = rgOpts(L, '', '구 고르기(안 골라도 돼요)'); D.hidden = !L.length; }
+  q('-now').hidden = true;
+  h.value = f ? (g ? rgText(s, g, '') : s) : rgText(s, g, D.hidden ? '' : D.value);
+  h.dataset.part = !f && s && !h.value ? '1' : '';
+  if (f) f();
+}
+function rgPickPart(id) { const h = document.getElementById(id); return !!h && !h.value && h.dataset.part === '1'; } /* 시·도만 고르고 멈춤 */
+function rgPickFill() { document.querySelectorAll('.rg-pick[data-rg]').forEach((b) => { b.id = b.dataset.rg + '-box'; b.innerHTML = rgPickIn(b.dataset.rg, ''); }); } /* init()이 맨 처음 부름(esc가 아래쪽에 있어 여기서 바로 부르면 안 됨) */
 
 let players = [
-  { id: 1, name: '김민준', ntrp: 3.5, region: '제주시', style: '공격형 베이스라이너', matches: 24, wins: 15, pts: 1240, sPts: 1265, dPts: 1220, sMatches: 10, sWins: 6, dMatches: 14, dWins: 9, monthPts: 68, seasonPts: 420, manner: 4.6, mannerN: 18, emoji: '🧢', tags: { '🎯 강서브': 5, '🔥 파워 스트로크': 3 } },
-  { id: 2, name: '이서연', ntrp: 4.0, region: '애월읍', style: '올라운더', matches: 31, wins: 22, pts: 1580, sPts: 1560, dPts: 1605, sMatches: 12, sWins: 9, dMatches: 19, dWins: 13, monthPts: 92, seasonPts: 610, manner: 4.9, mannerN: 25, emoji: '🎽', tags: { '🧠 전략적 플레이': 7, '😊 좋은 매너': 6 } },
-  { id: 3, name: '박지훈', ntrp: 3.0, region: '조천읍', style: '수비형', matches: 18, wins: 8, pts: 890, sPts: 915, dPts: 870, sMatches: 7, sWins: 3, dMatches: 11, dWins: 5, monthPts: 25, seasonPts: 180, manner: 4.2, mannerN: 12, emoji: '🛡️', tags: { '🛡️ 끈질긴 수비': 4 } },
+  { id: 1, name: '김민준', ntrp: 3.5, region: '서울 송파구', style: '공격형 베이스라이너', matches: 24, wins: 15, pts: 1240, sPts: 1265, dPts: 1220, sMatches: 10, sWins: 6, dMatches: 14, dWins: 9, monthPts: 68, seasonPts: 420, manner: 4.6, mannerN: 18, emoji: '🧢', tags: { '🎯 강서브': 5, '🔥 파워 스트로크': 3 } },
+  { id: 2, name: '이서연', ntrp: 4.0, region: '부산 해운대구', style: '올라운더', matches: 31, wins: 22, pts: 1580, sPts: 1560, dPts: 1605, sMatches: 12, sWins: 9, dMatches: 19, dWins: 13, monthPts: 92, seasonPts: 610, manner: 4.9, mannerN: 25, emoji: '🎽', tags: { '🧠 전략적 플레이': 7, '😊 좋은 매너': 6 } },
+  { id: 3, name: '박지훈', ntrp: 3.0, region: '대구 수성구', style: '수비형', matches: 18, wins: 8, pts: 890, sPts: 915, dPts: 870, sMatches: 7, sWins: 3, dMatches: 11, dWins: 5, monthPts: 25, seasonPts: 180, manner: 4.2, mannerN: 12, emoji: '🛡️', tags: { '🛡️ 끈질긴 수비': 4 } },
   { id: 4, name: '최수아', ntrp: 3.5, region: '제주시', style: '서브&발리', matches: 27, wins: 17, pts: 1310, sPts: 1290, dPts: 1335, sMatches: 11, sWins: 7, dMatches: 16, dWins: 10, monthPts: 74, seasonPts: 465, manner: 4.7, mannerN: 20, emoji: '🎾', tags: { '🎯 강서브': 4, '👟 빠른 발': 3 } },
-  { id: 5, name: '정도윤', ntrp: 4.5, region: '성산읍', style: '공격형', matches: 40, wins: 31, pts: 1920, sPts: 1945, dPts: 1900, sMatches: 16, sWins: 12, dMatches: 24, dWins: 19, monthPts: 110, seasonPts: 790, manner: 4.4, mannerN: 30, emoji: '💪', tags: { '🔥 파워 스트로크': 8, '🎯 강서브': 5 } },
-  { id: 6, name: '한예린', ntrp: 2.5, region: '서귀포시', style: '초보 열정러', matches: 9, wins: 3, pts: 480, sPts: 460, dPts: 505, sMatches: 4, sWins: 1, dMatches: 5, dWins: 2, monthPts: 18, seasonPts: 95, manner: 5.0, mannerN: 7, emoji: '🌱', tags: { '😊 좋은 매너': 5 } },
-  { id: 7, name: '오태양', ntrp: 3.0, region: '한림읍', style: '랠리형', matches: 15, wins: 7, pts: 760, sPts: 785, dPts: 740, sMatches: 6, sWins: 3, dMatches: 9, dWins: 4, monthPts: 33, seasonPts: 210, manner: 4.5, mannerN: 11, emoji: '☀️', tags: { '🛡️ 끈질긴 수비': 2, '👟 빠른 발': 2 } },
+  { id: 5, name: '정도윤', ntrp: 4.5, region: '전남광주 서구', style: '공격형', matches: 40, wins: 31, pts: 1920, sPts: 1945, dPts: 1900, sMatches: 16, sWins: 12, dMatches: 24, dWins: 19, monthPts: 110, seasonPts: 790, manner: 4.4, mannerN: 30, emoji: '💪', tags: { '🔥 파워 스트로크': 8, '🎯 강서브': 5 } },
+  { id: 6, name: '한예린', ntrp: 2.5, region: '강원 강릉시', style: '초보 열정러', matches: 9, wins: 3, pts: 480, sPts: 460, dPts: 505, sMatches: 4, sWins: 1, dMatches: 5, dWins: 2, monthPts: 18, seasonPts: 95, manner: 5.0, mannerN: 7, emoji: '🌱', tags: { '😊 좋은 매너': 5 } },
+  { id: 7, name: '오태양', ntrp: 3.0, region: '경기 성남시 분당구', style: '랠리형', matches: 15, wins: 7, pts: 760, sPts: 785, dPts: 740, sMatches: 6, sWins: 3, dMatches: 9, dWins: 4, monthPts: 33, seasonPts: 210, manner: 4.5, mannerN: 11, emoji: '☀️', tags: { '🛡️ 끈질긴 수비': 2, '👟 빠른 발': 2 } },
 ];
 // v0.8: 칭찬 태그 종류
 const SKILL_TAGS = ['🎯 강서브', '🔥 파워 스트로크', '🛡️ 끈질긴 수비', '👟 빠른 발', '🧠 전략적 플레이', '😊 좋은 매너'];
@@ -2675,21 +2808,21 @@ let openMatches = [           // v0.6: 오픈 매치 (데모)
 let nextOpenId = 4;
 // v0.7: 클럽 / 정기 모임 / 대항전 (데모 데이터) — v0.11: 디렉토리 확장 (8곳)
 let clubs = [
-  { id: 1, name: '제주 그린스매시', region: '제주시', emoji: '🔥', level: '3.0~4.0',
-    desc: '평일 저녁 랠리와 주말 복식 게임을 즐기는 제주 대표 동호회예요.', members: ['김민준', '최수아'], wins: 4, losses: 2 },
-  { id: 2, name: '애월 베이스라이너즈', region: '애월읍', emoji: '🎯', level: '3.5~4.5',
+  { id: 1, name: '송파 그린스매시', region: '서울 송파구', emoji: '🔥', level: '3.0~4.0',
+    desc: '평일 저녁 랠리와 주말 복식 게임을 즐기는 동호회예요.', members: ['김민준', '최수아'], wins: 4, losses: 2 },
+  { id: 2, name: '해운대 베이스라이너즈', region: '부산 해운대구', emoji: '🎯', level: '3.5~4.5',
     desc: '단식 위주의 실전파 클럽. 야간 리그와 전략 스터디를 운영해요.', members: ['이서연'], wins: 6, losses: 1 },
   { id: 3, name: '성산 윈드밀', region: '성산읍', emoji: '🌪️', level: '3.0~4.5',
-    desc: '중문 클레이 코트를 홈으로 쓰는 클럽. 체력 훈련도 함께해요.', members: ['정도윤', '오태양'], wins: 3, losses: 3 },
+    desc: '클레이 코트를 쓰는 클럽. 체력 훈련도 함께해요.', members: ['정도윤', '오태양'], wins: 3, losses: 3 },
   { id: 4, name: '서귀포 선라이즈', region: '서귀포시', emoji: '🌅', level: '2.5~3.5',
     desc: '제주 바다 노을과 함께하는 즐테 클럽. 초보 환영, 분위기 최고!', members: ['한예린', '박지훈'], wins: 2, losses: 4 },
-  { id: 5, name: '조천 에이스', region: '조천읍', emoji: '🏆', level: '4.0~5.0',
-    desc: '제주종합경기장을 홈으로 쓰는 상위 레벨 클럽. 대회 입상자가 많아요.', members: ['윤성호', '배지원'], wins: 7, losses: 1 },
+  { id: 5, name: '수성 에이스', region: '대구 수성구', emoji: '🏆', level: '4.0~5.0',
+    desc: '상위 레벨 클럽이에요.', members: ['윤성호', '배지원'], wins: 7, losses: 1 },
   { id: 6, name: '제주 새벽테니스', region: '제주시', emoji: '⏰', level: '2.5~3.5',
     desc: '출근 전 새벽 6시에 모이는 아침형 클럽. 꾸준함이 무기예요!', members: ['임태오'], wins: 1, losses: 5 },
-  { id: 7, name: '애월 발리스타', region: '애월읍', emoji: '🕸️', level: '3.0~4.0',
+  { id: 7, name: '분당 발리스타', region: '경기 성남시 분당구', emoji: '🕸️', level: '3.0~4.0',
     desc: '네트 플레이와 복식 전술을 파고드는 복식 전문 클럽이에요.', members: ['조은별', '권혁'], wins: 5, losses: 3 },
-  { id: 8, name: '성산 클레이러버스', region: '성산읍', emoji: '🧱', level: '2.5~4.0',
+  { id: 8, name: '강릉 클레이러버스', region: '강원 강릉시', emoji: '🧱', level: '2.5~4.0',
     desc: '클레이 코트 마니아 모임. 슬라이딩 스텝 강습도 함께해요.', members: ['서다인'], wins: 2, losses: 2 },
 ];
 let myClubId = null;
@@ -3082,7 +3215,7 @@ function goSection(tab, id) { // 홈 바로가기: 탭 전환 후 해당 섹션�
 document.addEventListener('keydown', (e) => {
   if ((e.key !== 'Enter' && e.key !== ' ') || e.defaultPrevented || e.isComposing || e.ctrlKey || e.altKey || e.metaKey) return;
   const t = e.target; if (!t || !t.matches || !t.matches('[role="button"][tabindex]:not(button):not(a)')) return;
-  e.preventDefault(); if (!e.repeat) t.click();
+  e.preventDefault(); if (!e.repeat) { if (t.click) t.click(); else t.dispatchEvent(new MouseEvent('click', { bubbles: true })); /* v1.90m: 지도 그림(svg)에는 click()이 없음 */ }
 });
 function toastVis(msg, ms) { // v1.73: 화면이 가려져 있으면(전화·다른 앱) 다시 볼 때 알림
   if (document.visibilityState === 'visible') return toast(msg, ms);
@@ -3104,6 +3237,80 @@ function fmtMD(s) { const d = dateObj(s); return (d.getMonth() + 1) + '월 ' + d
 // v1.71: 스토어 앱(TWA) 가드 — 판별은 머리 스크립트의 tmStoreApp()(?src=twa·referrer, sessionStorage 'tm-store')
 function tmStoreOn() { try { return !!(window.tmStoreApp && window.tmStoreApp()); } catch (e) { return false; } }
 function tmStoreBlocked(silent) { if (!tmStoreOn()) return false; if (!silent) { try { toast('스토어 앱에서는 아직 준비 중인 기능이에요'); } catch (e) {} } return true; }
+// ── v1.90i 아이폰 전용 — TM_IOS(머리 스크립트)가 거짓이면(안드로이드·PC) 아래는 아무 일도 하지 않음 ──
+const TM_IOS_KEEP = TM_IOS && !navigator.standalone ? '사파리를 쓰면서 이 앱을 7일 동안 열지 않으면, 앱 안에 남아 있는 영상과 로그인을 아이폰이 지울 수 있어요 — 7일 안에 사진첩에 저장해 주세요' : ''; /* 사파리 규칙(webkit.org tracking-prevention) — 홈 화면 아이콘으로 연 앱은 예외 */
+let tmWakeL = null, tmWakeP = false, tmMakeHid = 0, ccIosSent = [];
+function tmIosNeedScreen() { try { return !document.hidden && !!((live && !live.done) || mhBusy || mhRec || ccStream || ccSendMode || mrStream || (lvCam && lvCam.stream)); } catch (e) { return false; } }
+function tmIosWake() { /* 화면 켜 두기 — iOS 16은 탭 안에서만 허락하므로 누를 때마다 살펴 없으면 다시 청함(전화·잠금 뒤에도). 필요 없으면 놓음 */
+  if (!TM_IOS || !navigator.wakeLock) return;
+  const on = tmIosNeedScreen();
+  if (on && !tmWakeL && !tmWakeP) { tmWakeP = true; navigator.wakeLock.request('screen').then(w => { tmWakeP = false; tmWakeL = w; w.addEventListener('release', () => { if (tmWakeL === w) tmWakeL = null; }); if (!tmIosNeedScreen()) w.release().catch(() => {}); }, () => { tmWakeP = false; }); }
+  else if (!on && tmWakeL) { const w = tmWakeL; tmWakeL = null; w.release().catch(() => {}); }
+}
+function tmIosOpen(v) { /* 탭 안에서 한 번: 영상 요소의 '탭 안에서만 재생' 제한을 풂(저전력 모드·뜨거운 폰은 소리 없는 영상도 막음). 보이는 자리는 그대로 */
+  try { if (!v) return; if (!v.getAttribute('src')) v.load(); else if (v.paused && !v.ended) { const p = v.play(); v.pause(); if (p && p.catch) p.catch(() => {}); } } catch (e) {}
+}
+function tmIosTap() { /* 판독·챌린지·[보기] 단추를 누르는 순간 — 몇 초 뒤 저절로 재생하고 말할 수 있게 */
+  if (!tmIosTap.v) { tmIosTap.v = 1; tmIosOpen($('vj-video')); }
+  if (!tmIosTap.s) { tmIosTap.s = 1; try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; u.lang = 'ko-KR'; speechSynthesis.speak(u); } catch (e) {} }
+}
+function tmMhTap() { /* [하이라이트 만들기] 탭 안 */ tmMakeHid = 0; tmIosOpen(mhVid); try { sessionStorage.setItem('tm-mh-run', '1'); } catch (e) {} }
+function mhRecSlow(R, t3) { /* 앱으로 찍기: 세 장을 보는 데 0.55초 넘게 세 번 잇따라 걸리면 찍는 동안은 녹화만 — 공 찾기가 화면을 붙잡고 폰을 달구지 않게. 찾기는 끝난 뒤 [하이라이트 만들기]에서. t3 = 셋째 장을 잡은 때(초) */
+  R.sl = (performance.now() - R.t0p) / 1000 - t3 > 0.55 ? (R.sl || 0) + 1 : 0; if (R.sl > 2) { R.ready = false; R.m.slow = 1; }
+}
+function tmIosShareErr(e) { /* 공유가 안 됐을 때 — 저장된 것으로 적지 않게 늘 'cancel' */
+  const n = (e && e.name) || '', rd = /error while reading/i.test(String((e && e.message) || ''));
+  if (n !== 'AbortError' || rd) toast(rd ? '파일을 넘기지 못했어요 — 다른 앱을 닫고 다시 눌러 주세요' : '공유 창을 열지 못했어요 — 한 번 더 눌러 주세요', 6000);
+  return 'cancel';
+}
+async function ccShareAllIos(segs, files) { /* 사파리는 한 번 누를 때 공유 창을 한 번만 엶 → 한 번에 한 묶음, 지우기는 공유 창으로 넘긴 조각만 */
+  let n = 10; try { n = parseInt(localStorage.getItem('tm-cc-batch') || '10', 10); } catch (e) {} if (!(n > 0)) n = files.length;
+  const left = segs.map((s, i) => ({ at: s.at, f: files[i] })).filter(x => !ccIosSent.includes(x.at)), part = left.slice(0, n);
+  if (part.length) {
+    if (await ccExportFiles(part.map(x => x.f), '클럽캠 영상') !== 'shared') return;
+    ccIosSent = ccIosSent.concat(part.map(x => x.at));
+    if (left.length > part.length) { toast(part.length + '개를 넘겼어요 — [캠 영상 내보내기]를 한 번 더 누르면 다음 묶음을 보내요 (남은 ' + (left.length - part.length) + '개)', 7000); return; }
+  }
+  const ats = segs.map(s => s.at).filter(a => ccIosSent.includes(a));
+  if (!confirm('공유 창으로 넘긴 캠 영상 ' + ats.length + '개를 이 폰에서 지울까요?\n\n사진 앱(또는 파일 앱)에 ' + ats.length + '개가 다 있는지 확인한 뒤에만 [확인]을 눌러 주세요. 되돌릴 수 없어요.')) { if (!part.length) ccIosSent = []; return; } /* [취소] 뒤 다시 누르면 처음부터 보내지 않고 바로 물음. 한 번 더 [취소]하면 처음부터 */
+  ccIosSent = [];
+  ccLog('clear-export', ats.length + '개'); const ok = await ccDelSegs(ats).then(() => true, () => false); await ccSegCount(); toast(ok ? '정리했어요' : '지우지 못했어요 — 다시 해 보세요');
+}
+function ccIosHl(f) { /* 클럽캠 하이라이트: 만들기 시작한 탭에서 몇 분 뒤라 공유 창이 저절로 안 열림 → 단추 */
+  const el = $('cc-hl-status'); if (!el) return; let b = $('cc-ios-hl');
+  if (!b) { b = document.createElement('button'); b.id = 'cc-ios-hl'; b.type = 'button'; b.className = 'btn small full'; b.textContent = '하이라이트 저장 · 공유'; el.insertAdjacentElement('afterend', b); }
+  b.onclick = () => ccExportFiles([f], '하이라이트');
+}
+function tmIosInit() { /* 모든 아이폰(웹·나중의 앱) */
+  ['vj-video', 'vc-video-a', 'vc-video-b', 'lvcam-player', 'mh-out', 'mh-pv'].forEach(i => { const v = $(i); if (v) v.preload = 'metadata'; }); /* 재생한 적 없는 영상도 시각 옮기기(프레임 단추·자동 챌린지·[보기])가 되게 — WebKit은 preload가 auto보다 낮을 때만 옮기기가 재생기를 준비함(HTMLMediaElement::seekWithTolerance · 버그 261512) */
+  try { if (sessionStorage.getItem('tm-mh-run')) { sessionStorage.removeItem('tm-mh-run'); const m = '하이라이트 작업 중에 페이지가 다시 열려 처음으로 돌아갔어요 — 다른 앱을 닫고, 긴 영상은 나눠서 다시 골라 주세요'; mhStatus(m, null); toast(m, 8000); } } catch (e) {}
+  try { tmIosWebNotes(); } catch (e) {}
+}
+function tmIosWebNotes() { /* 사파리에서만 맞는 안내 글 — 앱스토어 묶음은 이 함수를 비움 */
+  const note = (el, html, id) => { if (el) el.insertAdjacentHTML('afterend', '<div class="muted"' + (id ? ' id="' + id + '" hidden' : '') + ' style="font-size:12px;margin-top:6px;line-height:1.5">' + html + '</div>'); };
+  const q = s => document.querySelector(s), sa = navigator.standalone === true;
+  { const v = $('mh-file'); note(v && v.closest('label'), '긴 영상은 사진 앱에서 [공유] › [파일에 저장]을 한 뒤, 여기서 [파일 선택]으로 고르면 준비가 짧아요. 영상을 고르는 창에서 바로 찍으면 화질이 낮을 수 있어요.'); }
+  { const v = $('vj-file'); note(v && v.closest('label'), '새로 찍을 때는 아이폰 카메라로 찍은 뒤 사진첩에서 골라 주세요 — 영상을 고르는 창에서 바로 찍으면 화질이 낮을 수 있어요.'); }
+  { const h = q('#mh-card details.help .muted'); if (h) h.innerHTML = h.innerHTML.replace('폰 성능에 따라 영상 길이의 절반~한 배쯤 걸리고', '아이폰에서는 영상 길이보다 더 걸릴 수 있고'); }
+  { const a = $('lvrc-pair-addr'); if (a) a.parentNode.insertAdjacentText('afterbegin', '애플워치는 아직 지원하지 않아요. 갤럭시 워치는 '); }
+  if (sa) { const t = '홈 화면 아이콘으로 열면 카메라 화면이 검게 나올 수 있어요 — 촬영은 사파리에서 app.tennismate.kr을 열어 해 주세요. 사파리와 홈 화면 아이콘은 영상 보관함과 로그인이 따로예요.'; note(q('[onclick="mhRecStart()"]'), t); note($('cc-start-btn'), t); note($('lvcam-status'), t); { const m = $('mr-cam-btn'); note(m && m.parentNode, t); } }
+  if (TM_IOS_KEEP) { const b = q('[onclick="ccShareAll()"]'); note(b && b.parentNode, TM_IOS_KEEP, 'cc-ios-keep'); }
+  if (!sa) {
+    const r = $('reload-row'); if (r) r.insertAdjacentHTML('beforebegin', '<div role="button" tabindex="0" class="more-row" id="ioshome-row" onclick="openModal(\'ioshome\')"><div><b>홈 화면에 추가</b><div class="muted">아이콘으로 바로 열기 · 아이폰</div></div><span class="chev" aria-hidden="true">›</span></div>');
+    document.body.insertAdjacentHTML('beforeend', '<div class="modal-bg" id="modal-ioshome" onclick="if(event.target===this)closeModal(\'ioshome\')"><div class="modal"><h3>홈 화면에 추가</h3><div class="muted" style="font-size:13px;line-height:1.7">아이폰용 앱스토어 앱은 아직 없어요. 홈 화면에 추가하면 아이콘으로 바로 열려요.<ol style="padding-left:18px;margin:8px 0"><li>사파리에서 app.tennismate.kr을 열어요. (카카오톡 안에서는 추가할 수 없어요)</li><li>공유 단추(네모에서 화살표가 위로 나온 그림)를 눌러요. 안 보이면 주소 옆 메뉴 단추를 누르고 [공유]를 눌러요.</li><li>목록을 내려 [홈 화면에 추가]를 누르고 [추가]를 눌러요.</li></ol>새 아이콘으로 열면 로그인을 한 번 더 해 주세요. 사파리와 저장 공간이 따로예요.<br>카메라로 찍는 기능(클럽캠, 앱으로 찍기, 랠리 촬영, 매치 방)은 아이콘 말고 사파리에서 켜 주세요.</div><button type="button" class="btn full outline" onclick="closeModal(\'ioshome\')">닫기</button></div></div>');
+  }
+  try { ccRenderSegInfo(); } catch (e) {}
+}
+if (TM_IOS) {
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', tmIosInit); else tmIosInit();
+  addEventListener('click', e => { try { const b = e.target.closest && e.target.closest('[onclick]'); if (b && /^(aiAnalyze|cvWatch|cvChallenge|cvCut|chb|lvCamToJudge|lvCamChallenge)/.test(b.getAttribute('onclick'))) tmIosTap(); } catch (x) {} tmIosWake(); setTimeout(tmIosWake, 0); clearTimeout(tmIosWake.t); tmIosWake.t = setTimeout(tmIosWake, 4000); }, true);
+  setInterval(() => { if (tmWakeL && !tmIosNeedScreen()) tmIosWake(); }, 15000); /* 분석·만들기처럼 저절로 끝나는 일 뒤에 놓음(누르지 않아도) */
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) tmIosWake(); else if (mhBusy && typeof mhCapRq === 'function') tmMakeHid++; });
+  document.addEventListener('pointerdown', e => { const t = e.target; if (!t || t.tagName !== 'INPUT') return; if (t.type === 'number' && !t.hasAttribute('inputmode')) t.setAttribute('inputmode', t.step && t.step !== '1' ? 'decimal' : 'numeric'); /* 큰 숫자 자판 */ if (/-code-in2?$/.test(t.id)) { t.setAttribute('autocapitalize', 'characters'); t.setAttribute('autocorrect', 'off'); t.spellcheck = false; } }, true);
+  { let x0 = 0, y0 = 0, on = false; /* 당겨서 새로고침 막기 — 점수·분석·녹화가 진행 중일 때만(__tmBusy). 사파리는 overscroll-behavior로 못 막음(WebKit 275947). 단추·칸에서 시작한 손짓과 안쪽을 내린 창은 건드리지 않음 */
+    const mv = e => { const t = e.touches[0]; if (e.touches.length !== 1 || !t || scrollY > 0 || !e.cancelable) return; const dx = t.clientX - x0, dy = t.clientY - y0; if (dy <= 0 || dy <= Math.abs(dx) || (window.visualViewport && visualViewport.scale > 1.01)) return; for (let n = e.target; n && n !== document.body && n.nodeType === 1; n = n.parentElement) if (n.scrollTop > 0 || n.matches('button,a,label,input,select,textarea,video,canvas,[onclick]:not(.modal-bg)')) return; e.preventDefault(); };
+    document.addEventListener('touchstart', e => { const t = e.touches[0]; if (t) { x0 = t.clientX; y0 = t.clientY; } let b = false; try { b = !!window.__tmBusy(); } catch (x) {} if (b !== on) { on = b; if (b) document.addEventListener('touchmove', mv, { passive: false }); else document.removeEventListener('touchmove', mv, { passive: false }); } }, { passive: true }); }
+}
 function tmZoomReset() { /* v1.78: 손가락으로 벌려 확대한 채(visualViewport.scale > 1)면 1배로 — 확대된 화면은 오른쪽이 잘려 '화면이 옆으로 넘친다'처럼 보임(10/28 폴드 판독 탭 화면 = 1.15배 확대와 똑같음, 넘침은 없었음). 스토어 앱엔 되돌릴 단추가 없고 당겨서 새로고침(예전엔 이것이 확대를 풀었음)도 이제 막음. 크롬(Blink)은 viewport의 initial-scale 값이 바뀌면 배율을 그 값으로 되돌림 → 잠깐 1.0001로 바꿨다가 두 프레임 뒤 원래 값으로. maximum-scale은 넣지 않음(확대는 계속 됨 — 글자가 11~13px라 확대를 막으면 안 됨). 확대 안 했으면 아무것도 안 함 */
   try {
     const vv = window.visualViewport; if (!vv || !(vv.scale > 1.01)) return false;
@@ -3127,6 +3334,7 @@ function showTab(name, btn) {
   try { sessionStorage.setItem('tm-tab', name); } catch (e) {} /* v1.78: 뜻하지 않은 새로고침 뒤 이 탭으로(tmTabRestore) — sessionStorage라 앱을 새로 열면 사라짐 */
   tmZoomReset(); /* v1.78 */
   if (name === 'club') { try { svClubsRefresh(20000); } catch (e) {} } /* v1.80: 가입 신청·승인 결과 */
+  if (name === 'rank' && rgLoad.more) { try { rgCountDrop(); renderRank(); } catch (e) {} } /* v1.90m: 500명을 넘으면 내 순위·범위별 목록은 이 탭을 볼 때만 물음 */
   window.scrollTo(0, 0);
 }
 function tmManualReload() { /* v1.78: 더보기 '버전' 줄 — 진행 중(__tmBusy: 녹화·경기·미니게임·하이라이트)이면 한 번 더 묻고, 자동 업데이트와 같이 ?u=로 캐시 건너뛰기(되살리기가 이 탭으로 데려옴) */
@@ -3155,11 +3363,14 @@ const OB_FEATURES = [
   { ico: '🎮', t: '클럽 미니게임 기록', d: '개인전(KDK)·청백전·단식 대전의 대진표를 만들고 점수를 넣어요. 다 친 뒤 [결과 저장]을 누르면 내 클럽 랭킹에 쌓여요.' },
   { ico: '📹', t: 'AI 인아웃 판독', d: '폰으로 찍은 영상에서 공을 추적해 바운스 위치와 IN/OUT 참고 의견을 보여줘요. 시비가 나면 슬로우로 함께 확인.' },
   { ico: '🏆', t: '경기 기록과 랭킹', d: '경기 결과를 올리고 상대가 승인하면 점수에 반영돼요. 단식과 복식은 따로 계산해요.' },
-  { ico: '🗺️', t: '지역 정복 지도', d: '제주를 14구역으로 나눠 동네 랭킹 1위를 보여 줘요. 1위가 되면 지도의 우리 동네에 내 이름이 나와요.' },
+  { ico: '🗺️', t: '지역 정복 지도', d: '전국 시·도와 시·군·구마다 점수 1위를 보여 줘요. 경기를 하고 1위가 되면 우리 동네에 내 이름이 나와요.' },
   { ico: '🤝', t: '클럽', d: '클럽에 가입을 신청하고, 진행 중인 대진표와 클럽 랭킹을 같이 봐요.' }, /* v1.88: 없는 기능(파트너 매칭·정기 모임·대항전)을 소개하지 않음 */
 ];
+let obRg = ''; /* v1.90m: 온보딩에서 고른 지역 — 미리 골라 두지 않음(이미 저장한 회원은 그 값) */
 function openOnboard() {
-  obStep = 0;
+  const S = openOnboard, uid = tmSessUid(), k = uid + '|' + !!tmProfReady, same = !!uid && S._uid === uid && $('modal-onboard').classList.contains('open');
+  if (same && !obStep && S._k === k) return; /* 로그인 확인은 화면 복귀·토큰 갱신 때마다 다시 옴 — 적고 있는 첫 단계를 다시 그리지 않음 */
+  obStep = 0; obRg = (same && obRg) || (TMAuth.isLoggedIn && tmProfReady ? ME.region || '' : ''); S._uid = uid; S._k = k; /* 같은 계정으로 열려 있으면 고른 지역을 지킴 */
   renderOnboard();
   openModal('onboard');
 }
@@ -3174,7 +3385,7 @@ function renderOnboard() {
       <label>NTRP 실력 <span class="muted">— 잘 모르면 3.0(중급 입문)을 골라도 돼요</span></label>
       <select id="ob-ntrp">${['2.5','3.0','3.5','4.0','4.5','5.0'].map(v => `<option ${v === ME.ntrp.toFixed(1) ? 'selected' : ''}>${v}</option>`).join('')}</select>
       <label>주 활동 지역</label>
-      <select id="ob-region">${regionOptionsHtml(ME.region)}</select><!-- 제주 베타: 데모 기본값(제주시)이면 제주시를 기본 선택 -->
+      ${rgPickHtml('ob-region', obRg)}
       ${dots}
       <button class="btn full" onclick="obNext()">다음 →</button>
       <button class="btn full outline" onclick="finishOnboard(true)">건너뛰기</button>`;
@@ -3241,11 +3452,14 @@ function syncMyName(oldName) { // v0.22: 이름 변경 시 내 기록 전반 동
 function obApplyProfile() {
   const name = ($('ob-name') && $('ob-name').value || '').trim();
   { const bad = name ? tmNickBad(name) : ''; if (bad) { toast(bad, 3500); return false; } } /* v1.82: 서버 017과 같은 규칙 — 입히기 전에 확인 */
+  const rg = $('ob-region') ? $('ob-region').value : '';
+  if (rgPickPart('ob-region')) { toast('시·군·구까지 골라 주세요', 3500); return false; }
+  if ($('ob-region') && !rg && serverMode() && TMAuth.isLoggedIn) { toast('주 활동 지역을 골라 주세요', 3500); return false; } /* v1.90m: 회원은 고르고 넘어감. 둘러보기는 안 골라도 됨 */
   const oldName = ME.name;
   if (name) ME.name = name;
   const ntrp = parseFloat($('ob-ntrp') ? $('ob-ntrp').value : ME.ntrp);
   if (!isNaN(ntrp) && ntrp !== ME.ntrp) { ME.ntrp = ntrp; ME.cal = ntrp; ME.calDelta = 0; }
-  ME.region = $('ob-region') ? $('ob-region').value : ME.region;
+  if (rg) ME.region = obRg = rg;
   syncMyName(oldName);
   updateHeader(); renderAll();
 }
@@ -3271,6 +3485,7 @@ function finishOnboard(skipped) {
   if (!skipped && serverMode() && TMAuth.isLoggedIn && !finishOnboard._ok) { /* v1.82: 로그인한 회원 — 서버가 받은 뒤에만 끝냄. 예전엔 창을 닫고 '환영해요' 뒤에 영어 DB 오류가 떴고, 거절된 이름이 이 폰에 남았음 */
     if (finishOnboard._busy) { toast('저장하는 중이에요'); return; } /* v1.82b R2: 기다리는 동안 다시 누르면 말없이 무시했음 */
     const bad = tmNickBad(ME.name); if (bad) { toast(bad, 3500); obStep = 0; renderOnboard(); return; }
+    if (!obRg && !ME.region) { toast('주 활동 지역을 골라 주세요', 3500); obStep = 0; renderOnboard(); return; } /* v1.90m */
     const tk = finishOnboard._busy = { uid: tmSessUid() }, mineNow = () => !!tk.uid && TMAuth.isLoggedIn && tmSessUid() === tk.uid; /* v1.82b R2: 누른 때의 계정 — 응답이 왔을 때 로그아웃했거나 다른 계정이면 입히지 않음 */
     toast('저장하는 중이에요'); try { const bt = document.querySelector('#ob-body button[onclick="finishOnboard(false)"]'); if (bt) { bt.disabled = true; bt.textContent = '저장하는 중…'; } } catch (x) {} /* 느린 인터넷에서 단추가 죽은 것처럼 보였음 — 실패하면 첫 단계를 다시 그려 단추가 돌아옴 */
     const fail = (msg) => { /* 거절: 폰에 입혀 둔 이름을 서버 닉네임으로 되돌리고, 첫 단계에서 고칠 수 있게(적은 이름은 칸에 남김). 이름만 되돌림 — syncMyName은 쓰지 않음(거절된 이름이 다른 회원 이름과 같으면 그 회원 것까지 바꿔 '1짱 자리를 내줬어요' 알림이 떴음), 지역 1짱 비교 기준은 새로 */
@@ -3281,7 +3496,7 @@ function finishOnboard(skipped) {
       try { if ($('ob-name')) $('ob-name').value = typed; } catch (x) {}
       toast('저장하지 못했어요 — ' + msg, 4000);
     };
-    TMAuth.completeOnboarding({ nickname: ME.name, ntrp: ME.ntrp, region: ME.region, play_style: ME.style }).then((p) => {
+    TMAuth.completeOnboarding({ nickname: ME.name, ntrp: ME.ntrp, region: obRg || ME.region || undefined, play_style: ME.style }).then((p) => {
       if (finishOnboard._busy === tk) finishOnboard._busy = false;
       if (!mineNow()) { try { if ($('modal-onboard').classList.contains('open')) renderOnboard(); } catch (x) {} return; } /* v1.82b R2 */
       if (!p) { fail('잠시 뒤에 다시 해 주세요'); return; }
@@ -3618,7 +3833,7 @@ function tmBlkRerender() { // 차단 목록이 바뀌면 화면만 다시(서버
 function tmBlkAfter() { // 차단·풀기 뒤: 선수 목록(랭킹·H2H·선수 고르기)에서 바로 빼고, 서버에서 다시 읽어 거름(조용히) + 나머지 다시 그림
   const S = tmBlkS();
   try { let n = 0; for (let i = players.length - 1; i >= 0; i--) if (players[i] && players[i].cloud && tmBlkHas(players[i].uid)) { players.splice(i, 1); n++; } if (n) { S.hiddenPlayers += n; renderAll(); } } catch (e) {}
-  S.quiet = true;
+  S.quiet = true; rgClear(); /* v1.90m */
   Promise.resolve().then(() => svImportPlayers()).catch(() => {}).then(() => { S.quiet = false; });
   tmBlkRerender();
   try { const l = $('sv-opp-list'); if (l) l.innerHTML = ''; } catch (e) {}
@@ -3650,8 +3865,8 @@ function tmBlkNote(id, after, text) { // 목록 아래 작은 안내 줄(없으�
 function tmBlkRankNote() { // 랭킹 표 아래: 빠진 수 · 이름을 누르면 신고·차단
   const t = $('rank-table'); if (!t) return;
   const S = tmBlkS(), n = S.hiddenPlayers || 0, on = svLogged();
-  const cloud = on && players.some((p) => p && p.cloud && p.uid);
-  tmBlkNote('rank-blk-note', t, !on ? '' : n ? `차단한 회원 ${n}명은 이 목록에서 빠져 있어요 · 이름을 누르면 신고·차단할 수 있어요` : cloud ? '이름을 누르면 신고·차단할 수 있어요' : '');
+  const who = on && !!t.querySelector('tbody .tm-name-btn'); /* v1.90m: 지역으로 좁히면 빈 표·나 혼자인 표가 흔함 */
+  tmBlkNote('rank-blk-note', t, !on ? '' : [n ? `차단한 회원 ${n}명은 이 목록에서 빠져 있어요` : '', who ? '이름을 누르면 신고·차단할 수 있어요' : ''].filter(Boolean).join(' · '));
 }
 function tmUserOpen(x) { // 회원 창 — x = tmUserBtn 번호
   const S = tmBlkS(), d = typeof x === 'number' ? S.users[x] : x;
@@ -3919,7 +4134,7 @@ function renderAuth(view) {
 }
 function authPwKey(e) { /* v1.88: 로그인 비밀번호 칸의 Enter(폰 자판의 '이동') = [로그인]을 한 번 누른 것 — 누르고 있는 되풀이·글자 조합 중은 무시, 요청 중이면 authDo가 authBusy로 막음 */
   if (e.key !== 'Enter' || e.repeat || e.isComposing) return;
-  e.preventDefault(); authDo('login');
+  if (TM_IOS) e.target.blur(); e.preventDefault(); authDo('login');
 }
 async function authDo(action) {
   if (!serverMode() || authBusy) return;
@@ -3939,6 +4154,7 @@ async function authDo(action) {
       else toast('🎉 가입 완료! 환영해요');
     } else if (action === 'reset') {
       await TMAuth.resetPassword($('au-email').value);
+      if (TM_IOS) toast('재설정 메일을 보냈어요. 메일의 링크는 사파리 같은 다른 창에서 열려요. 거기서 새 비밀번호를 정한 뒤, 이 화면으로 돌아와 로그인해 주세요', 7000); else
       toast('📮 재설정 메일을 보냈어요. 받은 편지함을 확인해 주세요');
     } else if (action === 'kakao') {
       await ccBeforeLeave(); // v1.57e: 화면을 떠나기 전에 녹화 저장
@@ -3948,7 +4164,7 @@ async function authDo(action) {
       await TMAuth.signInGoogle();
     }
   } catch (e) {
-    toast('⚠️ ' + (e && e.message || '오류가 발생했어요'));
+    toast('⚠️ ' + (e && e.message || '오류가 발생했어요'), TM_IOS ? 5000 : 0);
   }
   authBusy = false;
 }
@@ -3998,6 +4214,7 @@ async function svLoadClubs(soft) { // 실전 모드: 서버 클럽으로 교체 
     if (seq !== svLoadClubs._seq || !svLogged() || svMyId() !== uid0) return false; /* v1.80 */
     svClubsLoaded = true;
     const myUid = window.__svTestClient ? '00000000-test' : (TMAuth.session && TMAuth.session.user ? TMAuth.session.user.id : null);
+    let ros0 = null, rosBack = null; try { ros0 = rosterNames().join('\u0001'); rosBack = svPickKeep(); } catch (e) {} /* v1.90m: 미니게임 참가자 후보는 내 클럽 회원이 먼저 — 클럽이 늦게 오면 다시 그림 */
     clubs.length = 0;
     myClubId = null;
     data.forEach((c, i) => {
@@ -4009,6 +4226,7 @@ async function svLoadClubs(soft) { // 실전 모드: 서버 클럽으로 교체 
       if (myUid && rows.some(m => m.user_id === myUid)) myClubId = lid;
     });
     try { renderClubs(); renderMap(); renderHome(); } catch (e) {}
+    try { if (ros0 !== null && ros0 !== rosterNames().join('\u0001')) { if (!kdk) renderKdk(); if (!cw) renderCw(); if (!ss) renderSs(); if (rosBack) rosBack(); } } catch (e) {} /* v1.90m: 체크·직접 추가한 이름은 그대로, 진행 중인 판은 안 그림 */
     try { renderKdkHistory(); renderClubRank(); } catch (e) {} /* v1.79: 기록·랭킹은 내 클럽 것만이라 내 클럽이 정해진 뒤 다시(기록이 먼저 오면 비어 보였음) */
     { const bk = (myClub() && myClub().name) || ''; const chg = svLoadClubs._bk !== undefined && bk !== svLoadClubs._bk; /* v1.80: 내 클럽이 바뀜(승인됨·탈퇴) */
       if (!soft || bk !== svLoadClubs._bk || !boardsChan) { svLoadClubs._bk = bk; try { boardsInit(); } catch (e) {} } // v0.94 진행 중 경기 보기 · v1.80: 다시 읽기(soft)면 내 클럽이 그대로일 때 채널을 다시 잇지 않음
@@ -4021,6 +4239,7 @@ async function svCreateClub() {
   if (typeof svLogged !== 'function' || !svLogged()) { toast('로그인 후 등록할 수 있어요'); return; }
   const name = ($('cb-name').value || '').trim();
   if (!name) { toast('클럽 이름을 입력해 주세요'); return; }
+  if (rgPickPart('cb-region')) { toast('시·군·구까지 골라 주세요', 3500); return; } /* v1.90m */
   { const mc = myClub(); if (mc && mc.cloud) { toast('이미 클럽 회원이라 클럽을 만들 수 없어요 — 한 번에 한 클럽만 돼요', 4000); return; } } /* v1.80: 서버 019도 막음(예전엔 두 클럽 회원이 돼 내 클럽이 바뀌고 빠져나올 수 없었음) */
   if (!confirm(name + ' 클럽을 만들까요? 만든 사람은 클럽장이 되고 클럽장은 탈퇴할 수 없어요(다른 회원이 없을 때는 [클럽 닫기]로 닫을 수 있어요)' + (svJR().mine ? ' — 넣어 둔 가입 신청은 취소돼요' : ''))) return;
   try {
@@ -4033,7 +4252,7 @@ async function svCreateClub() {
     toast(name + ' 클럽을 등록했어요 — 멤버들이 가입 신청을 하면 클럽 탭에서 승인해 주세요', 5000); /* v1.80: 가입 = 클럽장 승인 */
     if (svJoinReq.uid === myUid) svJoinReq.mine = null; svJoinReqMark(null); /* v1.80: 클럽을 만들면 넣어 둔 신청은 서버가 지움(019 handle_new_club) */
     $('club-new-form').style.display = 'none';
-    $('cb-name').value = '';
+    $('cb-name').value = ''; rgPickSet('cb-region', '');
     svLoadClubs();
   } catch (e) {
     const em = String((e && (e.message || e.hint)) || e || ''), ec = String((e && e.code) || ''); /* v1.80: 서버 답을 영어 그대로 보이지 않게 */
@@ -4341,10 +4560,11 @@ function svPickKeep(ren) { /* v1.82b R5: 명단이 바뀌어 고르는 화면(�
   Object.keys(fns).forEach((k) => { const box = $(k + '-players'); if (box) snap[k] = [...box.querySelectorAll('input[type=checkbox]')].map((c) => [c.value, c.checked]); });
   const to = (v) => (ren && ren.get(v)) || v;
   return () => {
+    const here = new Set(); try { players.forEach((p) => here.add(realName(p.name))); const mc = myClub(); if (mc) (mc.memberRows || []).forEach((r) => { if (r.name && !tmBlkHas(r.uid)) here.add(realName(r.name)); }); } catch (e) {} /* v1.90m: 후보가 100명까지라 목록에서 밀려난 회원의 체크도 지킴(탈퇴·차단은 여기 없음) */
     Object.keys(fns).forEach((k) => { const box = $(k + '-players'), inp = $(k + '-add'); if (!box || !snap[k]) return;
       const find = (v) => [...box.querySelectorAll('input[type=checkbox]')].find((c) => c.value === v);
-      snap[k].forEach(([v, on]) => { let c = find(to(v));
-        if (!c && !was.has(v) && inp) { const typed = inp.value; inp.value = v; fns[k](); inp.value = typed; c = find(v); }
+      snap[k].forEach(([v, on]) => { let c = find(to(v)); const back = was.has(v) ? (on && here.has(to(v)) ? to(v) : '') : v;
+        if (!c && back && inp) { const typed = inp.value; inp.value = back; fns[k](); inp.value = typed; c = find(back); }
         if (c) c.checked = on; }); });
     if ($('kdk-players')) { const on = [...document.querySelectorAll('#kdk-players input:checked')].map((c) => c.value); kdkOrder = order.map(to).filter((n) => on.includes(n)); on.forEach((n) => { if (!kdkOrder.includes(n)) kdkOrder.push(n); }); kdkNumSync(); kdkCount(); }
   };
@@ -4355,8 +4575,11 @@ async function svImportPlayers() { // 실전 모드: 로그인하면 데모 선�
   try {
     const { data } = await svClient().from('profiles')
       .select('id, nickname, ntrp, region, play_style, elo_pts, singles_pts, doubles_pts, singles_matches, singles_wins, doubles_matches, doubles_wins, matches, wins')
-      .is('deleted_at', null).limit(100);
+      .is('deleted_at', null).order('elo_pts', { ascending: false }).order('wins', { ascending: false }).order('id').limit(501); /* v1.90m: 100명(차례 없음) → 점수 높은 500명 + 더 있는지 한 줄 */
     if (!data) { tmExNote(true); return; } /* v1.88: 명단을 못 받음 — 예시 이름이 남으니 바로 알림 */
+    const got = await rgRanked(data, () => svClient().from('profiles').select('id, nickname, ntrp, region, play_style, elo_pts, singles_pts, doubles_pts, singles_matches, singles_wins, doubles_matches, doubles_wins, matches, wins').is('deleted_at', null).gt('matches', 0).order('elo_pts', { ascending: false }).order('wins', { ascending: false }).order('id').limit(501)); /* v1.90m: 넘치면 경기한 회원 먼저 */
+    if (!got) { tmExNote(true); return; }
+    const { more, cut } = got; if (more) data.splice(0, data.length, ...got.rows);
     await blkWait;
     const myNick = (TMAuth.profile && TMAuth.profile.nickname) || null;
     const seen = new Set();
@@ -4372,6 +4595,7 @@ async function svImportPlayers() { // 실전 모드: 로그인하면 데모 선�
     const st = svImportPlayers, uid = svMyId();
     if (realModeOn && st._uid && uid && st._uid !== uid) realModeOn = false; /* v1.82: 로그아웃 없이 다른 계정이 됨(다른 곳에서 로그인이 풀린 뒤 다른 계정으로 로그인) — 실전 모드 준비(앞 계정 전적·기록·알림 비우기, 내 점수)를 이 계정 것으로 다시 */
     const wasReal = realModeOn; /* v1.82 */
+    const ld = { more, cut, mine: !more || data.some((pr) => pr.id === uid), uid }, ldSame = ld.more === rgLoad.more && ld.cut === rgLoad.cut && ld.mine === rgLoad.mine; if (rgLoad.uid && rgLoad.uid !== uid) rgClear(); rgLoad = ld; /* v1.90m */
     enterRealMode(TMAuth.profile); // 데모 전적 제거 + 내 서버 스탯 반영
     const next = []; /* v1.82: 새 목록을 먼저 만들어 지금 목록과 견줌 */
     real.forEach((pr, i) => next.push({
@@ -4395,7 +4619,7 @@ async function svImportPlayers() { // 실전 모드: 로그인하면 데모 선�
       const keepPicks = wasReal && !!uid && st._uid === uid && st._me === ME.name; /* v1.82b R5: 같은 계정·내 이름 그대로일 때만 고른 것을 돌려놓음(첫 로그인·다른 계정·내 닉네임이 바뀐 때는 예전처럼 새로) */
       const sameAll = sameRoster && next.every((n) => sk(old.get(n.uid)) === sk(n));
       st._uid = uid; st._me = ME.name;
-      if (sameAll) return;
+      if (sameAll && ldSame) return;
       if (sameRoster) { next.forEach((n) => { const o = old.get(n.uid), id = o.id; Object.assign(o, n); o.id = id; }); try { renderRank(); renderMap(); renderHome(); } catch (e) {} return; } /* v1.82b R5: 점수만 바뀜 — 선수 번호·순서는 그대로 두고 값만 고침(서버 응답 순서가 달라도 기록 창·라이브에서 고른 선수 번호가 다른 사람이 되지 않게) */
       if (keepPicks) { try { const ren = new Map(); next.forEach((n) => { const o = old.get(n.uid); if (o && o.name !== n.name) ren.set(realName(o.name), realName(n.name)); }); pickBack = svPickKeep(ren); } catch (e) { pickBack = null; } } /* v1.82b R5: 명단이 정말 바뀜 — 다시 그리기 전에 고른 것을 적어 둠 */
       players.length = 0;            // 데모 선수 전원 제거
@@ -4408,16 +4632,16 @@ async function svImportPlayers() { // 실전 모드: 로그인하면 데모 선�
     try { if (typeof ss !== 'undefined' && !ss) renderSs(); } catch (e) {}
     try { renderKdkHistory(); } catch (e) {}
     try { if (pickBack) pickBack(); } catch (e) {} /* v1.82b R5: 미니게임 참가자 체크·직접 추가한 이름·개인전 번호 순서를 돌려놓음 */
-    if (!tmBlkS().quiet) toast(real.length ? '회원 ' + real.length + '명을 불러왔어요' : '아직 다른 회원이 없어요. 함께 칠 분께 앱을 알려 주세요'); /* v1.77 차단: 차단·풀기 뒤 다시 읽을 땐 조용히 */
+    if (!tmBlkS().quiet) toast(more ? '회원 목록을 불러왔어요' : real.length ? '회원 ' + real.length + '명을 불러왔어요' : '아직 다른 회원이 없어요. 함께 칠 분께 앱을 알려 주세요'); /* v1.77 차단: 차단·풀기 뒤 다시 읽을 땐 조용히 */
   } catch (e) { tmExNote(true); /* 서버 목록은 보조 — 실패해도 데모 목록으로 동작 · v1.88: 그때는 예시라고 알림 */ }
 }
 function applyServerProfile(p) { // 서버 프로필 → ME 동기화 + 전체 화면 갱신
   if (!p || !p.nickname) return;
-  const changed = ME.name !== p.nickname || ME.region !== (p.region || ME.region);
+  const changed = ME.name !== p.nickname || ME.region !== (p.region || '');
   ME.name = p.nickname; tmProfReady = true; // v1.70b
   const n = parseFloat(p.ntrp);
   if (!isNaN(n) && n !== ME.ntrp) { ME.ntrp = n; ME.cal = n; ME.calDelta = 0; }
-  if (p.region) ME.region = p.region;
+  ME.region = p.region || ''; /* v1.90m: 지역이 빈 회원을 예시 값(제주시)으로 보지 않음 */
   if (p.play_style) ME.style = p.play_style;
   updateHeader();
   if (changed) { lastChamps = null; /* v1.82: 이 다시 그리기는 서버 선수를 받기(enterRealMode) 전이라 데모 첫 화면·로그아웃 화면과 견주어 거짓 '정복!' 알림을 냈음(데모 지역 셋이 아닌 회원은 앱을 열 때마다) — 서버 프로필로 내 이름·지역이 바뀌면 비교 기준을 새로 잡음. 닉네임만 바꿔도 '정복'으로 보이지 않게 */
@@ -4488,9 +4712,10 @@ function tmAcctDataReset() { /* v1.79: 이 폰에서 로그아웃하면(직접·
   try { if (typeof live !== 'undefined' && live && !live.done) [live.oppId, live.partnerId, live.opp2Id, live.p1Id].forEach((x) => { if (x != null) keep.add(x); }); } catch (e) {}
   try { for (let i = players.length - 1; i >= 0; i--) if (players[i] && players[i].cloud && !keep.has(players[i].id)) players.splice(i, 1); } catch (e) {}
   try { for (let i = clubs.length - 1; i >= 0; i--) if (clubs[i] && clubs[i].cloud) clubs.splice(i, 1); } catch (e) {}
+  rgLoad = { more: false, cut: false, mine: true, uid: null }; rgClear(); rankAt = ''; rankMax = 100; mapAt = ''; mapRest = false; obRg = ''; /* v1.90m */
   myClubId = null; svKdkEvents = []; svClubsLoaded = false; lastChamps = null; svJoinReq = { mine: null, pend: [], uid: null, gen: (svJoinReq.gen || 0) + 1 }; svClubsRefresh._t = 0; svLoadClubs._bk = undefined; svLoadClubs._seq = (svLoadClubs._seq || 0) + 1; svLoadKdkHistory._seq = (svLoadKdkHistory._seq || 0) + 1; /* v1.80: 진행 중이던 클럽·기록 읽기 결과도 버림(로그아웃 화면에 앞 계정 것이 다시 채워지지 않게) */ /* lastChamps: 로그아웃 화면(나 혼자)과 비교해 거짓 '정복!' 알림이 뜨지 않게 */
   try { notifs = []; renderNotifBadge(); gear = []; nextGearId = 1; practices = []; nextPracId = 1; drillsDone = {}; challengeNotified = {}; oppNotes = {}; prepChecks = {}; svImportPlayers._uid = null; } catch (e) {} /* v1.82: 앞 계정의 알림(종 목록)·내 장비·연습 일지·상대 메모가 로그아웃한 화면과 다음 계정에 남았음 */
-  try { Object.assign(ME, { name: '나', ntrp: 3.5, region: '제주시', style: '올라운더', cal: 3.5, calDelta: 0 }); tmProfReady = false; updateHeader(); } catch (e) {} /* v1.82b R6: 로그아웃한 화면의 이름표·플레이어 카드에 앞 계정 닉네임이 남았음 — 맨 위 ME 기본값과 같게(그 줄을 바꾸면 여기도). 아래 renderAll이 화면을 다시 그림 */
+  try { Object.assign(ME, { name: '나', ntrp: 3.5, region: '', style: '올라운더', cal: 3.5, calDelta: 0 }); tmProfReady = false; updateHeader(); } catch (e) {} /* v1.82b R6: 로그아웃한 화면의 이름표·플레이어 카드에 앞 계정 닉네임이 남았음 — 맨 위 ME 기본값과 같게(그 줄을 바꾸면 여기도). 아래 renderAll이 화면을 다시 그림 */
   try { tmMyPf = { uid: '', pf: null, key: '' }; saveProfile._busy = false; finishOnboard._busy = false; } catch (e) {} /* v1.82b R1·R2: 앞 계정의 서버 프로필 기억·저장 기다림 표시도 지움(응답이 영영 안 오면 다음 계정이 저장을 못 눌렀음) */
   try { realModeOn = false; history = []; ptsLog = []; myStats = { matches: 0, wins: 0, pts: 1000, monthPts: 0, seasonPts: 0, sPts: 1000, dPts: 1000, sMatches: 0, sWins: 0, dMatches: 0, dWins: 0 }; } catch (e) {}
   try { if (boardsTimer) { clearInterval(boardsTimer); boardsTimer = null; } if (boardsChan) { const ch = boardsChan; boardsChan = null; Promise.resolve(ch.unsubscribe()).catch(() => {}); } boardsList = []; boardsRender(); } catch (e) {}
@@ -5722,7 +5947,7 @@ function seasonWrapStats() {
   const minSum = prs.reduce((s, p) => s + (p.min || 0), 0);
   const badges = BADGES.filter(b => b.test()).length;
   const chk = checkins.filter(k => (k.date || '').startsWith(yr)).length;
-  const terr = REGIONS.filter(r => { const ch = regionChamp(r.name); return ch && ch.me; }).length;
+  const terr = rgMeOut() || rgNoList() ? '-' : terrCount('');
   const mCnt = {};
   ms.forEach(h => { const m = parseInt((h.date || '').slice(5, 7)); if (m) mCnt[m] = (mCnt[m] || 0) + 1; });
   const bestMon = Object.entries(mCnt).sort((a, b) => b[1] - a[1])[0] || null;
@@ -5748,7 +5973,7 @@ function openWrapped() {
       <div style="text-align:center">
         <div style="font-size:34px">🎾</div>
         <h3 style="margin:6px 0 0">${s.yr} 나의 테니스 Wrapped</h3>
-        <div class="wrap-sub" style="margin-top:3px">⭐ ${esc(ME.name)} · NTRP ${ME.ntrp.toFixed(1)} · ${esc(ME.region)}</div>
+        <div class="wrap-sub" style="margin-top:3px">⭐ ${esc(ME.name)} · NTRP ${ME.ntrp.toFixed(1)}${rgDot(rgMine(), true)}</div>
       </div>
       ${empty ? `<div class="empty" style="color:rgba(255,255,255,.85)">아직 올해 기록이 없어요.<br>경기와 연습을 기록하면 총결산 카드가 채워져요!</div>` : `
       <div class="wrap-grid">
@@ -5762,7 +5987,7 @@ function openWrapped() {
       <div style="margin-top:10px">
         ${s.rival ? `<div class="wrap-line"><span>🤜🤛 최다 라이벌</span><b>${esc(s.rival[0])} (${s.rival[1]}경기)</b></div>` : ''}
         ${s.bestMon ? `<div class="wrap-line"><span>🔥 가장 뜨거웠던 달</span><b>${s.bestMon[0]}월 (${s.bestMon[1]}경기)</b></div>` : ''}
-        <div class="wrap-line"><span>🗺️ 정복한 지역</span><b>${s.terr}/${REGIONS.length} 지역</b></div>
+        <div class="wrap-line"><span>🗺️ 정복한 지역</span><b>${s.terr}곳</b></div>
         ${s.chk ? `<div class="wrap-line"><span>📍 코트 방문</span><b>${s.chk}회</b></div>` : ''}
         ${s.lives ? `<div class="wrap-line"><span>🎾 라이브 스코어 경기</span><b>${s.lives}회</b></div>` : ''}
       </div>`}
@@ -5783,7 +6008,7 @@ function myCardData() {
   const badges = BADGES.filter(b => b.test());
   const h2h = h2hData();
   const rival = h2h.length && (h2h[0].w + h2h[0].l) >= 2 ? h2h[0] : null;
-  const rank = tmRankTxt(rankedList().findIndex(p => p.me) + 1, true); /* v1.88: '3위'·'3위(어림)'나 '-' */
+  const rank = tmRankTxt((rankedList().find(p => p.me) || {}).rk, true); /* v1.88: '3위'·'3위(어림)'나 '-' */
   return { wr, badges, rival, rank };
 }
 function renderPCard() {
@@ -5793,7 +6018,7 @@ function renderPCard() {
       <div style="display:flex;gap:12px;align-items:center;min-width:0">
         <div class="pcard-ava">⭐</div>
         <div style="min-width:0"><b style="font-size:16px">${esc(ME.name)}</b>
-        <div class="wrap-sub">NTRP ${ME.ntrp.toFixed(1)} · ${esc(ME.region)} · ${esc(ME.style)}</div></div>
+        <div class="wrap-sub">NTRP ${ME.ntrp.toFixed(1)} · ${rgDot(rgMine())}${esc(ME.style)}</div></div>
       </div>
       <span class="badge" style="background:rgba(255,255,255,.2);color:#fff">🏆 ${d.rank === '-' ? '랭킹 -' : d.rank}</span>
     </div>
@@ -5816,7 +6041,7 @@ function openMyCard() {
       <div style="text-align:center">
         <div class="pcard-ava" style="margin:0 auto">⭐</div>
         <h3 style="margin:8px 0 0">${esc(ME.name)}</h3>
-        <div class="wrap-sub" style="margin-top:3px">NTRP ${ME.ntrp.toFixed(1)} · ${esc(ME.region)} · ${esc(ME.style)}</div>
+        <div class="wrap-sub" style="margin-top:3px">NTRP ${ME.ntrp.toFixed(1)} · ${rgDot(rgMine())}${esc(ME.style)}</div>
         <div style="margin-top:6px"><span class="badge" style="background:rgba(255,255,255,.2);color:#fff">🏆 통산 랭킹 ${d.rank}</span></div>
       </div>
       <div class="wrap-grid">
@@ -5844,7 +6069,7 @@ function openPlayerCard(pid) {
   const p = players.find(x => x.id === pid);
   if (!p) return;
   const wr = p.matches ? Math.round(p.wins / p.matches * 100) : 0;
-  const rank = rankedList().findIndex(x => !x.me && x.name === p.name) + 1;
+  const rank = (rankedList().find(x => !x.me && x.id === p.id) || {}).rk;
   const h2h = h2hData().find(r => r.name === p.name) || null;
   const top = Object.entries(p.tags || {}).sort((a, b) => b[1] - a[1]).slice(0, 3);
   $('pcard-body').innerHTML = `
@@ -5852,8 +6077,8 @@ function openPlayerCard(pid) {
       <div style="text-align:center">
         <div class="pcard-ava" style="margin:0 auto">${esc(p.emoji)}</div>
         <h3 style="margin:8px 0 0">${esc(p.name)}</h3>
-        <div class="wrap-sub" style="margin-top:3px">NTRP ${p.ntrp.toFixed(1)} · ${esc(p.region)} · ${esc(p.style)}</div>
-        <div style="margin-top:6px"><span class="badge" style="background:rgba(255,255,255,.2);color:#fff">🏆 통산 랭킹 ${p.cloud && !p.matches ? '-' : rank + '위'}</span>${tmMannerTxt(p) ? ` <span class="badge" style="background:rgba(255,255,255,.2);color:#fff">${tmMannerTxt(p)}</span>` : ''}</div>
+        <div class="wrap-sub" style="margin-top:3px">NTRP ${p.ntrp.toFixed(1)} · ${rgDot(p.region)}${esc(p.style)}</div>
+        <div style="margin-top:6px"><span class="badge" style="background:rgba(255,255,255,.2);color:#fff">🏆 통산 랭킹 ${rank ? rank + '위' : '-'}</span>${tmMannerTxt(p) ? ` <span class="badge" style="background:rgba(255,255,255,.2);color:#fff">${tmMannerTxt(p)}</span>` : ''}</div>
       </div>
       <div class="wrap-grid">
         <div class="wrap-cell"><div class="rv">${p.pts.toLocaleString()}</div><div class="rl">ELO pt</div></div>
@@ -6639,7 +6864,7 @@ function recAudioSet(el) { /* v1.71: 켤 때만 확인 — 끄기는 바로 */
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', recAudioSync); else recAudioSync();
 function lvCamMime() {
-  const c = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'];
+  const c = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4']; if (TM_IOS) c.unshift('video/mp4');
   return c.find(t => typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(t)) || '';
 }
 async function lvCamToggle() {
@@ -6671,7 +6896,7 @@ function lvCamStartSeg() {
   lvCam.chunks = [];
   lvCam.startedAt = Date.now();
   rec.ondataavailable = e => { if (e.data.size > 0 && lvCam && lvCam.chunks) lvCam.chunks.push(e.data); };
-  rec.start();
+  if (TM_IOS) rec.start(1000); else rec.start(); /* v1.90i 조각 없이 MP4로 찍으면 iOS 26.4~27에서 15초쯤부터 화면이 멈춤(WebKit 315091) */
   lvCam.recorder = rec;
   if (lvCam.rotateTimer) clearTimeout(lvCam.rotateTimer);
   lvCam.rotateTimer = setTimeout(() => { // 포인트 없이 45초 경과 → 구간 파기 후 재시작
@@ -6707,13 +6932,13 @@ function lvCamRenderClips() {
   if (!box) return;
   const clips = lvCam ? lvCam.clips : [];
   if (!clips.length) { box.innerHTML = ''; return; }
-  box.innerHTML = '<div style="display:flex;align-items:center;gap:8px;margin-bottom:3px"><span class="muted" style="font-size:12px">🎬 랠리 클립 ' + clips.length + '개</span><button type="button" class="tag-btn" style="background:#c0392b;color:#fff" onclick="lvCamChallenge()">마지막 랠리 판독</button></div>' +
+  box.innerHTML = '<div style="display:flex;align-items:center;gap:8px;margin-bottom:3px"><span class="muted" style="font-size:12px">🎬 랠리 클립 ' + clips.length + '개 · 최근 ' + LVCAM_MAX_CLIPS + '개만 남아요. 앱을 닫거나 새로 불러오면 사라져요</span><button type="button" class="tag-btn" style="background:#c0392b;color:#fff" onclick="lvCamChallenge()">마지막 랠리 판독</button></div>' +
     clips.map((c, i) => `<div style="display:flex;align-items:center;gap:6px;padding:4px 0;border-top:1px solid rgba(127,127,127,.15)">
-      <button type="button" class="tag-btn" onclick="lvCamPlay(${i})"></button>
+      <button type="button" class="tag-btn" onclick="lvCamPlay(${i})">보기</button>
       <span style="flex:1;font-size:12.5px">${c.label} <span class="muted">· ${c.dur}초 · ${c.at}</span></span>
-      <button type="button" class="tag-btn" onclick="lvCamToJudge(${i})" title="AI 궤적·정밀 판독으로 열기"></button>
-      <button type="button" class="tag-btn" onclick="lvCamShare(${i})" title="카톡·텔레그램으로 공유"></button>
-      <a class="tag-btn" href="${clips[i].url}" download="랠리_${i + 1}.webm">💾</a>
+      <button type="button" class="tag-btn" onclick="lvCamToJudge(${i})" title="AI 궤적·정밀 판독으로 열기">판독</button>
+      <button type="button" class="tag-btn" onclick="lvCamShare(${i})" title="카톡·텔레그램으로 공유">공유</button>
+      <a class="tag-btn" href="${clips[i].url}" download="랠리_${i + 1}.${(c.blob.type || '').includes('mp4') ? 'mp4' : 'webm'}">저장</a>
       <button type="button" class="tag-btn" onclick="lvCamDel(${i})">✕</button>
     </div>`).join('');
 }
@@ -6767,7 +6992,7 @@ function backToLive() {
 function lvCamCut() { // ✂️ 점수 입력 없이 현재 구간을 클립으로 (클럽 인아웃 시비용)
   if (!lvCam || !lvCam.stream) { toast('먼저 📹 촬영 모드를 켜주세요'); return; }
   lvCamClip('✂️ 판독용 장면');
-  toast('✂️ 저장! 아래 목록에서 🚨 슬로우로 확인하거나 🤖 AI 판독하세요');
+  toast('잘랐어요 — 아래 목록에서 [보기]나 [판독]을 눌러 주세요');
 }
 function lvCamDel(i) {
   if (!lvCam || !lvCam.clips[i]) return;
@@ -6780,13 +7005,14 @@ async function lvCamShare(i) { // 📤 폰 공유 시트로 카톡·텔레그램
   const c = lvCam.clips[i];
   try {
     if (!navigator.share) {
-      toast('이 브라우저엔 공유 기능이 없어요 — 💾로 저장한 뒤 카톡에서 첨부해 주세요');
+      toast('이 브라우저엔 공유 기능이 없어요 — [저장]으로 저장한 뒤 카톡에서 첨부해 주세요');
       return;
     }
     const ext = (c.blob.type || '').includes('mp4') ? 'mp4' : 'webm';
     const file = new File([c.blob], `랠리_${i + 1}.${ext}`, { type: c.blob.type || 'video/webm' });
+    if (TM_IOS) { await ccExportFiles([file]); return; }
     if (navigator.canShare && !navigator.canShare({ files: [file] })) {
-      toast('이 브라우저는 영상 파일 공유가 안 돼요 — 💾로 저장한 뒤 카톡에서 첨부해 주세요');
+      toast('이 브라우저는 영상 파일 공유가 안 돼요 — [저장]으로 저장한 뒤 카톡에서 첨부해 주세요');
       return;
     }
     try {
@@ -6805,7 +7031,7 @@ async function lvCamShare(i) { // 📤 폰 공유 시트로 카톡·텔레그램
       document.body.appendChild(a); a.click(); a.remove();
       toast('📥 이 폰에서는 바로 공유가 막혀 있어서 폰에 저장했어요 — 갤러리/파일 앱에서 카톡으로 보내주세요');
     } catch (e2) {
-      toast('공유 실패 (' + ((e && e.name) || '오류') + ') — 💾 버튼으로 저장해 주세요');
+      toast('공유 실패 (' + ((e && e.name) || '오류') + ') — [저장]을 눌러 주세요');
     }
   }
 }
@@ -6819,7 +7045,7 @@ function lvCamStop() {
   lvCam = null;
   const b = $('lvcam-btn'), s = $('lvcam-status'), v = $('lvcam-view');
   if (b) b.textContent = '📹 촬영 모드 켜기';
-  if (s) s.textContent = keep.length ? '클립 ' + keep.length + '개 — 저장(💾)은 페이지를 닫기 전에!' : '';
+  if (s) s.textContent = keep.length ? '클립 ' + keep.length + '개 — [저장]은 페이지를 닫기 전에 눌러 주세요' : '';
   if (v) v.style.display = 'none';
   if (keep.length) lvCam = { clips: keep, stream: null, recorder: null, chunks: null }; // 목록 유지용 껍데기
   lvCamRenderClips();
@@ -6974,7 +7200,7 @@ function renderLive() {
       <button class="btn small outline" style="flex:1" onclick="lvFault()">폴트${live.fault ? ' (첫 폴트 ✓)' : ''}</button>
       <button class="btn small outline" style="flex:1" onclick="lvLet()">렛</button>
     </div>
-    <div class="muted" id="lv-mic-status" style="font-size:11.5px;margin-top:4px">${lvMicOn ? '🎤 듣는 중 — "우리" "상대" "폴트" "렛" "취소"' : (tmStoreOn() ? '콜 소리는 이 폰에서 나와요' : '🔊 콜 소리는 본폰과 공기계(클럽캠 연결 시) 둘 다 · 🎤 갤럭시 크롬에서 음성 입력') /* v1.72c */}</div>
+    <div class="muted" id="lv-mic-status" style="font-size:11.5px;margin-top:4px">${lvMicOn ? '🎤 듣는 중 — "우리" "상대" "폴트" "렛" "취소"' : (TM_IOS ? '콜 소리는 이 폰에서 나와요. 클럽캠을 연결했으면 공기계에서도 나와요. 안 들리면 무음 모드와 음량을 봐 주세요' : tmStoreOn() ? '콜 소리는 이 폰에서 나와요' : '🔊 콜 소리는 본폰과 공기계(클럽캠 연결 시) 둘 다 · 🎤 갤럭시 크롬에서 음성 입력') /* v1.72c */}</div>
     ${lvTagRowHtml()}
     <div class="dline">총 포인트 ${live.ptsTotal[0]} : ${live.ptsTotal[1]}</div>`;
   lvRCPushState(); // 리모컨에 현재 점수 중계
@@ -7306,58 +7532,109 @@ function renderFeed() {
 }
 
 // ===== 지역 정복 지도 (v0.13) =====
-function regionRanking(region) {
-  const zone = REGIONS.find(r => r.name === region);
-  const parts = zone ? zone.parts : [region];
-  const cands = players.filter(p => parts.includes(p.region))
-    .map(p => ({ name: p.name, emoji: p.emoji, pts: p.pts, ntrp: p.ntrp, me: false, p }));
-  if (parts.includes(ME.region)) cands.push({ name: ME.name, emoji: '⭐', pts: myStats.pts, ntrp: ME.ntrp, me: true, p: null });
-  cands.sort((a, b) => b.pts - a.pts);
-  return cands;
+/* v1.90m: 범위(at)는 제주 구역 이름('한경면') · '경기 성남시' · 시·도('경기') · ''(전국). 1위는 1경기 이상 한 사람만(RG_MIN) */
+function rgPeople() { const me = rgMeRow(); return [...players.map(p => ({ uid: p.uid, id: p.id, name: p.name, emoji: p.emoji, region: p.region, pts: p.pts, matches: p.matches, wins: p.wins, ntrp: p.ntrp, me: false, p })), rgMeOut() ? { ...me, matches: 0 } /* 받은 500명 밖 — 1위로 세지 않음 */ : me]; }
+function rgNoList() { return !realModeOn && tmRealMode(); } /* 회원인데 명단을 못 받음 — 예시 사람들 사이의 내 순위·영토를 진짜처럼 말하지 않음 */
+function rgStat() { /* 사람을 한 번만 줄 세워 구역·시·도별 1위(ch)와 사람 수(n)를 담음. part = 시·도까지만 아는 사람 수 */
+  const unit = new Map(), sido = new Map(), part = new Map(), put = (m, k, x) => { let o = m.get(k); if (!o) m.set(k, o = { n: 0, ch: null }); o.n++; if (!o.ch && x.rk) o.ch = x; };
+  rgRankList(rgPeople(), 'all', '').forEach((x) => { const r = rgRead(x.region); if (!r.s) return; put(sido, r.s, x); if (r.key) put(unit, r.key, x); else part.set(r.s, (part.get(r.s) || 0) + 1); });
+  return { unit, sido, part, more: !!(realModeOn && rgLoad.more) };
 }
-function regionChamp(region) {
-  const cands = regionRanking(region);
-  return cands.length ? cands[0] : null;
+function terrCount(at, st) { /* 내 영토 = 가장 작은 구역에서 내가 1위(0 아니면 1) — 홈·지도·시즌 요약이 모두 이것을 씀 */
+  const g = rgMine(), k = rgRead(g).key; if (!k || !rgIn(g, at || '')) return 0;
+  const o = (st || rgStat()).unit.get(k); return o && o.ch && o.ch.me ? 1 : 0;
 }
+function terrTxt(at, st) { const n = at === '세종' ? 1 : rgUnits(at).length; return '내 영토 ' + (rgMeOut() || rgNoList() ? '-' : terrCount(at, st) + (at ? '/' + n : '곳')); }
+function regionRanking(at) { return rgRankList(rgPeople(), 'all', at); }
+function regionChamp(at) { return regionRanking(at).find(x => x.rk) || null; }
 function champOwner(ch) { // 점유 세력: 1짱 소속 클럽 (없으면 1짱 개인)
   if (!ch) return null;
   const club = ch.me ? myClub() : clubs.find(c => c.members.includes(ch.name));
   return club ? { key: 'club-' + club.id, label: club.emoji + ' ' + club.name }
               : { key: 'p-' + ch.name, label: ch.emoji + ' ' + ch.name };
 }
-function checkTerritory() {
-  const cur = {};
-  REGIONS.forEach(r => { const ch = regionChamp(r.name); cur[r.name] = ch ? ch.name : null; });
-  if (lastChamps && !tmPhoneRank()) { /* v1.88: 이 폰에 적은 결과로 바뀐 어림 순위로는 '정복!'·'내줬어요'라고 알리지 않음(서버 점수가 바뀐 것은 그대로 알림) */
-    REGIONS.forEach(r => {
-      const prev = lastChamps[r.name], now = cur[r.name];
+function checkTerritory(st) { /* 가장 작은 구역의 1위만 견줌. 내 지역이나 받은 범위(500명 넘음)가 바뀌면 조용히 새로 시작 */
+  st = st || rgStat();
+  const cur = {}, sig = rgMine() + '|' + st.more; st.unit.forEach((o, k) => { if (o.ch) cur[k] = o.ch.name; else if (!st.more) cur[k] = null; });
+  if (lastChamps && checkTerritory._sig === sig && !tmPhoneRank()) { /* v1.88: 이 폰에 적은 결과로 바뀐 어림 순위로는 '정복!'·'내줬어요'라고 알리지 않음(서버 점수가 바뀐 것은 그대로 알림) */
+    new Set([...Object.keys(lastChamps), ...Object.keys(cur)]).forEach(k => {
+      const prev = lastChamps[k] || null, now = cur[k] || null;
       if (prev === now) return;
       if (now === ME.name) {
-        addNotif(`🗺️ ${r.name} 정복! 이제 ${r.name}의 동네 1짱은 나예요 👑`);
-        addFeed(`🗺️ ${r.name}을(를) 정복했어요 — 동네 1짱 등극! 👑`);
-        toast(`👑 ${r.name} 정복! 지도가 갱신됐어요`);
-      } else if (prev === ME.name) {
-        addNotif(`🗺️ ${r.name} 1짱 자리를 ${now} 님에게 내줬어요 — 탈환에 도전하세요!`);
+        addNotif(`🗺️ ${k} 정복! 이제 ${k}의 동네 1짱은 나예요 👑`);
+        addFeed(`🗺️ ${k}을(를) 정복했어요 — 동네 1짱 등극! 👑`);
+        toast(`👑 ${k} 정복! 지도가 갱신됐어요`);
+      } else if (prev === ME.name && now) {
+        addNotif(`🗺️ ${k} 1짱 자리를 ${now} 님에게 내줬어요 — 탈환에 도전하세요!`);
       }
     });
   }
-  lastChamps = cur;
+  lastChamps = cur; checkTerritory._sig = sig;
   return cur;
 }
-function mapData() {
-  const owners = {}; let ci = 0;
+function mapData(st) {
+  const owners = {}; let ci = 0; st = st || rgStat();
   const data = REGIONS.map(r => {
-    const ch = regionChamp(r.name);
+    const o = st.unit.get(r.name) || { n: 0, ch: null }, ch = o.ch;
     const ow = champOwner(ch);
     if (ow && !(ow.key in owners)) owners[ow.key] = { color: TERR_COLORS[ci++ % TERR_COLORS.length], label: ow.label };
-    return { r, ch, ow, color: ow ? owners[ow.key].color : '#c8d2cb' };
+    return { r, ch, n: o.n, ow, color: ow ? owners[ow.key].color : '#c8d2cb' };
   });
   return { data, owners };
 }
-function renderMap() {
-  checkTerritory();
-  const { data, owners } = mapData();
-  const myCount = data.filter(d => d.ch && d.ch.me).length;
+function renderMap() { const st = rgStat(); checkTerritory(st); mapDraw(st); }
+function mapGo(at) { /* 시·도로 들어가기 · '' 전국으로. 세종은 구역이 하나라 바로 1위 창 */
+  if (at === '세종') { openChamp(at); return; } if (at && !RG_S.has(at)) return;
+  const was = mapAt; mapAt = at || ''; mapRest = false; mapDraw(); window.scrollTo(0, 0);
+  try { const b = at ? $('map-back') : was ? document.querySelector('#map-area [role="button"][data-r="' + was + '"]') : null; if (b) b.focus({ preventScroll: true }); } catch (e) {} /* 누른 단추가 사라지므로: 들어가면 [전국 지도로], 돌아오면 방금 보던 시·도에 */
+}
+function mapMore() { mapRest = true; mapDraw(); try { document.querySelector('#champ-list .nm-rest .nm-row').focus({ preventScroll: true }); } catch (e) {} } /* 접어 둔 빈 곳 펼치기 */
+function mapFold(none, t, row) { return !none.length ? '' : mapRest ? '<div class="card nm-rest">' + none.map(row).join('') + '</div>' : `<button class="btn small outline full" style="min-height:44px" onclick="mapMore()">${t} ${none.length}곳 보기</button>`; }
+function mapTop(s, st) { const o = st.sido.get(s); return o && o.ch ? `<div class="terr-chip nm-top"><b>${s}</b>${mapChampTxt(o)}</div>` : ''; } /* 시·도 화면 카드의 첫 줄: 그 시·도 1위(시·군·구를 안 고른 회원일 수도 있음) */
+const MAP_BACK = '<button class="btn small outline" id="map-back" style="margin-bottom:10px;min-height:44px" onclick="mapGo(\'\')">전국 지도로</button>';
+function mapDraw(st) { st = st || rgStat(); $('champ-title').textContent = rgPlace(mapAt) + ' 지역별 1위'; $('champ-title').hidden = false; if (!mapAt) mapNation(st); else if (mapAt === '제주') mapJeju(st); else mapSido(st); }
+function mapNation(st) { /* 시·도 지도(우리가 그린 그림 RG_MAP). 그리는 차례: 큰 모양 → 큰 곳 투명 네모 → 작은 시 모양 → 내 테두리 → 선·이름·이름표·왕관 → 이름표 투명 네모 */
+  const my = rgRead(rgMine()).s, S = (r) => st.sido.get(r.name) || { n: 0, ch: null }, k = (r) => (S(r).ch ? 'top' : S(r).n ? 'has' : 'none');
+  const word = (r) => (S(r).ch ? '1위 있음' : st.more ? '눌러서 확인' : S(r).n ? '회원 있음' : '회원 없음');
+  const go = (r) => `onclick="mapGo('${r.name}')"`, say = (r) => `role="button" tabindex="0" aria-label="${r.name}, ${word(r)}${r.name === my ? ', 내 지역' : ''}"`;
+  const big = RG_MAP.regions.filter((r) => !r.pill), sm = RG_MAP.regions.filter((r) => r.pill);
+  const shape = (r) => `<path class="nm-s m-${k(r)}" data-r="${r.name}" ${go(r)} ${r.pill ? '' : say(r)} d="${r.d}"></path>`, hit = (r) => (r.hit ? `<rect class="nm-h" data-r="${r.name}" ${go(r)} ${r.pill ? say(r) : ''} x="${r.hit[0]}" y="${r.hit[1]}" width="${r.hit[2]}" height="${r.hit[3]}"></rect>` : '');
+  const label = (r) => `<text class="nm-t${S(r).ch ? ' m-t' : ''}" data-r="${r.name}" x="${r.lx}" y="${r.ly}" text-anchor="middle">${r.short}</text>` + (S(r).ch ? `<path class="nm-c${r.pill ? ' m-p' : ' m-t'}" transform="translate(${r.mx} ${r.my})" d="M-7.5 5.5l-1.5-9.5 4.8 3.8L0-6.5l4.2 6.3 4.8-3.8-1.5 9.5z"></path>` : '');
+  const svg = big.map(shape).join('') + big.map(hit).join('') + sm.map(shape).join('') + '<g pointer-events="none">' + RG_MAP.regions.filter((r) => r.name === my).map((r) => `<path class="nm-my" d="${r.d}"></path>`).join('') +
+    sm.map((r) => `<path class="nm-l" d="M${r.line[0]} ${r.line[1]}L${r.line[2]} ${r.line[3]}"></path><circle class="nm-d" cx="${r.line[2]}" cy="${r.line[3]}" r="2"></circle><rect class="nm-p m-${k(r)}${r.name === my ? ' m-me' : ''}" x="${r.pill[0]}" y="${r.pill[1]}" width="${r.pill[2]}" height="${r.pill[3]}" rx="9"></rect>`).join('') + RG_MAP.regions.map(label).join('') + '</g>' + sm.map(hit).join('');
+  const lg = (c, t) => `<span class="lg"><span class="sw ${c}"></span>${t}</span>`;
+  $('map-area').innerHTML = `<div class="card nmap">
+    <div class="row" style="margin-bottom:8px">
+      <b style="font-size:14px">전국 지도</b>
+      <span class="badge" id="terr-count">${terrTxt('', st)}</span>
+    </div>
+    <svg class="map-svg" viewBox="0 0 ${RG_MAP.view.join(' ')}" xmlns="http://www.w3.org/2000/svg">${svg}</svg>
+    <div class="map-legend">${lg('sw-none', st.more ? '확인 필요' : '회원 없음') + lg('sw-has', '회원 있음') + lg('sw-top', '1위 있음') + (my ? lg('sw-me', '내 지역') : '')}</div>
+    <div class="muted" style="margin-top:8px">${tmPhoneRank() ? '<b>' + TM_GUESS_NOTE + '.</b><br>' : ''}시·도를 누르면 그 지역을 볼 수 있어요. 경기 기록이 있는 회원 가운데 점수가 가장 높은 사람이 1위예요. 지도는 알아보기 쉽게 줄여 그렸어요.</div>
+  </div>`;
+  const row = (x) => `<div class="terr-chip nm-row" role="button" tabindex="0" onclick="mapGo('${x.k}')"><span><b>${x.k}</b>${x.k === my ? ' <span class="muted">내 지역</span>' : ''}</span>${mapChampTxt(S({ name: x.k }), st.more)}</div>`;
+  const top = [...RG.filter((x) => x.k === my), ...RG.filter((x) => x.k !== my && (st.more || st.sido.has(x.k)))], none = RG.filter((x) => !top.includes(x)); /* 내 시·도 → 회원 있는 곳, 빈 곳은 접음(다 못 받았으면 모르는 곳이라 안 접음) */
+  $('champ-list').innerHTML = (top.length ? '<div class="card">' + top.map(row).join('') + '</div>' : '<div class="muted" style="margin:0 4px 10px">아직 지역을 고른 회원이 없어요.</div>') + mapFold(none, '회원이 없는 시·도', row);
+}
+function mapChampTxt(o, more) { /* 목록 줄 오른쪽 글 — 이름은 esc */
+  if (!o.ch) return '<span class="muted">' + (more ? '눌러서 확인해 주세요' : o.n ? '아직 경기 기록이 없어요' : '아직 회원이 없어요') + '</span>';
+  return `<span class="nm-ch"><span class="muted">1위</span> <b>${esc(o.ch.name)}${o.ch.me ? ' (나)' : ''}</b> <span class="nm-pt">${o.ch.pts.toLocaleString()}점</span></span>`;
+}
+function mapSido(st) { /* 제주 밖의 시·도: 구역별 1위 목록(자세한 지도 그림은 없음) */
+  const s = mapAt, mine = rgRead(rgMine()).key, U = rgUnits(s), has = U.filter((k) => st.unit.has(k)).sort((a, b) => (b === mine) - (a === mine)), none = U.filter((k) => !st.unit.has(k)), part = st.part.get(s) || 0, any = has.length || part, list = has.length || st.more;
+  const row = (k) => { const o = st.unit.get(k) || { n: 0, ch: null }; return `<div class="terr-chip nm-row" role="button" tabindex="0" onclick="openChamp('${k}')"><span><b>${rgLabel(s, k.slice(s.length + 1))}</b>${k === mine ? ' <span class="muted">내 지역</span>' : ''}</span>${mapChampTxt(o, st.more)}</div>`; };
+  $('map-area').innerHTML = MAP_BACK + `<div class="card">
+    <div class="row"><b style="font-size:14px">${s} ${U.length}개 구역</b><span class="badge" id="terr-count">${terrTxt(s, st)}</span></div>
+    ${mapTop(s, st)}
+    <div class="muted" style="margin-top:8px">${tmPhoneRank() ? '<b>' + TM_GUESS_NOTE + '.</b><br>' : ''}${list ? '구역을 누르면 순위를 볼 수 있어요.' : part ? '아직 시·군·구를 고른 회원이 없어요. 아래 단추에서 ' + s + ' 전체 순위를 볼 수 있어요.' : '아직 ' + rgEnd(s, '을', '를') + ' 주 활동 지역으로 고른 회원이 없어요.'}</div>
+    ${any || st.more ? `<button class="btn small outline full" style="min-height:44px" onclick="champToRank('${s}')">${s} 전체 랭킹 보기</button>` : ''}
+  </div>`;
+  $('champ-title').hidden = !list; /* 보여 줄 구역이 없으면 제목과 빈 구역 단추를 뺌 */
+  $('champ-list').innerHTML = (has.length ? '<div class="card">' + has.map(row).join('') + '</div>' : '') + (part ? `<div class="muted" style="margin:0 4px 10px">시·군·구를 아직 고르지 않은 회원${st.more ? '은' : ' ' + part + '명은'} 시·도 순위에만 나와요.</div>` : '') +
+    (list ? mapFold(none, st.more ? '아직 확인하지 않은 구역' : '회원이 없는 구역', row) : '');
+}
+function mapJeju(st) { /* 제주 14구역 — v1.90i까지의 지도 그대로 */
+  const { data, owners } = mapData(st);
   const shapes = data.map(d =>
     `<path class="region-shape" d="${d.r.d}" fill="${d.color}" onclick="openChamp('${d.r.name}')"></path>`
   ).join('') + data.filter(d => !d.ch).map(d => /* v1.88: 이름은 구역을 다 그린 뒤에 — 옆 구역이 '한림'의 반을 덮었음 */
@@ -7371,69 +7648,85 @@ function renderMap() {
        <text x="${d.r.mx}" y="${d.r.my + 25}" font-size="9.5" font-weight="700" text-anchor="middle" fill="#1d2b22" stroke="#ffffff" stroke-width="3" paint-order="stroke">${d.r.short} ${d.ch.me ? '⭐' : ''}${esc(d.ch.name)}${d.ch.me ? ' (나)' : ''}</text>
      </g>`
   ).join('');
-  $('map-area').innerHTML = `<div class="card">
+  $('map-area').innerHTML = MAP_BACK + `<div class="card">
     <div class="row" style="margin-bottom:8px">
       <b style="font-size:14px">제주 ${REGIONS.length}개 구역</b>
-      <span class="badge" id="terr-count">⭐ 내 영토 ${myCount}/${REGIONS.length}</span>
+      <span class="badge" id="terr-count">${terrTxt('제주', st)}</span>
     </div>
+    ${mapTop('제주', st)}
     <svg class="map-svg" viewBox="0 0 370 312" xmlns="http://www.w3.org/2000/svg">${shapes}<text x="185" y="163" font-size="13" text-anchor="middle" pointer-events="none">🌋</text>${markers}</svg>
     <div class="map-legend">${Object.values(owners).map(o => `<span class="lg"><span class="sw" style="background:${o.color}"></span>${esc(o.label)}</span>`).join('')}</div>
     <div class="muted" style="margin-top:8px">${tmPhoneRank() ? '<b>' + TM_GUESS_NOTE + '.</b><br>' : ''}지역 랭킹 1위(동네 1짱)의 세력이 그 지역을 차지해요. 경기에서 이겨 포인트를 쌓으면 우리 동네를 정복할 수 있어요! 마커를 탭하면 1짱 프로필이 열려요.</div>
+    <button class="btn small outline full" style="min-height:44px" onclick="champToRank('제주')">제주 전체 랭킹 보기</button>
   </div>`;
+  const part = st.part.get('제주') || 0;
   $('champ-list').innerHTML = `<div class="card">` + data.map(d => {
-    if (!d.ch) return `<div class="terr-chip"><span><b>${d.r.name}</b></span><span class="muted">무주공산</span></div>`;
-    return `<div class="terr-chip" onclick="openChamp('${d.r.name}')" style="cursor:pointer">
+    if (!d.ch && !d.n && !st.more) return `<div class="terr-chip"><span><b>${d.r.name}</b></span><span class="muted">무주공산</span></div>`;
+    if (!d.ch) return `<div class="terr-chip" role="button" tabindex="0" onclick="openChamp('${d.r.name}')" style="cursor:pointer"><span><b>${d.r.name}</b></span><span class="muted">${st.more ? '눌러서 확인해 주세요' : '아직 경기 기록이 없어요'}</span></div>`;
+    return `<div class="terr-chip" role="button" tabindex="0" onclick="openChamp('${d.r.name}')" style="cursor:pointer">
       <span>${d.ch.me ? '⭐ ' : ''}<b>${d.r.name}</b> <span class="muted">· ${esc(d.ow.label)}</span></span>
       <span style="white-space:nowrap">👑 ${esc(d.ch.emoji)} ${esc(d.ch.name)}${d.ch.me ? ' (나)' : ''} <b style="color:var(--green)">${d.ch.pts.toLocaleString()}pt</b></span>
     </div>`;
-  }).join('') + `</div>`;
+  }).join('') + `</div>` + (part ? `<div class="muted" style="margin:0 4px 10px">읍·면·동을 아직 고르지 않은 회원${st.more ? '은' : ' ' + part + '명은'} 제주 전체 순위에만 나와요.</div>` : '');
 }
-function renderHomeMap() {
-  const data = REGIONS.map(r => ({ r, ch: regionChamp(r.name) }));
-  const myCount = data.filter(d => d.ch && d.ch.me).length;
+function renderHomeMap() { /* 홈 '지역 정복' 카드 — 내 순위(전국·시·도·구역)와 내 구역 1위. 여기서는 서버에 묻지 않음 */
+  const reg = rgMine(), r = rgRead(reg), st = rgStat(), rows = ['', ...(r.s ? [r.s] : []), ...(r.key && r.key !== r.s ? [r.key] : [])], ch = r.key ? (st.unit.get(r.key) || {}).ch : null;
+  const row = (at) => `<div class="terr-chip"><span>${esc(rgPlace(at))}</span><b>${tmRankTxt((rankedList(undefined, at).find(p => p.me) || {}).rk, true)}</b></div>`;
   $('home-map').innerHTML = `<div class="card">
-    <div class="row"><b style="font-size:14px">🗺️ 동네 1짱 현황</b><span class="badge">⭐ 내 영토 ${myCount}/${REGIONS.length}</span></div>
-    <div style="margin-top:4px">${data.filter(d => d.ch).map(d =>
-      `<div class="terr-chip"><span>${d.ch.me ? '⭐ ' : ''}${d.r.name}</span><span class="muted">👑 ${esc(d.ch.emoji)} ${esc(d.ch.name)}${d.ch.me ? ' (나)' : ''}</span></div>`).join('')}</div>${tmPhoneRank() ? '<div class="muted" style="margin-top:6px">' + TM_GUESS_NOTE + '</div>' : ''}
+    <div class="row"><b style="font-size:14px">내 지역 순위</b><span class="badge">${terrTxt('', st)}</span></div>
+    <div style="margin-top:4px">${rgNoList() ? '<div class="muted" style="padding:7px 4px">회원 명단을 아직 못 받아 순위를 몰라요.</div>' : rgMeOut() ? '<div class="muted" style="padding:7px 4px">내 순위는 랭킹 탭에서 확인해 주세요.</div>' : rows.map(row).join('')}</div>
+    ${ch && !ch.me && !rgNoList() ? `<div class="muted" style="margin-top:6px">${esc(rgPlace(r.key))} 1위 ${esc(ch.name)}</div>` : ''}
+    ${r.st === 'ok' ? '' : '<div class="row" style="margin-top:8px;gap:8px"><span class="muted">' + (rgMineLate() ? '내 프로필을 아직 불러오지 못했어요.</span>' : (r.st === 'part' ? '시·군·구를 고르면 우리 동네 순위도 볼 수 있어요.' : '지역을 아직 고르지 않았어요.') + '</span>' + RG_PICK_BTN) + '</div>'}
+    ${tmPhoneRank() ? '<div class="muted" style="margin-top:6px">' + TM_GUESS_NOTE + '</div>' : ''}
+    <button class="btn small outline full" style="min-height:44px" onclick="mapGo('');showTab('map')">전국 지도 보기</button>
   </div>`;
 }
-function openChamp(region) {
-  const ranks = regionRanking(region);
-  if (!ranks.length) {
-    $('champ-body').innerHTML = `
-    <div style="text-align:center">
-      <div style="font-size:40px">🏳️</div>
-      <h3 style="margin:8px 0 0">${region} — 무주공산</h3>
-      <div class="muted" style="margin-top:8px">아직 이 지역엔 랭커가 없어요.<br>여기서 경기를 기록하는 첫 번째 사람이 1짱이 됩니다!</div>
-      <button class="btn full" style="margin-top:12px" onclick="closeModal('champ')">닫기</button>
-    </div>`;
-    openModal('champ');
-    return;
-  }
-  const ch = ranks[0];
+function champToRank(at) { /* [이 지역 랭킹 보기] → 랭킹 탭을 그 범위로(통산·전체) */
+  closeModal('champ'); rankAt = at; rankMax = 100; const b = document.querySelector('#rank-period [data-p="all"]'), k = document.querySelector('#rank-kind [data-k="all"]');
+  rankKind = 'all'; document.querySelectorAll('#rank-kind .tag-btn').forEach(x => x.classList.toggle('sel', x === k)); showTab('rank'); setRankPeriod('all', b);
+}
+function openChamp(at) {
+  const more = !!(realModeOn && rgLoad.more), name = rgPlace(at), jeju = rgRead(at).s === '제주' && at !== '제주', BTNS = `<button class="btn full outline" style="margin-top:12px" onclick="champToRank('${at}')">이 지역 랭킹 보기</button>
+    <button class="btn full" onclick="closeModal('champ')">닫기</button>`;
+  const simple = (t, d, b) => { $('champ-body').innerHTML = `<div style="text-align:center"><h3 style="margin:8px 0 0">${t}</h3><div class="muted" style="margin-top:8px">${d}</div></div>${b}`; openModal('champ'); };
+  const HOW = '이곳을 주 활동 지역으로 고른 회원 가운데, 1경기 이상 하고 점수가 가장 높은 사람이 1위예요.'; /* 경기를 한 곳이 아니라 회원이 고른 지역 */
+  openChamp._at = at;
+  let ranks, cut = false;
+  if (more) { /* 500명을 넘으면 이 지역만 따로 받아 보여 줌 */
+    const rec = rgFetch(at, 'all', openChamp._again === at); openChamp._again = null;
+    if (rec.st === 'load') { simple(name + ' 랭킹', '이 지역 회원을 불러오고 있어요', '<button class="btn full" style="margin-top:12px" onclick="closeModal(\'champ\')">닫기</button>');
+      const u0 = svMyId(); rec.p.then((r) => { if (openChamp._at === at && $('modal-champ').classList.contains('open')) { if (r || (u0 && svMyId() === u0)) openChamp(at); /* 받는 사이 비워졌으면(경기 승인 등) 다시 받음 */ else closeModal('champ'); } }); return; }
+    if (rec.st === 'err') { simple(name + ' 랭킹', '불러오지 못했어요.', `<button class="btn full outline" style="margin-top:12px" onclick="openChamp._again = '${at}'; openChamp('${at}')">다시 불러오기</button><button class="btn full" onclick="closeModal('champ')">닫기</button>`); return; }
+    ranks = rgPoolList(rec, at, 'all'); cut = rec.more;
+  } else ranks = regionRanking(at);
+  if (!ranks.length) { simple(name + (jeju ? ' — 무주공산' : ' 랭킹'), '아직 이 지역엔 랭커가 없어요.<br>' + HOW, BTNS); return; }
+  const demo = ranks.some(c => c.p && !c.p.cloud), cnt = demo ? '예시 사람 ' + ranks.filter(c => c.p).length + '명' /* v1.88 */ : cut ? '' : jeju ? '총 ' + ranks.length + '명 활동 중' : '회원 ' + ranks.length + '명';
+  const ch = ranks[0].rk ? ranks[0] : null;
+  if (!ch) { simple(name + ' 랭킹', (cnt.replace(/^총 | 활동 중$/g, '').replace(/^(\d+명)$/, '회원 $1') || '회원은 있지만') + ', 아직 경기 기록이 없어요.<br>' + HOW, BTNS); return; }
   const ow = champOwner(ch);
   const myIdx = ranks.findIndex(c => c.me);
   const MEDALS = ['🥇', '🥈', '🥉'];
   const row = (c, i) => `
     <div style="display:flex;align-items:center;gap:7px;padding:7px 10px;border-radius:10px;margin-top:4px;${c.me ? 'background:rgba(47,158,95,.18);outline:1.5px solid rgba(47,158,95,.5)' : 'background:rgba(127,127,127,.08)'}">
-      <span style="width:30px;font-weight:800;font-size:${i < 3 ? '16px' : '12px'}">${MEDALS[i] || (i + 1) + '위'}</span>
+      <span style="width:30px;font-weight:800;font-size:${c.rk && c.rk < 4 ? '16px' : '12px'}">${c.rk ? MEDALS[c.rk - 1] || c.rk + '위' : '-'}</span>
       <span style="font-size:17px">${esc(c.emoji)}</span>
       <b style="flex:1;text-align:left">${esc(c.name)}${c.me ? ' (나)' : ''}</b>
       <span class="muted" style="font-size:11px">NTRP ${c.ntrp.toFixed(1)}</span>
       <b style="min-width:58px;text-align:right">${c.pts.toLocaleString()}pt</b>
     </div>
-    ${c.me && i > 0 ? `<div class="muted" style="font-size:11.5px;text-align:right;margin-top:3px">🔥 ${i === 1 ? '1짱' : i + '위'}까지 ${(ranks[i-1].pts - c.pts + 1).toLocaleString()}pt!</div>` : ''}`;
+    ${c.me && c.rk && i > 0 && ranks[i-1].rk ? `<div class="muted" style="font-size:11.5px;text-align:right;margin-top:3px">🔥 ${i === 1 ? (jeju ? '1짱' : '1위') : i + '위'}까지 ${(ranks[i-1].pts - c.pts + 1).toLocaleString()}pt!</div>` : ''}`;
   let listHtml = ranks.slice(0, 5).map(row).join('');
   if (myIdx >= 5) listHtml += `<div class="muted" style="text-align:center;margin-top:3px">⋯</div>` + row(ranks[myIdx], myIdx);
+  const club = ow.key.indexOf('club-') === 0, mark = (jeju ? '1짱 ' + esc(ch.emoji) + ' ' : '1위 ') + `<b>${esc(ch.name)}</b>` + (club ? ' · ' + esc(ow.label) + ' 세력' : '');
   $('champ-body').innerHTML = `
     <div style="text-align:center">
-      <h3 style="margin:0">${region} 랭킹</h3>
-      <div class="muted" style="margin-top:3px;font-size:12px">1짱 ${esc(ch.emoji)} <b>${esc(ch.name)}</b> · ${esc(ow.label)} 세력 · ${ranks.some(c => c.p && !c.p.cloud) ? '예시 사람 ' + ranks.filter(c => c.p).length + '명' /* v1.88 */ : '총 ' + ranks.length + '명 활동 중'}</div>
+      <h3 style="margin:0">${name} 랭킹</h3>
+      <div class="muted" style="margin-top:3px;font-size:12px">${mark}${cnt ? ' · ' + cnt : ''}</div>
     </div>
     <div style="margin-top:10px">${listHtml}</div>
-    ${myIdx === 0 ? '<div class="muted" style="margin-top:10px;text-align:center">이 지역은 내 영토예요. 도전자들로부터 자리를 지키세요!</div>'
-      : myIdx < 0 ? '<div class="muted" style="margin-top:10px;text-align:center">주 활동 지역을 여기로 바꾸면 이 랭킹에 참여해요.</div>' : ''}
-    <button class="btn full" style="margin-top:12px" onclick="closeModal('champ')">닫기</button>`;
+    ${ch.me ? '<div class="muted" style="margin-top:10px;text-align:center">' + (RG_S.has(at) && at !== '세종' ? '이 지역에서 내가 1위예요.' : '이 지역은 내 영토예요. 도전자들로부터 자리를 지키세요!') + '</div>'
+      : myIdx < 0 && !(more && !rgLoad.mine && rgIn(rgMine(), at)) ? '<div class="muted" style="margin-top:10px;text-align:center">주 활동 지역을 여기로 바꾸면 이 랭킹에 참여해요.</div>' : ''}
+    ${BTNS}`;
   openModal('champ');
 }
 
@@ -7526,7 +7819,7 @@ function openH2H(name) {
     <div style="text-align:center">
       <div class="avatar" style="width:64px;height:64px;font-size:32px;margin:0 auto">${p ? p.emoji : '🎾'}</div>
       <h3 style="margin:8px 0 0">vs ${esc(name)} 맞대결</h3>
-      <div class="muted" style="margin-top:4px">${p ? `NTRP ${p.ntrp.toFixed(1)} · ${esc(p.region)}${tmMannerTxt(p) ? ' · ' + tmMannerTxt(p) : ''}` : '프로필 정보가 없는 상대예요'}</div>
+      <div class="muted" style="margin-top:4px">${p ? `NTRP ${p.ntrp.toFixed(1)}${rgDot(p.region, true)}${tmMannerTxt(p) ? ' · ' + tmMannerTxt(p) : ''}` : '프로필 정보가 없는 상대예요'}</div>
       <div style="margin:10px 0 4px"><span class="badge">${total}전 ${r.w}승 ${r.l}패</span> <span class="badge ${wr >= 50 ? '' : 'orange'}">맞대결 승률 ${wr}%</span></div>
       <div style="margin-top:6px">${form} <span class="muted" style="font-size:11px">최근 맞대결 (최신순)</span></div>
       ${top.length ? `<div class="skill-chips" style="justify-content:center">${top.map(([t, n]) => `<span class="chip">상대 강점: ${t} ×${n}</span>`).join('')}</div>` : ''}
@@ -8172,7 +8465,7 @@ function removeAlert(id) {
 // ===== 레슨/코치 찾기 (v0.11) =====
 function renderCoaches() {
   const region = $('c-region').value, spec = $('c-spec').value;
-  const list = coaches.filter(c => (!region || c.region === region) && (!spec || c.spec === spec));
+  const list = coaches.filter(c => (!region || rgIn(c.region, region)) && (!spec || c.spec === spec));
   $('coach-list').innerHTML = list.length ? list.map(c => `<div class="card row">
     <div style="display:flex;gap:12px;align-items:center">
       <div class="coach-avatar">${c.emoji}</div>
@@ -8235,7 +8528,7 @@ function renderMyClub() {
     <div class="row">
       <div style="display:flex;gap:12px;align-items:center;min-width:0">
         <div class="club-emblem">${esc(c.emoji)}</div>
-        <div style="min-width:0"><h3>${esc(c.name)}</h3><div class="muted">${esc(c.region)} · NTRP ${esc(c.level)} · 멤버 ${c.members.length + 1}명${c.cloud ? '' : ` · 대항전 ${c.wins}승 ${c.losses}패`}</div></div>
+        <div style="min-width:0"><h3>${esc(c.name)}</h3><div class="muted">${rgDot(c.region)}NTRP ${esc(c.level)} · 멤버 ${c.members.length + 1}명${c.cloud ? '' : ` · 대항전 ${c.wins}승 ${c.losses}패`}</div></div>
       </div>
       ${tmClubOwnerBtns(c)}<!-- v1.80: 혼자 남은 클럽장은 [클럽 닫기] -->
     </div>
@@ -8286,8 +8579,12 @@ function saveNameCfg() { try { localStorage.setItem('tm-namecfg', JSON.stringify
 function realName(nm) { return (useRealNames && Object.prototype.hasOwnProperty.call(nameMap, nm) && nameMap[nm]) ? nameMap[nm] : nm; } /* v1.77 B5 검증: constructor 같은 이름이 함수로 바뀌지 않게 */
 function isMe(nm) { return nm === ME.name || nm === realName(ME.name); }
 function rosterNames() { // 미니게임 참가자 후보 (실명 옵션 반영 + 중복 제거)
-  const seen = new Set(), out = [];
-  [ME.name, ...players.map(p => p.name)].map(realName).forEach(nm => { if (nm && !seen.has(nm)) { seen.add(nm); out.push(nm); } });
+  const seen = new Set(), out = [], put = (n) => { const nm = realName(n); if (nm && !seen.has(nm)) { seen.add(nm); out.push(nm); } };
+  put(ME.name);
+  if (!players.some((p) => p.cloud)) { players.forEach((p) => put(p.name)); return out; } /* 둘러보기 예시는 예전 차례 */
+  /* v1.90m: 나 → 내 클럽 회원(차단한 회원 빼고, 모두) → 내 구역 → 내 시·도 → 그 밖(이름 차례), 모두 합쳐 100명까지. 점수 차례로 하지 않음 — 점수가 바뀔 때마다 칸이 자리를 바꿈 */
+  const mc = myClub(), my = rgRead(rgMine()); if (mc) (mc.memberRows || []).forEach((r) => { if (r.name && !tmBlkHas(r.uid)) put(r.name); });
+  players.map((p) => { const r = rgRead(p.region); return [my.key && r.key === my.key ? 0 : my.s && r.s === my.s ? 1 : 2, String(p.name)]; }).sort((a, b) => a[0] - b[0] || a[1].localeCompare(b[1], 'ko')).forEach((x) => { if (out.length < 100) put(x[1]); });
   return out;
 }
 function parseNameMap(txt) {
@@ -9580,7 +9877,7 @@ async function clubAwardImage() { // 시상 이미지 PNG (1080×1350) → 공�
   if (!blob) { toast('이미지 생성 실패'); return; }
   const file = new File([blob], (club || '내기록') + '_' + clubRankMonthLabel(clubRankPeriod).replace(/\s/g, '') + '_시상.png', { type: 'image/png' });
   try {
-    if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: (club || '내 미니게임') + ' 시상' }); return; }
+    if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share(TM_IOS ? { files: [file] } : { files: [file], title: (club || '내 미니게임') + ' 시상' }); return; }
   } catch (e) { if (e && e.name === 'AbortError') return; }
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; document.body.appendChild(a); a.click(); a.remove();
   toast('시상 이미지를 저장했어요 — 단톡방에 올려 보세요');
@@ -9592,7 +9889,7 @@ function renderClubList() {
   const region = $('club-region').value;
   const blkHid = clubs.filter(c => tmBlkClubHidden(c)).length; /* v1.77 차단: 차단한 회원이 만든 클럽은 숨김(내 클럽은 보임) — 가입 거절은 안 함 */
   const list = clubs.filter(c => !tmBlkClubHidden(c) &&
-    (!region || c.region === region) &&
+    (!region || rgIn(c.region, region)) &&
     (!q || c.name.toLowerCase().includes(q) || c.desc.toLowerCase().includes(q) || c.level.includes(q)));
   $('club-count').textContent = (q || region)
     ? `🔎 ${list.length}개 클럽이 검색됐어요`
@@ -9604,7 +9901,7 @@ function renderClubList() {
       <div style="display:flex;gap:12px;align-items:center;min-width:0">
         <div class="club-emblem">${esc(c.emoji)}</div>
         <div style="min-width:0"><h3>${esc(c.name)} ${mine ? '<span class="badge">내 클럽</span>' : ''}</h3>
-        <div class="muted">${esc(c.region)} · NTRP ${esc(c.level)} · 멤버 ${c.members.length + (mine ? 1 : 0)}명${c.cloud ? '' /* v1.88: 서버 클럽에는 대항전 기록이 없음 — '0승 0패'라고 하지 않음 */ : ` · 대항전 ${c.wins}승 ${c.losses}패`}</div>
+        <div class="muted">${rgDot(c.region)}NTRP ${esc(c.level)} · 멤버 ${c.members.length + (mine ? 1 : 0)}명${c.cloud ? '' /* v1.88: 서버 클럽에는 대항전 기록이 없음 — '0승 0패'라고 하지 않음 */ : ` · 대항전 ${c.wins}승 ${c.losses}패`}</div>
         <div style="margin-top:4px">${tmReportBtn({ where: '클럽 둘러보기', club: c.name })}</div></div><!-- v1.77: 신고 · 서버 글은 esc -->
       </div>
       ${mine ? '' : tmJoinBtn(c)}<!-- v1.80: 서버 클럽은 가입 신청 -->
@@ -9753,8 +10050,7 @@ function renderHome() {
   $('st-matches').textContent = myStats.matches;
   $('st-wins').textContent = myStats.wins;
   const ranked = rankedList();
-  const idx = ranked.findIndex(p => p.me);
-  $('st-rank').textContent = tmRankTxt(idx + 1);
+  $('st-rank').textContent = rgNoList() ? '-' : tmRankTxt((ranked.find(p => p.me) || {}).rk);
   $('st-rank-l').textContent = tmPhoneRank() ? '내 랭킹(어림)' : '내 랭킹'; /* v1.88 */
 
   // 다가오는 일정 = 예약 + 매칭(확정/대기)
@@ -10345,7 +10641,7 @@ async function svConfirm(id) {
   try {
     const { error } = await svClient().rpc('confirm_match', { p_match_id: id });
     if (error) throw error;
-    toast('✅ 승인 완료 — 서버 ELO에 반영됐어요');
+    toast('✅ 승인 완료 — 서버 ELO에 반영됐어요'); rgClear(); if (rgLoad.more) { try { renderRank(); } catch (e) {} } /* v1.90m: 따로 받은 목록을 새로 */
     if (!window.__svTestClient) await TMAuth.refreshMyProfile();
     svRenderStats(); svRefresh();
   } catch (e) { toast(/함께 기록할 수 없는/.test(String((e && e.message) || '')) ? '이 경기에는 함께 기록할 수 없는 회원이 있어요 — 거절해 주세요' : '승인 실패: ' + (e.message || e), 4500); if (e && e.code) svRefresh(); } /* v1.77 차단 */
@@ -11066,7 +11362,7 @@ function aiMiniCourt(c, cx, cy, vd) { // 위에서 본 코트 + 착지점
 function aiCropDraw(info) { // 숨은 <video>로 바운스 프레임을 따로 찾아 확대 (본 플레이어는 재생 중이라 건드리지 않음)
   const v = $('vj-video'), c = $('ai-card-crop'); if (!v || !c || !v.videoWidth) return;
   const src = v.currentSrc || v.src; if (!src) return;
-  if (!aiCardVid) { const cv = document.createElement('video'); cv.muted = true; cv.playsInline = true; cv.preload = 'auto'; cv.setAttribute('muted', ''); cv.setAttribute('playsinline', ''); cv.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:0.01;pointer-events:none'; document.body.appendChild(cv); aiCardVid = cv; }
+  if (!aiCardVid) { const cv = document.createElement('video'); cv.muted = true; cv.playsInline = true; cv.preload = TM_IOS ? 'metadata' : 'auto'; cv.setAttribute('muted', ''); cv.setAttribute('playsinline', ''); cv.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:0.01;pointer-events:none'; document.body.appendChild(cv); aiCardVid = cv; }
   const cv = aiCardVid, rb = info.rb, Z = 3.2;
   const draw = () => { try {
     const vw = v.videoWidth, vh = v.videoHeight, rw = c.width / Z, rh = c.height / Z;
@@ -11124,6 +11420,7 @@ async function aiChallengeRun(p, who) { // v1.14: 챌린지 클립이 열리면 
   const v = $('vj-video'); if (!v || !p) return;
   const st = $('cc-view-status');
   await new Promise(res => { if (v.readyState >= 1) return res(); v.addEventListener('loadedmetadata', res, { once: true }); setTimeout(res, 4000); });
+  if (TM_IOS && (v.error || !v.videoWidth)) { const m = /\.webm$/i.test(p.path || '') ? '이 아이폰이 안드로이드 캠의 WebM 영상을 열지 못했어요 — 캠 폰의 클럽캠 설정 › 녹화 형식에서 H.264(MP4)를 골라 주세요' : '받은 영상을 열지 못했어요 — 잠시 뒤 다시 눌러 주세요'; if (st) st.textContent = '챌린지' + (who ? '(' + who + ')' : '') + ': ' + m; toast(m, 7000); return; } /* v1.90i */
   let dur = v.duration;
   if (!isFinite(dur) || dur <= 0) { // MediaRecorder webm은 길이가 Infinity → 끝으로 보내 실제 길이를 알아냄
     try { v.currentTime = 1e6; await new Promise(res => { v.addEventListener('seeked', res, { once: true }); setTimeout(res, 3000); }); } catch (e) {}
@@ -11162,6 +11459,7 @@ async function aiAutoCalib() {
   if (!v || !v.videoWidth) { toast('먼저 영상을 불러와 주세요'); return; }
   aiStatus('✨ 코트 라인 찾는 중…');
   await new Promise(r => setTimeout(r, 30)); // 상태 표시 갱신
+  if (TM_IOS && v.readyState < 2) await mhSeek(v, v.currentTime || 0.001); /* v1.90i 재생한 적 없으면 빈 그림이라 라인을 못 찾음 */
   try {
     const w2 = 480, h2 = Math.max(1, Math.round(480 * v.videoHeight / v.videoWidth));
     const cv = document.createElement('canvas');
@@ -11325,7 +11623,7 @@ async function aiScanClip() { // 📼 클립 전체를 훑어 모든 바운스�
     const cv = document.createElement('canvas');
     cv.width = tw; cv.height = th;
     const cx = cv.getContext('2d', { willReadFrequently: true });
-    const seekTo = t => new Promise(res => { const h = () => { v.removeEventListener('seeked', h); res(); }; v.addEventListener('seeked', h); v.currentTime = t; });
+    const seekTo = t => new Promise(res => { const h = () => { v.removeEventListener('seeked', h); res(); }; v.addEventListener('seeked', h); if (TM_IOS) setTimeout(h, 5000); v.currentTime = t; });
     const frames = [];
     let dPrev = null, dCur = null;
     const total = Math.max(2, Math.round(end / AI_STEP));
@@ -11395,7 +11693,7 @@ async function aiAnalyze() {
     const cv = document.createElement('canvas');
     cv.width = tw; cv.height = th;
     const cx = cv.getContext('2d', { willReadFrequently: true });
-    const seekTo = t => new Promise(res => { const h = () => { v.removeEventListener('seeked', h); res(); }; v.addEventListener('seeked', h); v.currentTime = t; });
+    const seekTo = t => new Promise(res => { const h = () => { v.removeEventListener('seeked', h); res(); }; v.addEventListener('seeked', h); if (TM_IOS) setTimeout(h, 5000); v.currentTime = t; });
     // 1단계: 프레임 캡처
     const caps = [];
     const total = Math.max(2, Math.round((t1 - t0) / AI_STEP));
@@ -11463,7 +11761,7 @@ function mhPick(ev) {
   mhFree(mhRVid); /* v1.87 앞 영상의 미리 보기를 멈추고 숨김 */ mhFiles = fl; mhAn = null; mhOut = null; mhEd = null; mhRecCur = null; { const rs = $('mh-rsave'); if (rs) rs.style.display = 'none'; } { const e = $('mh-ed'); if (e) e.style.display = 'none'; } { const g = $('mh-go'); if (g) g.textContent = '하이라이트 만들기'; }
   const el = $('mh-files'); if (el) el.textContent = fl.length ? fl.length + '개 영상 · ' + Math.round(fl.reduce((a, f) => a + (f.size || 0), 0) / 1048576) + 'MB — ' + fl.map(f => f.name).slice(0, 3).join(', ') + (fl.length > 3 ? ' …' : '') : '';
   const go = $('mh-go'); if (go) go.disabled = !fl.length; const r = $('mh-result'); if (r) r.style.display = 'none';
-  mhStatus(fl.length ? '[하이라이트 만들기]를 누르면 분석을 시작해요 — 분석은 영상 길이의 절반~한 배쯤 걸리고, 그동안 화면을 켜 두세요' : '', null);
+  mhStatus(fl.length ? '[하이라이트 만들기]를 누르면 분석을 시작해요 — ' + (TM_IOS ? '아이폰에서는 영상 길이보다 더 걸릴 수 있어요. 그동안 화면을 켜 두세요' : '분석은 영상 길이의 절반~한 배쯤 걸리고, 그동안 화면을 켜 두세요') : '', null);
   try { if (ev && ev.target) ev.target.value = ''; } catch (e) {}
   if (fl.length) mhPickWarn(fl); // v1.73
   if (fl.length) { const g2 = $('mh-go'); if (g2) g2.disabled = true; mhStaging = mhStage(fl).then(out => { if (mhFiles === fl) { mhFiles = out; mhUrls = []; } }).catch(e => { mhStatus('영상을 읽지 못했어요 (' + ((e && (e.name + ' ' + e.message)) || e) + ') — 영상을 다시 골라 주세요', null); if (mhFiles === fl) mhFiles = []; }).finally(() => { mhStaging = null; const g3 = $('mh-go'); if (g3) g3.disabled = !mhFiles.length; }); }
@@ -11473,6 +11771,7 @@ async function mhStage(files) { // v1.44: 앱 전용 저장소(OPFS)로 복사 �
   if (!navigator.storage || !navigator.storage.getDirectory) return files;
   const root = await navigator.storage.getDirectory().catch(() => null); if (!root) return files;
   try { await root.removeEntry('mh-src', { recursive: true }); } catch (e) {} // 옛 앱 사본(원본은 사진첩에 그대로)
+  if (TM_IOS) return files; /* v1.90i 사파리는 고를 때 이미 따로 떠 둔 사본을 줌 */
   const need = files.reduce((a, x) => a + (x.size || 0), 0);
   try { const e = await navigator.storage.estimate(); if (e.quota && (e.usage || 0) + need > e.quota * 0.7) { mhStatus('폰 공간이 모자라 원본에서 바로 분석해요 — 사진 백업이 돌면 중간에 안 열릴 수 있어요', null); return files; } } catch (e) {}
   const dir = await root.getDirectoryHandle('mh-src', { create: true }), out = []; let done = 0;
@@ -11563,7 +11862,7 @@ async function mhRecCheck() { // 지난 녹화 목록(앱이 꺼졌어도 남은
   try { mhRecOld = (await mhRsessAll()).sort((a, b) => a.t - b.t); } catch (e) { mhRecOld = []; }
   const el = $('mh-recover'); if (!el) return; if (!mhRecOld.length) { el.style.display = 'none'; el.innerHTML = ''; return; }
   el.style.display = 'block';
-  el.innerHTML = '앱으로 찍은 녹화: ' + mhRecOld.map(m => '<span style="display:inline-flex;gap:4px;align-items:center;margin:2px 6px 2px 0">' + esc(mhRecLabel(m)) + ' <button type="button" class="btn small outline" style="padding:2px 6px;font-size:11px" onclick="mhRecOpenSess(' + m.sess + ')">열기</button><button type="button" class="btn small outline" style="padding:2px 6px;font-size:11px" onclick="mhRecSaveSess(' + m.sess + ')">저장</button><button type="button" class="btn small outline" style="padding:2px 6px;font-size:11px;color:#c0392b;border-color:#c0392b" onclick="mhRecDelSess(' + m.sess + ')">지우기</button></span>').join('');
+  el.innerHTML = '앱으로 찍은 녹화: ' + mhRecOld.map(m => '<span style="display:inline-flex;gap:4px;align-items:center;margin:2px 6px 2px 0">' + esc(mhRecLabel(m)) + ' <button type="button" class="btn small outline" style="padding:2px 6px;font-size:11px" onclick="mhRecOpenSess(' + m.sess + ')">열기</button><button type="button" class="btn small outline" style="padding:2px 6px;font-size:11px" onclick="mhRecSaveSess(' + m.sess + ')">저장</button><button type="button" class="btn small outline" style="padding:2px 6px;font-size:11px;color:#c0392b;border-color:#c0392b" onclick="mhRecDelSess(' + m.sess + ')">지우기</button></span>').join('') + (TM_IOS_KEEP ? '<div style="line-height:1.5">' + TM_IOS_KEEP + '</div>' : '');
 }
 async function mhRecFile(m) { // 조각 → 한 파일(MP4면 보통 MP4로)
   const ch = await mhRchunks(m.sess); if (!ch.length) throw new Error('저장된 조각이 없어요');
@@ -11578,10 +11877,11 @@ async function mhRecOpen(m, file) { // 찍으면서 모은 표본으로 바로 �
   mhAn = { files: [{ fi: 0, name: file.name, url: mhUrls[0], dur, vw, vh, H: m.H || null, samples, rallies: mhRallies(samples, dur, vw, vh), date: m.t }] };
   const el = $('mh-files'); if (el) el.textContent = '앱으로 찍은 영상 · ' + mhFmtT(dur) + ' · ' + Math.round(file.size / 1048576) + 'MB';
   const go = $('mh-go'); if (go) go.disabled = false; const rs = $('mh-rsave'); if (rs) rs.style.display = '';
+  if (TM_IOS && m.slow) { mhAn = null; if (go) go.textContent = '하이라이트 만들기'; mhStatus('녹화는 이 앱 안에 있어요. [하이라이트 만들기]를 누르면 공을 찾기 시작해요 — 아이폰에서는 영상 길이보다 더 걸릴 수 있어요. 그동안 화면을 켜 두세요', null); return; } /* v1.90i */
   await mhGo(); // 분석은 이미 됨 → 편집 화면만
 }
 async function mhRecOpenSess(sess) { if (mhBusy) { toast('만드는 중이에요 — 멈춘 뒤 다시 열어 주세요'); return; } /* v1.83 */ const m = mhRecOld.find(x => x.sess === sess); if (!m) return; mhStatus('지난 녹화 여는 중…', null); try { await mhRecOpen(m, await mhRecFile(m)); } catch (e) { mhStatus('열지 못했어요: ' + ((e && e.message) || e), null); } }
-async function mhRecSaveSess(sess) { const m = mhRecOld.find(x => x.sess === sess); if (!m) return; try { const fl = await mhRecFile(m); const r = await ccExportFiles([fl], '테니스 녹화'); if (r !== 'cancel' && r !== 'none') { m.saved = r === 'shared' ? true : 'dl'; await mhRput('sess', m); await mhRecCheck(); } } catch (e) { toast('저장하지 못했어요: ' + ((e && e.message) || e)); } }
+async function mhRecSaveSess(sess) { const m = mhRecOld.find(x => x.sess === sess); if (!m) return; try { const c0 = TM_IOS && mhRecSaveSess.c, fl = c0 && c0.sess === sess ? c0.fl : await mhRecFile(m); if (TM_IOS) mhRecSaveSess.c = { sess, fl }; const r = await ccExportFiles([fl], '테니스 녹화'); if (r === 'shared') mhRecSaveSess.c = null; if (r !== 'cancel' && r !== 'none') { m.saved = r === 'shared' ? true : 'dl'; await mhRput('sess', m); await mhRecCheck(); } } catch (e) { toast('저장하지 못했어요: ' + ((e && e.message) || e)); } }
 async function mhRecSaveCur() { if (!mhRecCur) return; const r = await ccExportFiles([mhRecCur.file], '테니스 녹화'); if (r !== 'cancel' && r !== 'none') { mhRecCur.m.saved = r === 'shared' ? true : 'dl'; try { await mhRput('sess', mhRecCur.m); } catch (e) {} await mhRecCheck(); } }
 async function mhRecDelSess(sess) { const m = mhRecOld.find(x => x.sess === sess); if (!m) return; if (!confirm(mhRecLabel(m) + ' 녹화를 폰의 앱 저장 공간에서 지울까요?' + (m.saved === 'dl' ? ' 다운로드 폴더(내 파일 › 다운로드)에 파일이 있는지 먼저 확인해 주세요 — 지우면 되돌릴 수 없어요.' : m.saved ? '' : ' 아직 사진첩에 저장하지 않았어요 — 지우면 되돌릴 수 없어요.'))) return; try { await mhRdel(sess); } catch (e) {} await mhRecCheck(); }
 function mhRecInfo(t) { const el = $('mh-rinfo'); if (el) el.textContent = t; }
@@ -11614,7 +11914,7 @@ async function mhRecGo(camP, au) {
   rec.ondataavailable = e => { if (!e.data || !e.data.size) return; const i = R.i++, blob = e.data; R.q = R.q.then(() => mhRput('chunks', { sess, i, blob })).catch(err => { R.failN++; mhRecInfo('영상 조각 저장 실패 — 폰 저장 공간을 확인해 주세요 (' + ((err && err.message) || err) + ')'); toast('녹화 저장이 안 되고 있어요 — 저장 공간을 확인해 주세요'); }); };
   rec.addEventListener('start', () => { R.started = true; }); rec.addEventListener('stop', () => { R.recEnded = true; }); /* v1.74e: 브라우저 첫 녹화는 'start'가 1.6~4초 늦고 그 전 장면은 브라우저가 버림(그 전에 멈추면 조각 0바이트) — 줄은 시작 전엔 '녹화 준비 중', 끝까지 조각이 없으면 mhRecStop2가 'empty' */
   stream.getVideoTracks().forEach(t => t.addEventListener('ended', () => { if (mhRec === R && !R.stopping) { mhRecStop('카메라가 끊겨서 여기까지 저장해요…').then(r => toastVis(r === 'empty' ? '카메라가 끊겨서 녹화가 저장되지 않았어요 — 녹화가 시작되기 전이었어요' : '카메라가 끊겨서 여기까지 저장했어요', 8000)); /* v1.73: 이유는 녹화 화면 줄에, 알림은 화면이 닫히고 폰을 다시 볼 때 */ } }));
-  rec.start(5000);
+  rec.start(TM_IOS ? 1000 : 5000);
   if (navigator.storage && navigator.storage.estimate) navigator.storage.estimate().then(e => { if (!e || !e.quota) return; R.leftMin = Math.max(0, Math.floor((e.quota * 0.8 - (e.usage || 0)) / (rbps / 8 * 60 * 1.3))); }).catch(() => {}); // v1.73: 남은 녹화 시간 — 녹화 화면 위 줄에(알림은 녹화 화면에 가려 안 보임)
   try { if (navigator.wakeLock) R.wake = await navigator.wakeLock.request('screen'); } catch (e) {}
   mhLoadModel().then(() => { R.ready = true; }).catch(e => mhRecInfo('공 인식 모델을 못 불러와 녹화만 해요 (' + ((e && e.message) || e) + ')'));
@@ -11626,7 +11926,7 @@ async function mhRecGo(camP, au) {
       if (R.k > 0 && (mt - R.lastMt > 0.05 || mt <= R.lastMt)) R.k = 0;
       try { if (R.k === 0) R.asp = R.aspOff || v.videoWidth !== vw || v.videoHeight !== vh ? null : (R.asp0 !== undefined ? R.asp0 : (R.asp0 = mhAspNew(vw, vh))); /* v1.83: 세로로 든 폰 등 16:9가 아닌 카메라 영상은 조각으로(mhScan과 같은 도우미). 16:9·크기가 바뀐 경우는 옛 줄 그대로 */ if (R.asp) { mhAspGrab(R.asp, v, R.k); R.aspBad = 0; } else R.pool[R.k].getContext('2d').drawImage(v, 0, 0, 512, 288); R.ts[R.k] = t; R.lastMt = mt; R.k++; } catch (e) { R.k = 0; if (R.asp && (R.aspBad = (R.aspBad || 0) + 1) >= 3) { mhAspOff(R.asp, e); R.asp = null; R.aspOff = true; } }
       if (R.k === 3) { R.k = 0; R.busy = true; const tt = R.ts.slice();
-        mhInf++; /* v1.83 */ (R.asp ? mhAspRun(R.asp, aiModelThr()) : WASB.detectFrames(R.pool, vw, vh, { all: true, topk: 3, thr: aiModelThr() })).then(res => { const q = mhPickBall(res, tt, vw, R.band); if (q) m.samples.push(q); }).catch(() => {}).finally(() => { R.busy = false; mhInf--; }); }
+        mhInf++; /* v1.83 */ (R.asp ? mhAspRun(R.asp, aiModelThr()) : WASB.detectFrames(R.pool, vw, vh, { all: true, topk: 3, thr: aiModelThr() })).then(res => { const q = mhPickBall(res, tt, vw, R.band); if (q) m.samples.push(q); }).catch(() => {}).finally(() => { R.busy = false; mhInf--; if (TM_IOS) mhRecSlow(R, tt[2]); }); }
     }
     v.requestVideoFrameCallback(step);
   };
@@ -11636,7 +11936,7 @@ async function mhRecGo(camP, au) {
     if (mhRec !== R || R.stopping) return; tick++; const t = (performance.now() - R.t0p) / 1000; m.dur = t; /* v1.73: 멈추는 중엔 줄을 덮지 않음 */
     if (!m.H && tick % 5 === 1) { try { const H = mhCalib(v, true); if (H) { m.H = Array.from(H); R.band = mhBandFor(H, vh); } } catch (e) {} }
     let nr = 0; if (tick % 3 === 0) { try { nr = mhRallies(mhDropStatic(m.samples, vw), t, vw, vh).length; R.nr = nr; } catch (e) {} }
-    mhRecInfo((R.started || R.i ? '녹화 중 ' : '녹화 준비 중 ') /* v1.74e 녹화기가 아직 시작 전 */ + mhFmtT(t) + ' · 공 ' + m.samples.length + '번 · 랠리 ' + (R.nr || 0) + '개' + (m.H ? ' · 코트 인식됨' : ' · 코트 찾는 중') + (R.ready ? '' : ' · 모델 준비 중') + (R.failN ? ' · 저장 실패 ' + R.failN : '') + (R.leftMin != null && R.leftMin - t / 60 < 40 ? ' · 저장 공간 약 ' + Math.max(0, Math.round(R.leftMin - t / 60)) + '분 남음' : ''));
+    mhRecInfo((R.started || R.i ? '녹화 중 ' : '녹화 준비 중 ') /* v1.74e 녹화기가 아직 시작 전 */ + mhFmtT(t) + ' · 공 ' + m.samples.length + '번 · 랠리 ' + (R.nr || 0) + '개' + (m.H ? ' · 코트 인식됨' : ' · 코트 찾는 중') + (R.ready ? '' : TM_IOS && m.slow ? ' · 이 폰은 느려서 녹화만 해요(공 찾기는 끝난 뒤에)' : ' · 모델 준비 중') + (R.failN ? ' · 저장 실패 ' + R.failN : '') + (R.leftMin != null && R.leftMin - t / 60 < 40 ? ' · 저장 공간 약 ' + Math.max(0, Math.round(R.leftMin - t / 60)) + '분 남음' : ''));
     if (tick % 10 === 0) { try { await mhRput('sess', m); } catch (e) {} } // 앱이 꺼져도 표본·길이 남김
     if (tick % 30 === 0 && navigator.storage && navigator.storage.estimate) { try { const e = await navigator.storage.estimate(); if (!R.stopping && e.quota && e.usage > e.quota * 0.8) { mhRecStop('저장 공간이 부족해서 녹화를 멈춰요…').then(r => toastVis(r === 'empty' ? '저장 공간이 부족해서 녹화를 멈췄어요 — 저장된 영상은 없어요' : '저장 공간이 부족해서 녹화를 멈췄어요 — 찍힌 영상은 안전해요', 8000)); /* v1.74e empty */ } /* v1.73 */ } catch (x) {} }
   }, 1000);
@@ -11803,7 +12103,7 @@ function mhScan(v, dur, band, onProg) { // 소리 없이 배속 재생하며 연
   const ts = [0, 0, 0];
   v.muted = true; v.playbackRate = rate;
   return new Promise(resolve => {
-    let fin = false, wd = null;
+    let fin = false, wd = null, deny = 0; mhScan.denied = false;
     const finish = () => {
       if (fin) return; fin = true; clearInterval(wd); mhPlaying = false; try { v.pause(); } catch (e) {}
       const t0 = performance.now(); const wait = () => { if (!busy || performance.now() - t0 > 5000) resolve(samples); else setTimeout(wait, 50); }; wait();
@@ -11837,8 +12137,8 @@ function mhScan(v, dur, band, onProg) { // 소리 없이 배속 재생하며 연
     };
     v.addEventListener('ended', () => setTimeout(finish, 400), { once: true });
     wd = setInterval(() => { // 화면이 꺼졌다 돌아오면 재생 재개, 5초 넘게 프레임이 안 오면 재생 다시
-      if (fin) return;
-      if (document.visibilityState === 'visible' && (v.paused || performance.now() - lastCb > 5000) && !v.ended) { const stuck = !v.paused && !v.seeking && v.readyState < 3 && performance.now() - lastCb > 5000; /* v1.83: 재생 중인데 5초 넘게 프레임이 없고 받아 둔 장면도 없음 = 디코더가 배속을 못 따라가 멈춤(60장 영상을 2~4배속으로 볼 때 — play()로는 안 풀림, v1.82부터) */ v.play().catch(() => {}); if (performance.now() - lastCb > 5000) { lastCb = performance.now(); if (stuck) { rateCap = Math.max(1, Math.min(rateCap, rate) * 0.6); rate = Math.min(rate, rateCap); k = 0; try { v.playbackRate = rate; v.currentTime = v.currentTime + 0.05; } catch (e) {} } /* 배속의 위를 낮추고 제자리에서 0.05초 건너뛰면 다시 흐름 — 멈추지 않는 영상에서는 이 줄이 돌지 않음 */ v.requestVideoFrameCallback(step); } }
+      if (fin) return; if (mhStop || deny > 2) { mhScan.denied = !mhStop; return finish(); }
+      if (document.visibilityState === 'visible' && (v.paused || performance.now() - lastCb > 5000) && !v.ended) { const stuck = !v.paused && !v.seeking && v.readyState < 3 && performance.now() - lastCb > 5000; /* v1.83: 재생 중인데 5초 넘게 프레임이 없고 받아 둔 장면도 없음 = 디코더가 배속을 못 따라가 멈춤(60장 영상을 2~4배속으로 볼 때 — play()로는 안 풀림, v1.82부터) */ v.play().then(() => { deny = 0; }, e => { if (TM_IOS && e && e.name === 'NotAllowedError') deny++; }); if (performance.now() - lastCb > 5000) { lastCb = performance.now(); if (stuck) { rateCap = Math.max(1, Math.min(rateCap, rate) * 0.6); rate = Math.min(rate, rateCap); k = 0; try { v.playbackRate = rate; v.currentTime = v.currentTime + 0.05; } catch (e) {} } /* 배속의 위를 낮추고 제자리에서 0.05초 건너뛰면 다시 흐름 — 멈추지 않는 영상에서는 이 줄이 돌지 않음 */ v.requestVideoFrameCallback(step); } }
     }, 1500);
     mhPlaying = true; v.requestVideoFrameCallback(step); v.play().catch(() => {});
   });
@@ -12947,6 +13247,7 @@ async function mhAnalyzeAll() {
       const doneNow = base + t, remainV = Math.max(0, mhFiles.slice(fi + 1).length ? (total - doneNow) + 0 : dur - t), wall = (performance.now() - t0w) / 1000, speed = doneNow / Math.max(1, wall);
       mhStatus('분석 중 ' + (fi + 1) + '/' + mhFiles.length + ' · ' + Math.round(100 * t / dur) + '% · 공 ' + ns + '번 확인 · ' + rate.toFixed(1) + '배속' + (speed > 0.05 && wall > 8 ? ' · 약 ' + mhFmtT(remainV / speed) + ' 남음' : '') + ' — 화면을 켜 두세요', 100 * (fi + t / dur) / mhFiles.length);
     });
+    if (mhScan.denied) { an.files.push({ fi, name: f.name, err: '아이폰이 영상 재생을 막았어요 — 저전력 모드이거나 폰이 뜨거우면 그래요. 저전력 모드를 끄고 다시 눌러 주세요', no: 1 }); continue; }
     doneV += dur;
     const samples = mhDropStatic(samples0, vw); // v1.37 멈춘 물체 제거
     const rallies = mhRallies(samples, dur, vw, vh);
@@ -13038,7 +13339,7 @@ function mhKakaoTip(size, cc) { // v1.73: 카톡은 동영상으로 보내면 �
   if (size > 285 * 1048576) return ' · 카톡 파일 한도(300MB)를 넘을 수 있어요 — 보내려면 랠리 수를 줄여 다시 만들어 주세요';
   const ios = /iP(hone|ad|od)/.test(navigator.userAgent);
   if (cc) return ' · 카톡에 선명하게 보내려면 저장된 파일을 카톡 대화방 + → 파일로(원본 그대로) — 그냥 동영상으로 보내면 카톡이 화질을 낮춰요';
-  return ios ? ' · 카톡에 선명하게 보내려면 [저장 · 공유] → 파일에 저장 뒤 카톡 대화방 + → 파일로(원본 그대로) — 공유에서 바로 카톡을 고르면 카톡이 화질을 낮춰요'
+  return ios ? ' · 사진첩에 넣으려면 [저장 · 공유] → 비디오 저장 · 카톡에 선명하게 보내려면 [저장 · 공유] → 파일에 저장 뒤 카톡 대화방 + → 파일로(원본 그대로) — 공유에서 바로 카톡을 고르면 카톡이 화질을 낮춰요'
     : ' · 카톡에 선명하게 보내려면 [폰에 저장] 뒤 카톡 대화방 + → 파일로 보내세요(원본 그대로) — 동영상으로 보내면 카톡이 화질을 낮춰요';
 }
 async function mhOutBlack(ov) { // v1.73: 결과 영상의 제목(0.4초)·끝 카드(끝 0.5초 전) — 캔버스만 그린 장면이 둘 다 검으면 이 폰은 캔버스 녹화가 검게 나옴(원본이 검게 그려지는 v1.29c 문제와 헷갈리지 않음). 못 그리면 모름 = null
@@ -13125,7 +13426,7 @@ async function mhGo(onlyIdx) {
   { const pv = $('mh-pv'); if (pv) try { pv.pause(); } catch (e) {} }
   // 탭 안에서(제스처): 동영상 요소·소리 경로 준비 — iOS는 탭 안에서 한 번 재생해 둬야 나중에 소리 있는 재생이 됨
   const mkV = () => { const e = document.createElement('video'); e.playsInline = true; e.preload = 'auto'; e.setAttribute('playsinline', ''); Object.assign(e.style, { position: 'fixed', right: '10px', bottom: '84px', width: '128px', height: '72px', objectFit: 'contain', opacity: '1', zIndex: '10050', borderRadius: '8px', background: '#000', boxShadow: '0 2px 8px rgba(0,0,0,.35)', pointerEvents: 'none', display: 'none' }); document.body.appendChild(e); return e; }; // v1.29c: 2px·투명이면 안드로이드 크롬이 그리기를 멈출 수 있어 쓰는 동안 작은 썸네일로 보이게
-  if (!mhVid) { mhVid = mkV(); mhVid.muted = true; }
+  if (!mhVid) { mhVid = mkV(); mhVid.muted = true; } if (TM_IOS) tmMhTap();
   if (!mhRVid) mhRVid = mkV();
   if (opt.audio) { try { if (!mhActx) mhActx = new (window.AudioContext || window.webkitAudioContext)(); if (mhActx.state !== 'running') mhActx.resume(); if (!mhSrcNode) { mhSrcNode = mhActx.createMediaElementSource(mhRVid); mhSilent = mhActx.createGain(); mhSilent.gain.value = 0; mhSrcNode.connect(mhSilent); mhSilent.connect(mhActx.destination); } } catch (e) { console.warn('mh audio', e); } } // 노드가 어디에도 안 이어지면 재생이 멈춤 → 소리 0으로 항상 연결
   if (!mhUrls[0]) mhUrls[0] = URL.createObjectURL(mhFiles[0]);
@@ -13140,6 +13441,7 @@ async function mhGo(onlyIdx) {
     mhAn.files.forEach(F => { if (!F.split && F.samples) { F.serves = mhServes(F); F.rallies = mhSplitServe(F); F.split = true; } }); // v1.40 서브로 포인트 나누기(한 번만)
     const all = []; mhAn.files.forEach(F => (F.rallies || []).forEach(r => all.push({ F, r })));
     const errs = mhAn.files.filter(F => F.err).map(F => F.name + ': ' + F.err);
+    if (TM_IOS && !all.length && mhAn.files.some(F => F.no)) { mhAn = null; mhStatus(errs.join(' / '), null); return; } /* v1.90i */
     if (!all.length) { mhStatus('랠리를 못 찾았어요 — 코트 뒤쪽에서 가로로, 코트 전체가 보이게 찍은 영상인지 확인해 주세요' + (errs.length ? ' (' + errs.join(' / ') + ')' : ''), null); return; }
     all.forEach(q => { if (q.r.shotsDone) return; const k = mhShots(q.F, q.r); Object.assign(q.r, k, { shotsDone: true }); if (k.serve && k.serve.t0 - 1.0 < q.r.t0) q.r.t0 = Math.max(0, q.r.t0 - 1.5, k.serve.t0 - 1.0); }); // v1.40 타수·서브(한 번만)
     if (!mhEd || mhEd.an !== mhAn) { mhEdBuild(all); const kk = mhEd.rows.filter(x => x.keep).length; mhStatus('랠리 장면 ' + all.length + '개를 찾았어요' + (opt.minShots > 0 && !kk ? ' — 앱이 센 타수로 ' + opt.minShots + '타 이상인 장면은 없어요(타수가 가장 많은 장면도 약 ' + Math.max(0, ...all.map(q => q.r.shots || 0)) + '타)' : '') + (kk ? (kk < all.length ? ' · 앱이 먼저 ' + kk + '개를 골라 두었어요' : ' · 앱이 모두 골라 두었어요') + ' — 필요하면 아래 목록에서 바꾸고' : ' — 아래 목록에서 넣을 랠리를 고르고') + '([보기]로 미리 보기) [고른 랠리로 하이라이트 만들기]를 누르세요' + (errs.length ? ' (' + errs.join(' / ') + ')' : ''), null); mhRptNote(kk, errs.length ? ' (' + errs.join(' / ') + ')' : ''); /* v1.87 체크를 바꾸면 이 줄도 맞게 */ return; } // v1.41 편집 화면
@@ -13174,7 +13476,7 @@ async function mhGo(onlyIdx) {
     }
     mhChecking = false;
     const lst = $('mh-list'); if (lst) lst.textContent = '찾은 랠리 ' + all.length + '개 중 ' + sel.length + '개 · ' + sel.map(q => (mhFiles.length > 1 ? (q.F.fi + 1) + '번 ' : '') + mhFmtT(q.r.t0) + ' (' + (q.r.shots != null ? '약 ' + q.r.shots + '타 ' : '') + Math.round(q.r.dur) + '초)').join(', ') + (mhAn.files.some(F => F.H) ? '' : ' · 코트 자동 인식이 안 돼 옆 코트 공도 섞일 수 있어요');
-    mhStatus((out.black ? '결과 화면이 검게 나왔어요 — 화면을 켜 둔 채 다시 만들어 보세요 · ' : '') + '완성 — ' + Math.round(out.blob.size / 1048576) + 'MB' + mhLkNote() + mhKakaoTip(out.blob.size) + (errs.length ? ' (' + errs.join(' / ') + ')' : '') + (out.diag ? ' · ' + out.diag : ''), null);
+    mhStatus((out.black ? '결과 화면이 검게 나왔어요 — 화면을 켜 둔 채 다시 만들어 보세요 · ' : '') + (TM_IOS && tmMakeHid ? '만드는 동안 화면이 꺼지거나 다른 앱으로 가서 멈춘 장면이 있을 수 있어요 — 화면을 켜 둔 채 다시 만들어 주세요 · ' : '') + '완성 — ' + Math.round(out.blob.size / 1048576) + 'MB' + mhLkNote() + mhKakaoTip(out.blob.size) + (errs.length ? ' (' + errs.join(' / ') + ')' : '') + (out.diag ? ' · ' + out.diag : ''), null);
   } catch (e) {
     console.warn('mh', e); mhStatus('실패: ' + ((e && e.message) || e), null); { const rr = $('mh-result'); if (rr && rr.style.display === 'none') mhOut = null; } /* v1.73: 다시 만들다 실패하면 숨긴 검은 결과를 남기지 않음 */
   } finally {
@@ -13183,6 +13485,7 @@ async function mhGo(onlyIdx) {
     try { if (mhWake) { mhWake.release(); mhWake = null; } } catch (e) {}
     if (go) go.disabled = !mhFiles.length; if (st) st.style.display = 'none';
     try { mhRptDone(one); } catch (e) {} /* v1.87 완성 영상 아래 '원본 → 완성 영상' */
+    if (TM_IOS) try { sessionStorage.removeItem('tm-mh-run'); } catch (e) {}
   }
 }
 async function mhSave() { // v1.73: 공유 시트 없이 폰에 바로 저장(안드로이드 다운로드 폴더 → 갤러리 Download) — 카톡 + → 파일로 원본 화질 보내기용
@@ -13424,9 +13727,9 @@ async function aiAnalyzeDeepWasb(v, opts) { // 현재 시점 앞 1.2초~뒤 0.8�
   let t0 = more ? Math.min(dur, aiDeep.t1 + STEP) : Math.max(0, v.currentTime - 1.5);
   let t1 = more ? Math.min(dur, t0 + 2.0) : Math.min(dur, v.currentTime + 0.8);
   const tMax = more ? Math.min(dur, t0 + 3.5) : Math.min(dur, v.currentTime + 3.3);
-  aiTraj = [];
+  aiTraj = []; if (TM_IOS && v.readyState < 2) await mhSeek(v, v.currentTime || 0.001); /* v1.90i 위와 같음 */
   if (!aiH) { try { const m = aiAutoCalibCore(v); if (m) aiStatus(aiCalUnref ? '코트 윤곽은 잡았지만 흰 라인에 맞춰지지 않았어요(인아웃은 보류) — 공 탐지 시작' : '📐 코트 자동 보정 완료 (' + (m === 'auto-svc' ? '베이스라인·서비스라인 기준' : '네 귀퉁이') + ') — 공 탐지 시작'); } catch (e) {} } /* v1.67 */
-  const seekTo = t => new Promise(res => { const h = () => { v.removeEventListener('seeked', h); res(); }; v.addEventListener('seeked', h); v.currentTime = t; });
+  const seekTo = t => new Promise(res => { const h = () => { v.removeEventListener('seeked', h); res(); }; v.addEventListener('seeked', h); if (TM_IOS) setTimeout(h, 5000); v.currentTime = t; });
   const grab = () => { const c = document.createElement('canvas'); c.width = WASB.W; c.height = WASB.H; c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); return c; };
   // v0.82 먼 코트용 크롭 (가로 25~75%, 세로 15~65% = 원본 대비 2배 확대)
   const FX = 0.25, FY = 0.15, FW = 0.5, FH = 0.5;
@@ -13638,7 +13941,7 @@ async function covAnalyze() {
     const end = Math.min(v.duration || 0, 90); // 최대 90초
     const step = 0.35;
     const pts = [];
-    const seekTo = t => new Promise(res => { const h = () => { v.removeEventListener('seeked', h); res(); }; v.addEventListener('seeked', h); v.currentTime = t; });
+    const seekTo = t => new Promise(res => { const h = () => { v.removeEventListener('seeked', h); res(); }; v.addEventListener('seeked', h); if (TM_IOS) setTimeout(h, 5000); v.currentTime = t; });
     for (let t = 0; t <= end; t += step) {
       await seekTo(t);
       const poses = await poseDet.estimatePoses(v);
@@ -14151,6 +14454,7 @@ function recPick(withAudio) {
   const list = withAudio
     ? ['video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4;codecs=avc1,mp4a', 'video/mp4']
     : ['video/webm;codecs=vp8', 'video/webm', 'video/mp4;codecs=avc1', 'video/mp4'];
+  if (TM_IOS) list.sort((a, b) => b.startsWith('video/mp4') - a.startsWith('video/mp4')); /* v1.90i iOS 18.4부터 WebM도 된다고 답함 — 카톡·옛 아이폰은 MP4라야 함 */
   const m = list.find(t => typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(t)) || '';
   const type = m.startsWith('video/mp4') ? 'video/mp4' : m ? 'video/webm' : '';
   return { mime: m, type: type || 'video/mp4', ext: type === 'video/webm' ? 'webm' : 'mp4' };
@@ -14423,7 +14727,7 @@ async function mrTryOpen() {
     $('vc-player').style.display = 'block';
     vcSync.a = vcSync.b = null;
     const setSync = (el, key, endMs) => new Promise((res, rej) => {
-      el.onerror = () => rej(new Error('영상이 깨져 열 수 없어요. 두 폰 모두 방을 나갔다 다시 들어와 주세요')); /* v1.88: 예전엔 '다운로드 중…'에서 멈춰 있었음(v1.87 이하 폰이 깨진 클립을 보낼 수 있음) */
+      el.onerror = () => rej(new Error(TM_IOS && el === b && /webm/i.test(data.type || '') ? '상대 폰이 보낸 WebM 영상을 이 아이폰이 열지 못했어요. 상대 폰에서 봐 주세요' : '영상이 깨져 열 수 없어요. 두 폰 모두 방을 나갔다 다시 들어와 주세요')); /* v1.88: 예전엔 '다운로드 중…'에서 멈춰 있었음(v1.87 이하 폰이 깨진 클립을 보낼 수 있음) */
       el.onloadedmetadata = () => {
         vcSync[key] = mrSyncPos(c.at, endMs, el.duration);
         el.currentTime = vcSync[key]; res();
@@ -15254,6 +15558,7 @@ function ccRenderSegInfo() {
   const el = $('cc-seg-n'), mb = $('cc-seg-mb');
   if (el) el.textContent = ccSegN;
   if (mb) mb.textContent = Math.round(ccSegBytes / 1048576);
+  { const k = $('cc-ios-keep'); if (k) k.hidden = !ccSegN; } /* v1.90i 아이폰에만 있는 칸 */
 }
 
 // --- 폰 내부 저장(IndexedDB) — 서버로는 ✂️ 클립만 올라감 ---
@@ -15269,7 +15574,7 @@ function ccPutSeg(at, blob) {
   return new Promise((res, rej) => {
     const tx = ccDb.transaction('segs', 'readwrite');
     tx.objectStore('segs').put({ at, blob });
-    tx.oncomplete = res; tx.onerror = () => rej(tx.error);
+    tx.oncomplete = res; tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error || new Error('저장이 중단됨')); if (TM_IOS) setTimeout(() => rej(new Error('저장이 30초 넘게 끝나지 않음')), 30000); /* v1.90i 끝나지 않는 저장은 녹화를 멈춘 채 알림도 없었음 */
   });
 }
 let ccQuota = null; // {used, quota} MB (v0.76)
@@ -15316,7 +15621,7 @@ async function ccPrune() { // 오래된 세그먼트부터 삭제해 CC_MAX_SEGS
   await new Promise((res, rej) => {
     const tx = ccDb.transaction('segs', 'readwrite'); const st = tx.objectStore('segs');
     drop.forEach(k => st.delete(k));
-    tx.oncomplete = res; tx.onerror = () => rej(tx.error);
+    tx.oncomplete = res; tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error || new Error('정리가 중단됨'));
   });
   ccStatus('🧹 오래된 구간 ' + drop.length + '개를 지웠어요 (최근 ' + CC_MAX_SEGS + '분만 보관)'); ccLog('prune', drop.length + '개 삭제, 최근 ' + CC_MAX_SEGS + '분 유지(조각 ' + (keys.length - drop.length) + '개)');
 }
@@ -15493,7 +15798,8 @@ function cvPullMsg(data) {
   }).catch(() => { if (cur) cur.bad = true; }); // v1.73: 쓰기 실패는 그 파일만 표시
   else P.chunks.push(data);
 }
-function ccAllSegs() {
+function ccAllSegs() { return ccAllSegs1().catch(() => ccOpenDb().then(d => { try { ccDb.close(); } catch (e) {} ccDb = d; return ccAllSegs1(); })); } /* v1.90i 사파리가 연결을 끊으면(WebKit 273827) 영상이 있는데도 '없어요'라고 했음 */
+function ccAllSegs1() {
   return new Promise((res, rej) => {
     const rq = ccDb.transaction('segs', 'readonly').objectStore('segs').getAll();
     rq.onsuccess = () => res(rq.result || []);
@@ -15793,6 +16099,9 @@ async function ccStopRec() {
   await Promise.race([done, new Promise(res => setTimeout(res, 3000))]); // v1.30: 멈춘 녹화기는 onstop이 안 올 수 있음
 }
 let ccSealP = null; // v1.30
+function ccReopen(ms) { /* v1.90i 저장소를 새로 엶 — ms 안에 답이 없으면 실패로(녹화기를 멈춘 채 끝없이 기다리지 않게). 늦게 온 연결은 ccDb가 비어 있으면 쓰고, 이미 다른 연결이 있으면 닫음 */
+  ccDb = null; return Promise.race([ccOpenDb().then(d => { if (ccDb) d.close(); else ccDb = d; }), new Promise((_, no) => setTimeout(() => no(new Error('저장소가 ' + ms / 1000 + '초 넘게 안 열림')), ms))]);
+}
 async function ccSealSeg() { // 녹화를 멈추고 현재 구간을 통째로 폰에 저장, 청크 반환 (호출자가 재시작)
   if (ccSealP) { try { await ccSealP; } catch (e) {} return []; } // v1.30: 이미 저장 중이면 같은 조각을 두 번 저장하지 않음
   let sealDone; ccSealP = new Promise(r => { sealDone = r; });
@@ -15801,21 +16110,23 @@ async function ccSealSeg() { // 녹화를 멈추고 현재 구간을 통째로 �
   await ccStopRec();
   const chunks = ccChunks; ccChunks = []; // v1.30: 저장한 조각은 비움(녹화 재시작 전에 또 저장해도 중복 없음)
   if (chunks.length > 1) { const lastAt = chunks[chunks.length - 1].at, ty = (segMeta && segMeta.codec) || (ccFmt && ccFmt.type) || 'video/webm'; ccPrevChunks = { c: [chunks[0]].concat(chunks.slice(1).filter(c => c.at >= lastAt - 62000)), type: ty, ext: ty.indexOf('mp4') >= 0 ? 'mp4' : 'webm' }; } // v1.58b 챌린지가 바로 앞 구간을 볼 수 있게(머리 + 끝) · v1.58c 30초, 그 구간의 형식
+  if (chunks.length > 1 && !ccDb) { try { await ccReopen(ccSaveFailN ? 3000 : 10000); /* 이미 실패를 말한 뒤에는 짧게만 기다림(녹화기가 멈춰 있는 시간) */ } catch (e) { ccSaveFailN++; ccLog('save-fail', '저장소를 열지 못함 ' + String((e && (e.name + ' ' + e.message)) || e).slice(0, 60)); ccStatus('영상이 저장되지 않고 있어요 — 이 폰의 저장소를 열 수 없어요'); try { ccDownAlert(true, '영상 저장소를 열 수 없어요', { say: '영상이 저장되지 않고 있어요. 폰을 확인해 주세요', kind: 'save' }); } catch (x) {} } } /* v1.90i 예전엔 1분마다 조용히 버렸음 */
   if (chunks.length > 1 && ccDb) {
     try {
       const blob = new Blob(chunks.map(c => c.blob), { type: ccFmt.type });
       if (!(await ccSpaceOk(blob.size))) return chunks; // v1.36: 한도 80%를 넘을 저장은 하지 않고 녹화를 멈춤(DB 전체 소실 방지)
-      try { await ccPutSeg(Date.now(), blob); }
+      const segAt = Date.now(); /* v1.90i 늦게 끝난 저장과 다시 한 저장이 한 칸에 */
+      try { await ccPutSeg(segAt, blob); }
       catch (e1) { // v1.36: 연결이 닫혔으면 다시 열어 한 번 더
         ccLog('save-retry', String((e1 && e1.message) || e1).slice(0, 80));
-        try { ccDb.close(); } catch (x) {} ccDb = await ccOpenDb();
-        await ccPutSeg(Date.now(), blob);
+        try { ccDb.close(); } catch (x) {} await ccReopen(30000);
+        await ccPutSeg(segAt, blob);
       }
       ccSaveFailN = 0; if (ccDownKind === 'save') ccDownAlert(false); // v1.51 저장이 다시 되면 저장 알림 해제
       { const bb = blob, mm = segMeta; setTimeout(async () => { try { const h = new Uint8Array(await bb.slice(0, 8).arrayBuffer()); const ok = (h[0] === 0x1A && h[1] === 0x45 && h[2] === 0xDF && h[3] === 0xA3) || (h[4] === 0x66 && h[5] === 0x74 && h[6] === 0x79 && h[7] === 0x70); if (!ok) { ccLog('seg-bad', '저장한 영상 머리가 이상함 ' + Array.from(h.slice(0, 8)).join(',')); ccStatus('⚠️ 방금 저장한 영상 파일이 이상해요 — 클럽캠을 껐다 켜 주세요'); try { if (window.speechSynthesis && window.SpeechSynthesisUtterance) { const u = new SpeechSynthesisUtterance('녹화 파일이 이상해요. 클럽캠을 껐다 켜 주세요'); u.lang = 'ko-KR'; u.volume = 1; speechSynthesis.speak(u); } } catch (x) {} return; } } catch (e) {} ccRecFpsCheck(bb, mm); }, 50); } // v1.48 실제 녹화 장수 · v1.48b 파일 머리 검사
       ccSegN++; ccSegBytes += blob.size; ccRenderSegInfo(); try { sessionStorage.setItem('tm-cc-alive', String(Date.now())); } catch (x) {} /* v1.52c 이어 가는 세션 판단 */
       if (ccSegN % 5 === 1) ccLog('save', ccSegN + '개째 ' + Math.round(blob.size / 1048576) + 'MB/구간, 누적 ' + Math.round(ccSegBytes / 1048576) + 'MB');
-      await ccPrune();
+      try { await Promise.race([ccPrune(), new Promise((_, no) => setTimeout(() => no(new Error('3초 넘게 안 끝남 — 뒤에서 계속')), 3000))]); } catch (e) { ccLog('prune-fail', String((e && e.message) || e).slice(0, 80)); } /* v1.90i 예전엔 정리가 중단되면 녹화가 조용히 멈췄고, 실패하면 저장된 영상을 저장 안 됐다고 했음 */
     } catch (e) { ccStatus('⚠️ 영상 저장 실패 — 이 구간은 저장되지 않았어요 (' + ((e && e.message) || e) + ')'); ccLog('save-fail', String((e && e.message) || e)); if (++ccSaveFailN >= 1) { try { ccDownAlert(true, '영상 저장이 안 되고 있어요', { say: '영상 저장이 안 되고 있어요. 폰 저장 공간을 확인해 주세요', kind: 'save' }); } catch (x) {} } } // v1.36: 조용히 실패하지 않게
   }
   return chunks;
@@ -16155,7 +16466,7 @@ function ccGuardTick(v) {
   if (v && v.videoWidth && v.videoWidth < v.videoHeight) { // 폰은 가로로 걸었는데 화면 자동 회전이 꺼져 있으면 영상이 옆으로 누운 채 저장됨
     const pageLandscape = window.innerWidth > window.innerHeight;
     if (pageLandscape && ccOrientFixN < 1) { ccOrientFixN++; ccLog('orient-mismatch', v.videoWidth + 'x' + v.videoHeight + ' · ' + ccOrientStr()); } // v1.49d: 다시 열어도 방향은 안 바뀜(크롬은 장면마다 화면 방향으로 돌림) — 기록만
-    if (Date.now() - ccOrientWarnAt > 20000) { ccOrientWarnAt = Date.now(); ccStatus('⚠️ 영상이 세로(옆으로 누운 상태)로 찍히고 있어요 — 폰의 화면 자동 회전을 켜고 가로로 돌려 주세요. 가로가 되면 카메라를 자동으로 다시 열어요'); toast('영상이 옆으로 누워 저장되고 있어요 — 자동 회전을 켜고 폰을 가로로'); ccLog('orient-warn', v.videoWidth + 'x' + v.videoHeight); }
+    if (Date.now() - ccOrientWarnAt > 20000) { ccOrientWarnAt = Date.now(); ccStatus('⚠️ 영상이 세로(옆으로 누운 상태)로 찍히고 있어요 — 폰의 화면 자동 회전을 켜고 가로로 돌려 주세요. 가로가 되면 카메라를 자동으로 다시 열어요'); toast('영상이 옆으로 누워 저장되고 있어요 — 자동 회전을 켜고 폰을 가로로'); ccLog('orient-warn', v.videoWidth + 'x' + v.videoHeight); if (TM_IOS && Date.now() - ccOrientAskAt > 300000) { ccOrientAskAt = Date.now(); clAutoSay('영상이 옆으로 누워 찍히고 있어요. 화면 회전 잠금을 풀고 폰을 가로로 돌려 주세요'); if (ccChan) { try { ccChan.send({ type: 'broadcast', event: 'orientlost', payload: { at: Date.now(), ios: 1 } }); } catch (e) {} } } }
   } else if (v && v.videoWidth) ccOrientFixN = 0;
   if (ccEcoAuto && !ccEco && !clOn && !ccBusy && Date.now() - ccLastTouch > CC_ECO_AUTO_MS) { ccEco = true; ccEcoApply(); ccLog('eco-auto', ''); } // 설정은 저장하지 않음(다음 시작은 평소대로)
 }
@@ -16227,7 +16538,7 @@ function ccScore(p) {
   el.style.display = 'block';
   el.textContent = (p.done ? '경기 종료 · ' : '') + d0 + ' : ' + d1 + '  ·  게임 ' + (Number(p.g0) || 0) + '-' + (Number(p.g1) || 0) + (p.sets ? '  ·  세트 ' + String(p.sets).slice(0, 20) : '');
 }
-function ccHlPut(rec) { return new Promise((res, rej) => { const tx = ccDb.transaction('hl', 'readwrite'); tx.objectStore('hl').put(rec); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); }
+function ccHlPut(rec) { return new Promise((res, rej) => { const tx = ccDb.transaction('hl', 'readwrite'); tx.objectStore('hl').put(rec); tx.oncomplete = res; tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error || new Error('저장이 중단됨')); }); }
 function ccHlAll() { return new Promise((res, rej) => { const rq = ccDb.transaction('hl', 'readonly').objectStore('hl').getAll(); rq.onsuccess = () => res((rq.result || []).sort((a, b) => a.at - b.at)); rq.onerror = () => rej(rq.error); }); }
 function ccHlClear() { return new Promise((res, rej) => { const tx = ccDb.transaction('hl', 'readwrite'); tx.objectStore('hl').clear(); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); }
 function ccHlRender() { const el = $('cc-hl-n'); if (el) el.textContent = ccHlN; }
@@ -16268,10 +16579,10 @@ async function ccBuildHighlight() { // 보관한 클립을 순서대로 재생�
   const fmt = recPickShare(false); // v1.31 카톡용 MP4
   const rec = new MediaRecorder(stream, fmt.mime ? { mimeType: fmt.mime, videoBitsPerSecond: 7000000 } : undefined); // v1.32 화질 · v1.73 가로도 7Mbps(1280×720)
   const parts = []; rec.ondataavailable = e => { if (e.data && e.data.size) parts.push(e.data); };
-  const status = t => { const el = $('cc-hl-status'); if (el) el.textContent = t; };
+  const status = t => { const el = $('cc-hl-status'); if (el) el.textContent = TM_IOS ? t.replace(' — 저장 중', '').replace('하이라이트 저장 완료', '하이라이트를 만들었어요 — 아래 단추로 저장해 주세요').replace('저장은 됐고 ', '아래 단추로 저장할 수 있어요 — ') : t; };
   rec.start(1000);
   let srcH = 0;
-  const v = document.createElement('video'); v.muted = true; v.playsInline = true; Object.assign(v.style, { position: 'fixed', right: '10px', bottom: '84px', width: '128px', height: '72px', objectFit: 'contain', zIndex: '10050', borderRadius: '8px', background: '#000', pointerEvents: 'none' }); document.body.appendChild(v); // v1.29c: 보이게(2px·투명이면 안드로이드가 그리기를 멈출 수 있음)
+  const v = document.createElement('video'); v.muted = true; v.playsInline = true; if (TM_IOS) v.preload = 'metadata'; Object.assign(v.style, { position: 'fixed', right: '10px', bottom: '84px', width: '128px', height: '72px', objectFit: 'contain', zIndex: '10050', borderRadius: '8px', background: '#000', pointerEvents: 'none' }); document.body.appendChild(v); // v1.29c: 보이게(2px·투명이면 안드로이드가 그리기를 멈출 수 있음)
   try {
     for (let i = 0; i < clips.length; i++) {
       const c = clips[i];
@@ -16305,7 +16616,7 @@ async function ccBuildHighlight() { // 보관한 클립을 순서대로 재생�
   await new Promise(res => { rec.onstop = res; rec.stop(); });
   let out = new Blob(parts, { type: fmt.type }); if (fmt.type === 'video/mp4') out = await mp4Defrag(out); // v1.38
   status('하이라이트 완성 ' + Math.round(out.size / 1048576) + 'MB — 저장 중');
-  await ccExportFiles([new File([out], '하이라이트_' + todayStr() + '.' + fmt.ext, { type: fmt.type })], '하이라이트');
+  { const hf = new File([out], '하이라이트_' + todayStr() + '.' + fmt.ext, { type: fmt.type }); if (TM_IOS) ccIosHl(hf); else await ccExportFiles([hf], '하이라이트'); }
   if (ccChan && !ccOffline() && out.size < 45 * 1048576) { // 본폰으로 전송 (판독 센터에 자동 오픈) · v1.57 중계가 없으면 안 함
     try {
       const path = 'cam/' + (ccCode || 'X') + '/hl-' + Date.now() + '.' + fmt.ext;
@@ -16582,8 +16893,8 @@ async function ccExportFiles(files, title, opt) { // 공유 시트 우선 (아�
   const big = /Android/i.test(navigator.userAgent) && files.some(f => (f.size || 0) > 48 * 1048576); // v1.73: 안드로이드 크롬은 50MB 넘는 파일을 공유 못 함
   const dl = !!(opt && opt.download) || big;
   if (!dl) try {
-    if (navigator.share && navigator.canShare && navigator.canShare({ files })) { await navigator.share({ files, title: title || '테니스메이트' }); return 'shared'; }
-  } catch (e) { if (e && e.name === 'AbortError' && !/fail/i.test(e.message || '')) return 'cancel'; } // v1.73: 'Share failed'(크기 초과 등)는 취소가 아님 → 다운로드
+    if (navigator.share && navigator.canShare && navigator.canShare({ files })) { await navigator.share(TM_IOS ? { files } : { files, title: title || '테니스메이트' }); return 'shared'; }
+  } catch (e) { if (TM_IOS) return tmIosShareErr(e); if (e && e.name === 'AbortError' && !/fail/i.test(e.message || '')) return 'cancel'; } // v1.73: 'Share failed'(크기 초과 등)는 취소가 아님 → 다운로드
   if (big && !(opt && opt.download)) toast('50MB가 넘어 공유 대신 폰에 저장해요 — 내 파일 › 다운로드(갤러리 Download)에서 찾을 수 있어요', 6000);
   for (const f of files) {
     const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove();
@@ -16600,6 +16911,7 @@ async function ccShareAll() { // 💾 캠 영상 내보내기 — 5개씩 공유
   const files = segs.map(seg => { const d = new Date(seg.at); const ext = seg.blob && seg.blob.type && seg.blob.type.includes('mp4') ? 'mp4' : 'webm'; return new File([seg.blob], '클럽캠_' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '_' + pad(d.getHours()) + pad(d.getMinutes()) + pad(d.getSeconds()) + '.' + ext, { type: seg.blob.type || 'video/mp4' }); });
   const canShare = !!(navigator.share && navigator.canShare && navigator.canShare({ files: files.slice(0, 1) }));
   if (!canShare) { toast('이 폰은 공유 시트를 지원하지 않아 다운로드로 저장해요'); return ccSaveAll(); }
+  if (TM_IOS) return ccShareAllIos(segs, files);
   let BATCH = 10; try { BATCH = parseInt(localStorage.getItem('tm-cc-batch') || '10', 10) || 10; } catch (e) {} // v0.95: 묶음 크기 선택 (0 = 전부)
   if (BATCH <= 0 || BATCH > files.length) BATCH = files.length;
   toast('📤 ' + files.length + '개를 ' + Math.ceil(files.length / BATCH) + '번에 나눠 공유해요 — "비디오 저장"(사진 앨범) 또는 드라이브를 고르세요' + (BATCH >= 20 ? ' (한 번에 많이 보내면 아이폰이 실패할 수 있어요 — 실패하면 묶음을 줄이세요)' : ''));
@@ -16639,6 +16951,7 @@ async function ccSaveAll() { // 쌓인 세그먼트를 파일로 내려받기 (�
     await new Promise(r => setTimeout(r, 600));
     URL.revokeObjectURL(a.href);
   }
+  if (TM_IOS) { toast('파일 앱 › 다운로드에 ' + segs.length + '개가 다 있는지 봐 주세요 — 이 폰의 캠 영상은 지우지 않고 그대로 뒀어요', 7000); return; }
   if (confirm('폰 안의 캠 영상 ' + segs.length + '개를 지울까요? (용량 확보)\n\n내 파일 › 다운로드에 ' + segs.length + '개가 다 있는지 먼저 확인해 주세요 — 여러 파일 다운로드를 막으면 첫 파일만 저장돼요. 되돌릴 수 없어요. (나중에 지우기 버튼으로 지워도 돼요)')) {
     const okDel = await ccDelSegs(segs.map(x => x.at)).then(() => true, () => false); // v1.73: 내려받은 것만(그사이 새로 녹화된 조각은 남김)
     await ccSegCount();
@@ -17124,7 +17437,7 @@ function clDraw() { // 오버레이: 코트 윤곽(주황) + 마지막 바운스
   }
 }
 // ── 라이브 판정 학습 모델 (v1.07): 프레임 차분 대신 소형 v4(ONNX, wasb.js)로 공 후보 추출. rVFC 틱에서 3장을 모아 한 번 추론(폴드3 WebGPU ≈0.3초/3장 → 초당 7~10장 표본), 추론 중엔 틱 건너뜀. 트랙은 판독 센터와 같은 aiTrackCands(정지 공 제거·속도 예측 연결). 느린 폰(900ms/3장 넘게 5회)은 프레임 차분으로 자동 전환 ──
-let clModel = !!navigator.gpu; try { const s0 = localStorage.getItem('tm-cl-model'); if (s0 !== null) clModel = s0 === '1'; } catch (e) {}
+let clModel = !!navigator.gpu && !TM_IOS; try { const s0 = localStorage.getItem('tm-cl-model'); if (s0 !== null) clModel = s0 === '1'; } catch (e) {}
 let clModelLive = false, clMBusy = false, clMK = 0, clMN = 0, clMPool = null, clMT = [0, 0, 0], clMSlow = 0;
 function clModelSet(on) { clModel = !!on; try { localStorage.setItem('tm-cl-model', clModel ? '1' : '0'); } catch (e) {} if (clOn) toast('다음에 라이브 판정을 켤 때부터 적용돼요'); }
 function clModelFile() { const mf = (typeof aiModelFile === 'string' ? aiModelFile : '').split('|')[0]; return /tiny_xl/.test(mf) ? mf : 'ball_tiny_xl_v16.onnx'; } // WASB 원본(5MB)은 라이브엔 느려 소형만
@@ -17132,7 +17445,7 @@ function clModelFile() { const mf = (typeof aiModelFile === 'string' ? aiModelFi
 //    늘여 그린 착지가 카메라에서 먼 쪽으로 20cm쯤 밀렸음(10/18 가까운 베이스라인 드롭 오차 중앙 21cm·챌린지 1.5cm, 자동 콜 4번 모두 틀림). 모든 카메라 화면을 512×288 고리 버퍼(36장 ≈ 1.2초, 약 21MB)에 두고,
 //    성긴 표본이 찾은 바운스가 라인 1m(먼 절반 2m) 안이면 착지 ±0.1초 연속 6장(2묶음 — 착지를 앞뒤 2장씩 못 감싸면 1묶음씩 최대 2번 더)만 다시 추론해 챌린지 규칙(낮은 점수 잇기·정리·기준 시각 바운스·보간)으로 착지를 잡음.
 //    실패하면 예전 성긴 결과. 느슨한 방아쇠(트랙 4점·착지 앞뒤 1점)는 다시 보기가 확인할 때만 콜. 설정 tm-cl-fill(WebGPU 폰 기본 켬). 저절로 쉼: 다시 보기 평균 1.5초↑·3장 추론 평균 0.5초↑(이번 라이브 동안 — 느림 = 발열 의심)·배터리 20% 이하(충전 중 아님)·절전 녹화. 사람은 부르지 않음(정확도만 예전으로)
-let clFillOn = !!navigator.gpu, clFillUser = false; try { const s0 = localStorage.getItem('tm-cl-fill'); if (s0 !== null) { clFillOn = s0 === '1'; clFillUser = true; } } catch (e) {} /* v1.69b clFillUser = 사용자가 정함 — 안 정했으면 WebGPU로 실제로 돌 때만(clModelStart) */
+let clFillOn = !!navigator.gpu && !TM_IOS, clFillUser = false; try { const s0 = localStorage.getItem('tm-cl-fill'); if (s0 !== null) { clFillOn = s0 === '1'; clFillUser = true; } } catch (e) {} /* v1.69b clFillUser = 사용자가 정함 — 안 정했으면 WebGPU로 실제로 돌 때만(clModelStart) */
 let clFillLoose = true; /* 느슨한 방아쇠 — 시험 도구가 끌 수 있게 변수로(사용자 설정 아님) */
 let clLkAll = false, clLkLogAt = 0, clAutoHoldN = 0; /* v1.69b 자동 콜 라인 확인: clLkAll = 시험 도구가 모든 콜에 라인 확인을 기록(자동 콜이 아니어도, 사용자 설정 아님) · 보류 기록 간격 · 보류한 자동 콜 수 */
 const CL_FR_N = 36, CL_FILL_W = 0.1;
@@ -17875,8 +18188,8 @@ function cvCamDown(p, slot) { // v1.16: 캠이 끊겨 사람이 눌러 줘야 �
 }
 let cvOrientSaid = 0;
 function cvOrientLost(p, slot) { // v1.49c: 캠 폰 가로 고정이 풀림 — 본폰에 표시 + 말로(1분에 한 번)
-  const st = $('cc-view-status'); if (st) st.textContent = (slot === 'B' ? 'B 캠' : '캠') + ' 화면 가로 고정이 풀렸어요 — 캠 폰 화면 가운데를 한 번 눌러 주세요 (영상이 세로로 찍힐 수 있어요)';
-  if (Date.now() - cvOrientSaid > 60000) { cvOrientSaid = Date.now(); try { aiSay((slot === 'B' ? '비 ' : '') + '캠 화면 가로 고정이 풀렸어요'); } catch (e) {} }
+  const io = p && p.ios, st = $('cc-view-status'); /* v1.90i 아이폰은 눌러서 고칠 수 없음 */ if (st) st.textContent = (slot === 'B' ? 'B 캠' : '캠') + (io ? ' 영상이 옆으로 누워 찍히고 있어요 — 캠 폰의 화면 회전 잠금을 풀고 가로로 돌려 주세요' : ' 화면 가로 고정이 풀렸어요 — 캠 폰 화면 가운데를 한 번 눌러 주세요 (영상이 세로로 찍힐 수 있어요)');
+  if (Date.now() - cvOrientSaid > 60000) { cvOrientSaid = Date.now(); try { aiSay((slot === 'B' ? '비 ' : '') + (io ? '캠 영상이 옆으로 누워 찍히고 있어요' : '캠 화면 가로 고정이 풀렸어요')); } catch (e) {} }
 }
 function cvCamUp(p, slot) {
   const k = p && p.kind, st = $('cc-view-status'); if (st) st.textContent = (slot === 'B' ? 'B 캠' : '캠') + (k === 'save' ? ' 영상 저장이 다시 돼요 (저장 못 한 구간이 있을 수 있어요)' : k === 'space' ? ' 저장 공간 알림이 풀렸어요' : ' 카메라가 다시 켜졌어요' + (p && p.sec ? ' (' + p.sec + '초 끊김)' : '')); // v1.51e 종류대로
@@ -18943,7 +19256,7 @@ function tmMannerTxt(p) { /* v1.88: 매너 글(없으면 빈 글) — 서버 회
 }
 function matchScore(p) {
   const lvl = Math.max(0, 1 - Math.abs(p.ntrp - ME.ntrp) / 1.5);          // 실력 유사도 40%
-  const region = p.region === ME.region ? 1 : 0.3;                        // 지역 25%
+  const region = (typeof rgSame === 'function' ? rgSame(p.region, ME.region) : p.region === ME.region) ? 1 : 0.3; /* v1.90m: 같은 시·군·구(옛 글자도 알아들음). 둘 다 비면 같은 동네가 아님 */                        // 지역 25%
   const manner = Math.max(0, Math.min(1, ((p.manner || 4) - 3) / 2));     // 매너 20%
   const act = Math.min(1, (p.matches || 0) / 30);                         // 활동량 15%
   if (p.cloud) return Math.round((lvl * 0.4 + region * 0.25 + act * 0.15) / 0.8 * 100); /* v1.88: 서버 회원은 매너를 빼고(지어낸 4점이 들어갔음) — 실력·지역·경기 수의 비율은 그대로 */
@@ -18971,7 +19284,7 @@ function partnerCard(p) {
       <div class="avatar">${p.emoji}</div>
       <div>
         <h3>${esc(p.name)} <span class="badge">NTRP ${p.ntrp.toFixed(1)}</span> <span class="match-pct">💚 ${matchScore(p)}%</span></h3>
-        <div class="muted">${esc(p.region)} · ${esc(p.style)} · 승률 ${wr}%${tmMannerTxt(p) ? ' · ' + tmMannerTxt(p) : ''}</div>
+        <div class="muted">${rgDot(p.region)}${esc(p.style)} · 승률 ${wr}%${tmMannerTxt(p) ? ' · ' + tmMannerTxt(p) : ''}</div>
         ${top.length ? `<div class="skill-chips">${top.map(([t, n]) => `<span class="chip">${t} ×${n}</span>`).join('')}</div>` : ''}
         ${p.cloud || tmRealMode() ? '' /* v1.88: 회원의 시간표는 서버에 없음(회원 번호로 만든 값이었음) */ : `<div style="margin-top:4px">${ov.length ? `<span class="avail-badge">⏰ ${availLabel(ov[0])}${ov.length > 1 ? ` 외 ${ov.length - 1}칸` : ''} 겹침</span>` : `<span class="avail-badge off">⏰ 겹치는 시간 없음</span>`}</div>`}
       </div>
@@ -18996,7 +19309,7 @@ function renderPartners() {
   tmPartnerUi();
   const region = $('f-region').value, ntrp = $('f-ntrp').value, sort = $('f-sort').value;
   let list = players.filter(p =>
-    (!region || p.region === region) && (!ntrp || p.ntrp === parseFloat(ntrp)));
+    (!region || rgIn(p.region, region)) && (!ntrp || p.ntrp === parseFloat(ntrp)));
   const keyFn = sort === 'manner' ? (p => p.manner || 0)
     : sort === 'wr' ? (p => p.matches ? p.wins / p.matches : 0)
     : sort === 'exp' ? (p => p.matches || 0)
@@ -19079,7 +19392,7 @@ function rejectReq(id) {
 function openProfile() {
   $('pf-name').value = ME.name;
   $('pf-ntrp').value = ME.ntrp.toFixed(1);
-  $('pf-region').value = ME.region;
+  rgPickSet('pf-region', rgMineLate() ? '' : ME.region);
   $('pf-style').value = ME.style;
   renderAccountBox(); // v0.38: 서버 모드 + 로그인 시 계정 박스 표시 (데모 모드에서는 빈 칸)
   openModal('profile');
@@ -19102,13 +19415,14 @@ function saveProfile() {
   const name = ($('pf-name').value.trim() || ME.name).slice(0, 20); /* v1.82: 서버가 받는 길이(20자) */
   { const bad = tmNickBad(name); if (bad) { toast(bad, 3500); return; } } /* v1.82: 바꾸기 전에 확인 — 창은 그대로 */
   const pn = parseFloat($('pf-ntrp').value), newNtrp = isNaN(pn) ? ME.ntrp : pn;
-  const region = $('pf-region').value || ME.region, style = $('pf-style').value.trim().slice(0, 40);
+  if (rgPickPart('pf-region')) { toast('시·군·구까지 골라 주세요', 3500); return; } /* v1.90m */
+  const region = $('pf-region').value || (rgMineLate() ? '' : ME.region), style = $('pf-style').value.trim().slice(0, 40);
   if (/[<>\x00-\x1f\x7f]/.test(style)) { toast('플레이 스타일에 < > 는 쓸 수 없어요 — 빼고 다시 저장해 주세요', 3500); return; } /* 서버 017 tm_text_ok */
   const apply = (edited) => { /* v1.82b R2: edited = 기다리는 사이 칸을 또 고침 → 창을 닫지 않음 */
     ME.name = name;
     if (newNtrp !== ME.ntrp) { ME.cal = newNtrp; ME.calDelta = 0; } // v0.8: NTRP 수동 변경 시 보정 리셋
     ME.ntrp = newNtrp;
-    ME.region = region;
+    if (region) ME.region = region; rgClear(); /* v1.90m */
     ME.style = style;
     // v0.22: 이름 변경 시 1짱 기록·플렉스 리그·디비전 리그·시즌 아카이브·소모임·커뮤니티·번개 모임 이름 일괄 동기화
     syncMyName(oldName);
@@ -19121,7 +19435,7 @@ function saveProfile() {
     const pfVals = () => ['pf-name', 'pf-ntrp', 'pf-region', 'pf-style'].map((k) => String($(k).value)), snap = pfVals(), pre = [ME.name, ME.ntrp.toFixed(1), ME.region, ME.style], tk = saveProfile._busy = { uid: tmSessUid() }; /* v1.82b R2: 누른 때의 계정·칸 값(snap)과 창을 새로 열면 보이는 값(pre) */
     const mineNow = () => !!tk.uid && TMAuth.isLoggedIn && tmSessUid() === tk.uid; /* 기다리는 사이 로그아웃했거나 다른 계정이 되지 않았나 */
     toast('저장하는 중이에요');
-    TMAuth.updateMyProfile({ nickname: name, ntrp: newNtrp, region: region, play_style: style }).then((p) => {
+    TMAuth.updateMyProfile({ nickname: name, ntrp: newNtrp, region: region || undefined, play_style: style }).then((p) => {
       if (saveProfile._busy === tk) saveProfile._busy = false;
       if (!mineNow()) return; /* v1.82b R2: 지금 화면(로그아웃·다른 계정)에는 입히지 않고 '저장되었어요'도 하지 않음 — 예전엔 로그아웃한 화면에 '저장되었어요'가 뜨고 다른 계정 이름표가 앞 계정 이름으로 바뀌었음 */
       if (!p) { toast('저장하지 못했어요 — 잠시 뒤에 다시 해 주세요', 4000); return; }
@@ -19474,31 +19788,129 @@ function bumpKind(obj, kind, won) {
   obj[m] = (obj[m] || 0) + 1;
   if (won) obj[w] = (obj[w] || 0) + 1;
 }
-function rankedList(period) {
-  const all = [
-    ...players.map(p => ({ ...p, me: false })),
-    { name: ME.name, ntrp: ME.ntrp, matches: myStats.matches, wins: myStats.wins, pts: myStats.pts,
-      monthPts: myStats.monthPts, seasonPts: myStats.seasonPts,
-      sPts: myStats.sPts, dPts: myStats.dPts, sMatches: myStats.sMatches, sWins: myStats.sWins,
-      dMatches: myStats.dMatches, dWins: myStats.dWins, me: true }
-  ];
-  if (period === 'all' && rankKind !== 'all') {
-    const key = rankKind === 'd' ? 'dPts' : 'sPts';
-    const mkey = rankKind === 'd' ? 'dMatches' : 'sMatches';
-    // 해당 종목 1경기 이상만 순위에 (서버 랭킹 뷰와 동일) — 나는 0전이어도 보여줌
-    return all.filter(p => (p[mkey] || 0) > 0 || p.me).sort((a, b) => ((b[key] == null ? 1000 : b[key])) - ((a[key] == null ? 1000 : a[key])));
+/* ===== v1.90m 전국 랭킹 — 셈·받기 ===== */
+function rgMeRow() { return { uid: svMyId() || '', name: ME.name, emoji: '⭐', region: rgMine(), ntrp: ME.ntrp, matches: myStats.matches, wins: myStats.wins, pts: myStats.pts, monthPts: myStats.monthPts, seasonPts: myStats.seasonPts, sPts: myStats.sPts, dPts: myStats.dPts, sMatches: myStats.sMatches, sWins: myStats.sWins, dMatches: myStats.dMatches, dWins: myStats.dWins, me: true, p: null }; }
+function rgMeOut() { return !!(realModeOn && rgLoad.more && !rgLoad.mine); } /* 받은 500명 안에 내가 없음 — 받은 목록만으로 내 순위를 말하지 않음 */
+function rankedList(period, at) { /* 범위(at — 안 주면 전국) 안의 차례. rk = 순위(그 종목 0경기면 null) */
+  const all = [...players.map(p => ({ ...p, me: false })), rgMeRow()], out = rgMeOut();
+  let list;
+  if (period === 'month' || period === 'season') { const key = period + 'Pts'; list = all.filter(p => rgIn(p.region, at)).sort((a, b) => (b[key] || 0) - (a[key] || 0)).map((p, i) => ({ ...p, rk: i + 1 })); }
+  else {
+    const kind = period === 'all' ? rankKind : 'all', m = RG_KIND[kind][1];
+    list = rgRankList(kind === 'all' ? all : all.filter(p => (p[m] || 0) > 0 || p.me), kind, at); /* 단식·복식은 1경기 이상만(서버 랭킹 뷰와 같음) — 나는 0전이어도 보여 줌 */
   }
-  const key = period === 'month' ? 'monthPts' : period === 'season' ? 'seasonPts' : 'pts';
-  return all.sort((a, b) => (b[key] || 0) - (a[key] || 0));
+  return out ? list.map(p => (p.me ? { ...p, rk: null } : p)) : list;
+}
+function rgWait(q, ms) { return Promise.race([Promise.resolve(q), new Promise((r) => setTimeout(() => r({ data: null, error: { message: 'timeout' } }), ms || 12000))]); }
+function rgRow(pr, kind) { /* 서버 줄(profiles 또는 종목 순위 뷰) → 표에 쓰는 모양 */
+  const n = (v, z) => (v == null || isNaN(Number(v)) ? z : Number(v)), o = { uid: pr.id, name: String(pr.nickname || ''), region: pr.region || '', ntrp: parseFloat(pr.ntrp) || 3.0, emoji: '☁️', cloud: true, me: false };
+  if (kind === 'all') return { ...o, pts: n(pr.elo_pts, 1000), matches: n(pr.matches, 0), wins: n(pr.wins, 0) };
+  const [p, m, w] = RG_KIND[kind]; o[p] = n(pr.pts, 1000); o[m] = n(pr.matches, 0); o[w] = n(pr.wins, 0); return o;
+}
+async function rgRanked(rows, q) { /* 501줄이 다 찼을 때만 '경기한 회원'을 한 번 더 받아(q) 먼저 담고, 남는 자리에 경기 안 한 회원 — 가입만 한 회원(1,000점)이 점수가 내려간 회원을 밀어내지 않게. more = 못 담은 회원이 있음, cut = 경기한 회원도 다 못 담음 */
+  if (rows.length <= 500) return { rows, more: false, cut: false };
+  const { data, error } = await rgWait(q()); if (error || !Array.isArray(data)) return null;
+  const out = data.slice(0, 500); rows.forEach((x) => { if (x && out.length < 500 && !(x.matches > 0)) out.push(x); });
+  return { rows: out, more: true, cut: data.length > 500 };
+}
+function rgFetch(at, kind, again) { /* 회원이 500명을 넘을 때만: 그 범위·종목만 따로 받음. 5분 두고, 실패하면 단추로만 다시. 늦게 온 답(로그아웃·다른 계정)은 버림 */
+  const key = kind + '|' + at, old = rgPool.get(key);
+  if (old && !again && (old.st !== 'ok' || Date.now() - old.t < 300000)) return old;
+  if (old && old.st === 'load') return old;
+  const uid = svMyId(), seq = rgSeq, rec = { st: 'load', t: Date.now(), rows: [], more: false, cut: false, mine: false }, drop = () => { if (rgPool.get(key) === rec) rgPool.delete(key); return null; };
+  rec.p = (async () => {
+    try {
+      if (!uid) throw new Error('rg'); /* 로그인이 풀림 — 서버가 0줄을 줘도 '회원이 없어요'라고 하지 않음 */
+      const all = kind === 'all', mk = (played) => { let q = all ? svClient().from('profiles').select('id, nickname, ntrp, region, elo_pts, matches, wins').is('deleted_at', null) : svClient().from(kind === 's' ? 'rankings_singles' : 'rankings_doubles').select('id, nickname, region, ntrp, pts, matches, wins');
+        if (played) q = q.gt('matches', 0); if (at) q = q.or(rgOr(at)); return q.order(all ? 'elo_pts' : 'pts', { ascending: false }).order('wins', { ascending: false }).order('id').limit(501); };
+      const { data, error } = await rgWait(mk(false)); if (error || !Array.isArray(data)) throw new Error('rg');
+      const g = all ? await rgRanked(data, () => mk(true)) : { rows: data.slice(0, 500), more: data.length > 500, cut: data.length > 500 }; if (!g) throw new Error('rg'); /* 단식·복식 순위 뷰에는 경기한 회원만 있음 */
+      if (seq !== rgSeq || svMyId() !== uid) return drop();
+      rec.more = g.more; rec.cut = g.cut; const rows = g.rows.filter((x) => x && x.id && rgIn(x.region, at));
+      rec.mine = rows.some((x) => x.id === uid); rec.rows = rows.filter((x) => x.id !== uid && x.nickname).map((x) => rgRow(x, kind)); rec.st = 'ok';
+    } catch (e) { if (seq !== rgSeq || svMyId() !== uid) return drop(); rec.st = 'err'; }
+    rec.t = Date.now(); return rec;
+  })();
+  rgPool.set(key, rec); return rec;
+}
+function rgPoolList(rec, at, kind) { /* 따로 받은 줄 + 나 한 번(받은 줄이 잘렸는데 거기 내가 없으면 뺌), 차단한 회원은 뺌 */
+  const m = RG_KIND[kind][1], me = rgMeRow(), L = rec.rows.filter((x) => !tmBlkHas(x.uid));
+  if (!rec.more || rec.mine) L.push(me);
+  return rgRankList(L.filter((x) => (kind === 'all' || (x[m] || 0) > 0 || x.me)), kind, at);
+}
+function rgCount(at, kind) { /* 나보다 앞선 사람 수를 서버에 물음(받은 줄 안에 내가 없을 때만). 숫자가 오지 않으면 모름 — 짐작하지 않음 */
+  const [pk, , wk, P, M, W] = RG_KIND[kind], pts = Number(myStats[pk]), win = Number(myStats[wk]) || 0, key = 'n|' + kind + '|' + at, old = rgPool.get(key); if (old && old.k === pts + '|' + win && (old.st !== 'ok' || Date.now() - old.t < 300000)) return old; /* 내 점수가 바뀌면 다시 물음 */
+  const uid = String(svMyId() || ''), seq = rgSeq, rec = { st: 'load', t: Date.now(), n: null, k: pts + '|' + win }, drop = () => { if (rgPool.get(key) === rec) rgPool.delete(key); return null; }, blk = [...tmBlkS().ids].filter((x) => /^[0-9a-f-]{36}$/i.test(x));
+  rec.p = (async () => {
+    try {
+      if (!/^[0-9a-f-]{36}$/i.test(uid) || !isFinite(pts) || blk.length > 100) throw new Error('rg');
+      let q = svClient().from('profiles').select('id', { count: 'exact', head: true }).is('deleted_at', null).gt(M, 0).or(`${P}.gt.${pts},and(${P}.eq.${pts},${W}.gt.${win}),and(${P}.eq.${pts},${W}.eq.${win},id.lt.${uid})`);
+      if (at) q = q.or(rgOr(at)); if (blk.length) q = q.not('id', 'in', '(' + blk.join(',') + ')');
+      const r = await rgWait(q); if (seq !== rgSeq || String(svMyId() || '') !== uid) return drop();
+      if (r.error || typeof r.count !== 'number') throw new Error('rg'); rec.n = r.count + 1; rec.st = 'ok';
+    } catch (e) { if (seq !== rgSeq || String(svMyId() || '') !== uid) return drop(); rec.st = 'err'; }
+    rec.t = Date.now(); return rec;
+  })();
+  rgPool.set(key, rec); return rec;
+}
+function rgCountDrop() { rgPool.forEach((v, k) => { if (k.startsWith('n|') && v.st === 'err') rgPool.delete(k); }); } /* 못 물은 내 순위를 다시 묻게 — 랭킹 탭을 열 때와 [다시 불러오기]에서만(저절로 되풀이하지 않음) */
+function rankShown() { const t = $('tab-rank'); return !!t && t.classList.contains('active'); }
+function rgThen(rec, at, kind) { if (rec && rec.p && !rec._w) { rec._w = 1; rec.p.then((r) => { if ((r || rankShown()) && rankAt === at && rankKind === kind) renderRank(); }); } } /* r가 없으면 받는 사이 비워진 것(경기 승인 등) — 다시 그려 새로 받음 */
+function rgMyRank(at, kind) { /* { st: ok | load | err, n } — 묻는 것은 랭킹 탭을 볼 때만 */
+  const pick = (L) => ({ st: 'ok', n: (L.find((x) => x.me) || {}).rk || null });
+  if (!rgLoad.more || (kind === 'all' && rgLoad.mine)) return pick(rankedList('all', at));
+  if (at || kind !== 'all') { const rec = rgPool.get(kind + '|' + at); if (!rec || rec.st === 'load') return { st: 'load' }; if (rec.st === 'ok' && (!rec.more || rec.mine)) return pick(rgPoolList(rec, at, kind)); }
+  if (tmPhoneRank() || !rankShown()) return { st: tmPhoneRank() ? 'err' : 'load' };
+  const c = rgCount(at, kind); rgThen(c, at, kind); return { st: c.st, n: c.n };
+}
+/* ===== v1.90m 전국 랭킹 — 랭킹 탭 화면 ===== */
+function rankPick(step) { /* 지역 줄을 바꿈 */
+  const s = $('rk-s').value, g = $('rk-g').value; rankGo(step === 1 ? s : g || s);
+}
+function rankGo(at) { rankAt = at || ''; rankMax = 100; renderRank(); }
+function rankMyPlace() {
+  if (rgMineLate()) { toast('내 프로필을 아직 불러오지 못했어요. 잠시 뒤에 다시 눌러 주세요'); return; }
+  const r = rgRead(rgMine()); if (!r.s) { toast('지역을 아직 고르지 않았어요. 프로필에서 골라 주세요', 3500); return; }
+  rankGo(r.key || r.s);
+}
+function rgGoPick() { /* [지역 고르기] → 프로필 창의 지역 칸 */
+  if (rgMineLate()) { toast('내 프로필을 아직 불러오지 못했어요. 잠시 뒤에 다시 눌러 주세요'); return; }
+  openProfile(); try { $('pf-region-box').scrollIntoView({ block: 'center' }); $('pf-region-s').focus({ preventScroll: true }); } catch (e) {}
+}
+const RG_PICK_BTN = '<button class="tag-btn rg-btn" onclick="rgGoPick()">지역 고르기</button>';
+function rankPlaceDraw(show) {
+  const box = $('rank-place'); box.hidden = !show; if (!show) return;
+  const S = $('rk-s'), G = $('rk-g'), s = !rankAt ? '' : RG_S.has(rankAt) ? rankAt : rgRead(rankAt).s, U = s ? RG_S.get(s).u : [];
+  if (!S.options.length) S.innerHTML = rgOpts(RG.map((x) => x.k), '', '전국');
+  if (S.value !== s) S.value = s;
+  if (G.dataset.s !== s) { G.innerHTML = rgOpts(U.map((u) => (s === '제주' ? u : s + ' ' + u)), '', '전체', (k) => rgLabel(s, s === '제주' ? k : k.slice(s.length + 1))); G.dataset.s = s; }
+  G.hidden = !U.length; const g = rankAt === s ? '' : rankAt; if (G.value !== g) G.value = g;
+}
+function rankMineDraw(on) { /* 내 순위 카드(회원·통산) — 회원 글자는 esc */
+  const box = $('rank-mine'); box.hidden = !on; if (!on) { box.innerHTML = ''; return; }
+  const kind = rankKind, place = rgPlace(rankAt), reg = rgMine(), r = rgRead(reg), kn = kind === 's' ? '단식 ' : kind === 'd' ? '복식 ' : '', NO = '내 순위를 확인하지 못했어요. 잠시 뒤에 앱을 다시 열어 주세요.', OUT = place + ' 순위에는 내가 없어요. 내 지역은 ' + rgIyo(rgName(reg)) + '.';
+  let a = '', b = '', btn = false, again = false;
+  if (!realModeOn) a = NO; /* 명단을 못 받음 — 표는 예시 */
+  else if (rgMineLate()) a = '내 프로필을 아직 불러오지 못했어요.';
+  else if (rankAt && !rgIn(reg, rankAt)) {
+    if (r.st === 'ok') a = OUT;
+    else { btn = true; a = r.st === 'part' ? (rgRead(rankAt).s === r.s ? '시·군·구를 고르면 우리 동네 순위에도 들어가요.' : OUT) : '지역을 고르면 우리 동네 순위도 볼 수 있어요.'; }
+  } else {
+    if (!(Number(myStats[RG_KIND[kind][1]]) > 0)) a = '아직 ' + kn + '경기 기록이 없어 순위가 없어요. 경기를 제출하고 상대가 승인하면 순위가 생겨요.';
+    else { const m = rgMyRank(rankAt, kind); a = m.st === 'load' ? '내 순위를 확인하고 있어요' : m.st === 'ok' && m.n > 0 ? '' : m.st === 'err' && !tmPhoneRank() ? (again = true, '내 순위를 확인하지 못했어요.') : NO;
+      if (!a) a = `<b class="rk-my">${esc(place)} 내 ${kn}순위 ${m.n.toLocaleString()}위${tmPhoneRank() ? '(어림)' : ''}</b>`; }
+    if (r.st !== 'ok') { btn = true; b = r.st === 'part' ? '시·군·구를 고르면 우리 동네 순위에도 들어가요.' : '지역을 고르면 우리 동네 순위도 볼 수 있어요.'; }
+  }
+  box.innerHTML = '<div>' + (a.startsWith('<b') ? a : esc(a)) + (b ? '<div class="muted" style="margin-top:3px">' + esc(b) + '</div>' : '') + '</div>' + (again ? '<button class="tag-btn rg-btn" onclick="rgCountDrop(); renderRank()">다시 불러오기</button>' : btn ? RG_PICK_BTN : '');
 }
 function setRankKind(k, btn) {
-  rankKind = k;
+  rankKind = k; rankMax = 100;
   document.querySelectorAll('#rank-kind .tag-btn').forEach(b => b.classList.remove('sel'));
   btn.classList.add('sel');
   renderRank();
 }
 function setRankPeriod(p, btn) {
-  rankPeriod = p;
+  rankPeriod = p; rankMax = 100;
   document.querySelectorAll('#rank-period .tag-btn').forEach(b => b.classList.remove('sel'));
   btn.classList.add('sel');
   // 종목 분리는 통산에서만 — 월간/시즌은 통합 기준이라 종목 탭을 숨긴다
@@ -19515,23 +19927,40 @@ function renderRank() {
   tmExNote(); /* v1.88 */
   const now = new Date();
   const kindOn = rankPeriod === 'all' && rankKind !== 'all';
-  const kindName = rankKind === 'd' ? '복식' : '단식';
+  const kindName = rankKind === 'd' ? '복식' : '단식', place = rgPlace(rankAt), soon = rankPeriod !== 'all' && tmRealMode();
   $('rank-period-label').textContent = rankPeriod === 'all' && tmPhoneRank() ? TM_GUESS_NOTE :
     rankPeriod === 'month' ? `📅 ${now.getMonth() + 1}월 월간 랭킹 — 이번 달 획득 포인트 기준`
     : rankPeriod === 'season' ? `🗓️ ${now.getFullYear()} 시즌 랭킹 — 시즌 누적 획득 포인트 기준`
-    : kindOn ? `${rankKind === 'd' ? '👥' : '🎾'} ${kindName} 랭킹 — ${kindName} 경기만 반영되는 별도 포인트예요 (${kindName} 1경기 이상)`
-    : '통산 랭킹 — 누구나 1,000점에서 시작해 이기면 오르고 지면 내려요';
+    : kindOn ? `${place} ${kindName} 랭킹 — ${kindName} 경기만 반영되는 별도 포인트예요 (${kindName} 1경기 이상)`
+    : place + ' 통산 랭킹 — 누구나 1,000점에서 시작해 이기면 오르고 지면 내려요';
   $('rank-pts-th').textContent = rankPeriod === 'month' ? '월간 pt' : rankPeriod === 'season' ? '시즌 pt' : kindOn ? kindName + ' pt' : '포인트';
-  const tbody = $('rank-table').querySelector('tbody');
-  if (rankPeriod !== 'all' && tmRealMode()) { /* v1.82: 로그인한 회원 — 월간·시즌 합계는 서버에 아직 없어 모두 0점인데 1..N위로 번호(금·은·동)를 매겨 보였음 → 안내 한 줄. 둘러보기(데모)는 그대로 */
+  const tbody = $('rank-table').querySelector('tbody'), msg = $('rank-msg'), foot = $('rank-foot');
+  rankPlaceDraw(!soon); msg.innerHTML = ''; msg.hidden = true; foot.innerHTML = ''; $('rank-table').hidden = false;
+  if (soon) { /* v1.82: 로그인한 회원 — 월간·시즌 합계는 서버에 아직 없어 모두 0점인데 1..N위로 번호(금·은·동)를 매겨 보였음 → 안내 한 줄. 둘러보기(데모)는 그대로 */
     $('rank-period-label').textContent = rankPeriod === 'month' ? (now.getMonth() + 1) + '월 월간 랭킹' : now.getFullYear() + ' 시즌 랭킹';
     tbody.innerHTML = '<tr><td colspan="5" class="muted" style="text-align:center;padding:14px 8px">' + (rankPeriod === 'month' ? '월간' : '시즌') + ' 합계는 아직 준비 중이에요 — 지금은 통산 랭킹만 볼 수 있어요</td></tr>';
+    rankMineDraw(false);
     try { tmBlkNote('rank-blk-note', null, ''); } catch (e) {}
     renderTrend();
     return;
   }
-  tbody.innerHTML = rankedList(rankPeriod).map((p, i) => {
-    const cls = i === 0 ? 'rank-1' : i === 1 ? 'rank-2' : i === 2 ? 'rank-3' : '';
+  const say = (t, btn) => { msg.innerHTML = '<div class="muted">' + esc(t) + '</div>' + (btn || ''); msg.hidden = false; };
+  let list = [], more = realModeOn && rgLoad.more, cut = more && rgLoad.cut;
+  if (more && (rankAt || kindOn) && rankPeriod === 'all') { /* 500명을 넘음 — 좁힌 범위와 단식·복식은 따로 받음(받는 중·실패일 때 옆 지역이나 옛 목록을 보이지 않음) */
+    const k = rankKind, at = rankAt, had = rgPool.get(k + '|' + at), rec = rankShown() ? rgFetch(at, k) : had;
+    if (rec) rgThen(rec, at, k);
+    if (!rec || rec.st === 'load') { list = null; say('이 지역 회원을 불러오고 있어요'); }
+    else if (rec.st === 'err') { list = null; say('불러오지 못했어요.', '<button class="tag-btn rg-btn" onclick="rgFetch(rankAt, rankKind, true); renderRank()">다시 불러오기</button>'); }
+    else { list = rgPoolList(rec, at, k); more = rec.more; cut = rec.cut; }
+  } else { list = rankedList(rankPeriod, rankAt); if (rgMeOut()) list = list.filter(p => !p.me); }
+  rankMineDraw(rankPeriod === 'all' && tmRealMode());
+  if (list) {
+    if (!list.length) { $('rank-table').hidden = true; say(kindOn ? '아직 이 지역에 ' + kindName + ' 경기 기록이 없어요.' : rankAt ? '아직 이 지역에 등록한 회원이 없어요.' : '아직 다른 회원이 없어요.'); }
+    else if (rankPeriod === 'all' && !list.some(p => p.rk)) say(kindOn ? (rankAt ? '아직 이 지역에 ' : '아직 ') + kindName + ' 경기 기록이 없어요.' : !rankAt && list.every(p => p.me) ? '아직 다른 회원이 없어요.' : '아직 경기 기록이 있는 회원이 없어요.');
+    foot.innerHTML = (list.length > rankMax ? '<button class="btn small outline full" onclick="rankMax += 100; renderRank()">100명 더 보기</button>' : '') + (more && list.length ? '<div class="muted" style="margin-top:8px">' + (cut ? '점수 높은 500명까지 보여요.' : '경기 기록이 없는 회원은 일부만 보여요.') + '</div>' : '');
+  } else $('rank-table').hidden = true;
+  tbody.innerHTML = (list || []).slice(0, rankMax).map((p) => {
+    const cls = p.rk === 1 ? 'rank-1' : p.rk === 2 ? 'rank-2' : p.rk === 3 ? 'rank-3' : '';
     const me = p.me;
     let val, rec;
     if (kindOn) {
@@ -19545,7 +19974,7 @@ function renderRank() {
       rec = `${p.wins}승 ${p.matches - p.wins}패`;
     }
     return `<tr style="${me ? 'background:#f0f7f2' : ''}">
-      <td class="${cls}">${i + 1}</td><td>${me ? '⭐ ' : ''}${me ? esc(p.name) : tmNameHtml(p.uid, p.name, '랭킹')}${me ? ' (나)' : ''}</td>
+      <td class="${cls}">${p.rk || '-'}</td><td>${me ? '⭐ ' : ''}${me ? esc(p.name) : tmNameHtml(p.uid, p.name, '랭킹')}${me ? ' (나)' : ''}${me && rgMineLate() ? '' : `<div class="rk-rg${rgRead(p.region).st === 'bad' ? ' rk-any' : ''}">${esc(rgName(p.region))}</div>`}</td>
       <td>${p.ntrp.toFixed(1)}</td><td>${rec}</td><td><b>${val.toLocaleString()}</b></td></tr>`;
   }).join('');
   try { tmBlkRankNote(); } catch (e) {} /* v1.77 차단: 빠진 수 · 이름을 누르면 신고·차단 */
@@ -19666,6 +20095,7 @@ function renderAll() {
   renderMap(); renderHome(); renderAvail(); renderPartners(); renderCoaches(); renderLessons(); renderOpen(); renderSubs(); renderWeek(); renderCourts(); renderBookings(); renderTransfers(); renderAlerts(); renderCheckins(); renderRank(); renderHistory(); renderInbox(); renderTourney(); renderDivLeague(); renderFlex(); renderArchive(); renderClubs(); renderGear(); renderBoard(); renderGroups(); renderEvents();
 }
 function init() {
+  rgPickFill(); /* v1.90m */
   $('req-date').value = todayStr(2);
   $('al-date').value = todayStr(2);
   $('al-date').min = todayStr();

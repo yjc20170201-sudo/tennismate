@@ -2,7 +2,8 @@
 // 입력: 연속 3프레임 → 512×288 RGB, ImageNet 정규화, [1,9,288,512] → 출력 히트맵 [1,3,288,512] (sigmoid 적용됨)
 window.WASB = (function () {
   const W = 512, H = 288, MEAN = [0.485, 0.456, 0.406], STD = [0.229, 0.224, 0.225];
-  const ORT_BASE = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.19.2/dist/';
+  const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1); // v1.90i: 1.19.2는 4GB짜리 공유 메모리를 청해 iOS 17까지 안 열리고(onnxruntime 22086), WebGPU 묶음은 iOS 26.2부터 메모리가 끝없이 커짐(26827) → 아이폰·아이패드는 1.18.0의 보통 wasm만. 세 모델 출력 차이 0
+  const ORT_BASE = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@' + (IOS ? '1.18.0' : '1.19.2') + '/dist/';
   let session = null, backend = null, loading = null, modelFile = 'wasb_tennis.onnx', batchOK = false; // v0.87: 모델 파일 선택 + 추론 시간 통계 / v0.92: 배치 자가 검증
   const stats = { n: 0, ms: 0 };
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
@@ -18,8 +19,8 @@ window.WASB = (function () {
     if (session) return session;
     if (loading) return loading;
     loading = (async () => {
-      const gpu = !!(navigator.gpu); // Android Chrome 121+, iOS 18+ Safari — 있으면 WebGPU 번들
-      if (!window.ort) await loadScript(ORT_BASE + (gpu ? 'ort.webgpu.min.js' : 'ort.min.js'));
+      const gpu = !IOS && !!(navigator.gpu); // Android Chrome 121+ — 있으면 WebGPU 번들(아이폰·아이패드는 안 씀)
+      if (!window.ort) await loadScript(ORT_BASE + (gpu ? 'ort.webgpu.min.js' : IOS ? 'ort.wasm.min.js' : 'ort.min.js'));
       ort.env.wasm.wasmPaths = ORT_BASE;
       ort.env.wasm.numThreads = 1; // GitHub Pages는 COOP/COEP 헤더가 없어 멀티스레드 불가
       const buf = await fetch((base || '') + modelFile + '?v=' + encodeURIComponent(typeof APP_VERSION !== 'undefined' ? APP_VERSION : Date.now())) /* v0.91: 모델 파일도 캐시 버스터 */.then(r => { if (!r.ok) throw new Error('모델 다운로드 실패 ' + r.status); return r.arrayBuffer(); });
@@ -40,7 +41,7 @@ window.WASB = (function () {
       const ref = await runOn(wasmS, [probeA]); const refB = await runOn(wasmS, [probeB]);
       const probesDiffer = maxDiff(ref, refB, 3 * plane) > 0.05; // 두 합성 장면의 출력이 실제로 다른가 (아니면 배치 검증이 무의미 → 실제 프레임 검증에 더 의존)
       let chosen = wasmS; backend = 'wasm';
-      if (epPref !== 'wasm') {
+      if (epPref !== 'wasm' && !IOS) {
         const gpuS = (gpu ? await tryEP(['webgpu']) : null) || await tryEP(['webgl']);
         if (gpuS) { try { const out1 = await runOn(gpuS, [probeA]); const d1 = maxDiff(out1, ref, 3 * plane); if (out1.length === 3 * plane && d1 < 0.05) { chosen = gpuS; } else console.warn('WASB ' + backend + ' 단일 출력이 wasm과 다름(diff ' + d1.toFixed(3) + ') → wasm 사용'); } catch (e) { console.warn('WASB GPU 검증 실패:', e && e.message || e); } }
         if (chosen === wasmS) backend = 'wasm';
@@ -93,7 +94,7 @@ window.WASB = (function () {
     } catch (e) { // 고정 배치 모델(WASB) 또는 배치 실패: 묶음마다 따로
       if (nb === 1) throw e;
       const parts = [];
-      for (let b = 0; b < nb; b++) { const arr = new Float32Array(9 * plane0); sources.slice(b * 3, b * 3 + 3).forEach((s, k) => frameToArray(s, arr, k)); const tRun = performance.now(); const out = await session.run({ frames: new ort.Tensor('float32', arr, [1, 9, H, W]) }); stats.n++; stats.ms += performance.now() - tRun; parts.push(out.heatmaps.data); }
+      for (let b = 0; b < nb; b++) { if (IOS) await new Promise(r => setTimeout(r, 0)); const arr = new Float32Array(9 * plane0); sources.slice(b * 3, b * 3 + 3).forEach((s, k) => frameToArray(s, arr, k)); const tRun = performance.now(); const out = await session.run({ frames: new ort.Tensor('float32', arr, [1, 9, H, W]) }); stats.n++; stats.ms += performance.now() - tRun; parts.push(out.heatmaps.data); }
       hm = new Float32Array(nb * 3 * plane0); parts.forEach((p, b) => hm.set(p, b * 3 * plane0));
     }
     const plane = W * H, sx = vw / W, sy = vh / H;
