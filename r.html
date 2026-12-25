@@ -55,6 +55,17 @@
   .ov button:disabled { opacity: .35; }
   .ov .t { font-size: 13px; font-weight: 800; }
   .ov .s { font-size: 10.5px; opacity: .85; line-height: 1.35; }
+  /* v1.91 판정 그림(캠·점수판 폰이 잠가 보낸 판정 — 작은 코트·점·인/아웃/확인 필요·라인까지 cm) — 위치·글자 크기는 wcDraw가 화면 크기로 정함(원형 화면 안으로) */
+  #wc { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 7; background: #0b1a13; }
+  #wc.show { display: block; }
+  #wc-word, #wc-cm, #wc-tag { position: absolute; left: 0; right: 0; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #wc-word { font-weight: 900; }
+  #wc-cm { color: rgba(255,255,255,.9); }
+  #wc-tag { color: #bfe8d0; }
+  #wc-cv { position: absolute; }
+  /* 안내: 원형 화면(192~225)의 넓은 가운데 — 1회차 검토: 위쪽 15%는 점수를 가렸음. 보일 때 [우리]·[상대] 경계 위로 옮김(wcHint). 누름을 가로채지 않고(pointer-events none) 배치를 밀지 않음(fixed) */
+  #wc-hint { display: none; position: fixed; left: 12%; right: 12%; top: 58%; z-index: 6; background: rgba(0,0,0,.82); color: #f4e04d; font-size: 10.5px; line-height: 1.3; text-align: center; border-radius: 9px; padding: 4px 6px; pointer-events: none; }
+  #wc-hint.show { display: block; }
 </style>
 </head>
 <body>
@@ -91,6 +102,8 @@
 <div id="menu" class="ov">
   <button class="pri" onclick="menuClose()">닫기</button>
   <div class="s" id="menu-info"></div>
+  <button id="m-ch" onclick="wqAsk(0)">챌린지</button> <!-- wq191 -->
+  <button id="m-chs" onclick="wqAsk(1)">서브 챌린지</button> <!-- wq191 -->
   <button id="m-phone" onclick="menuPhone()">폰 점수로 맞추기</button>
   <button id="m-new" onclick="menuNew()">새 경기 (0:0)</button>
   <button id="m-gt" onclick="menuFmt('gT')"></button>
@@ -107,11 +120,130 @@
   <button class="pri" id="ask-send" onclick="askPick('send')">워치 점수를 폰에 보내기</button>
   <button onclick="askPick('phone')">폰 점수 쓰기</button>
 </div>
+<div id="wc" onclick="wcTap()"><div id="wc-word"></div><canvas id="wc-cv"></canvas><div id="wc-cm"></div><div id="wc-tag"></div></div>
+<div id="wc-hint"></div>
 <script>
 var SB_URL = 'https://ssibxgplavavsqemqrej.supabase.co';
 var SB_KEY = 'sb_publishable_FAYqmzUQ-7PC6EqPm-Mu3w_fOUgRD_g'; /* v1.88: 새 방식 공개 키 — index.html과 같은 값(공개해도 되는 값) */
 var SB_OPT = { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }, realtime: { accessToken: function () { return Promise.resolve(null); } } }; /* v1.88: 채널 입장에 공개 키를 토큰으로 싣지 않음(실서버에서 확인한 모양 그대로) · 이 화면은 로그인을 읽지도 남기지도 않음 — 주소에 남의 로그인 정보를 넣은 링크(r.html#access_token=…)로 앱의 로그인이 바뀌던 것. 점수·번호 채널은 로그인 없이 되는 공개 채널 */
 var SB_SRC = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.min.js'; /* v1.84: 막는 <script> 대신 나중에 불러옴 — 인터넷이 느려도 세기는 바로 됨 */
+/* WC191-CRYPTO-BEGIN */
+/* v1.91 워치 판정 그림 봉인(AES-256-GCM) — index.html·r.html에 글자까지 같게 넣음(wc191_unit_test가 두 파일의 이 구간을 비교하고 vectors로 시험).
+   바꾸면 두 파일·android/wear WcCard.kt·wc_vectors.json을 같이. 옛 브라우저 문법(var·function)만 — r.html이 그 방식이라서. */
+var TMWC = (function () {
+  var A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+  var LIM = { pt: 1024, pad: 256, env: 2048, live: 20000, ch: 120000, fresh: 20000, keep: 60000, sids: 8 };
+  function sub() { try { return typeof crypto !== 'undefined' && crypto && crypto.subtle && typeof crypto.getRandomValues === 'function' && typeof TextEncoder !== 'undefined' && typeof TextDecoder !== 'undefined' ? crypto.subtle : null; } catch (e) { return null; } }
+  function ok() { return !!sub(); }
+  function enc(u) {
+    var s = '', i = 0, n = u.length, x;
+    for (; i + 2 < n; i += 3) { x = (u[i] << 16) | (u[i + 1] << 8) | u[i + 2]; s += A.charAt(x >> 18 & 63) + A.charAt(x >> 12 & 63) + A.charAt(x >> 6 & 63) + A.charAt(x & 63); }
+    if (n - i === 1) { x = u[i] << 16; s += A.charAt(x >> 18 & 63) + A.charAt(x >> 12 & 63); }
+    else if (n - i === 2) { x = (u[i] << 16) | (u[i + 1] << 8); s += A.charAt(x >> 18 & 63) + A.charAt(x >> 12 & 63) + A.charAt(x >> 6 & 63); }
+    return s;
+  }
+  function dec(s) { /* 채움(=)·+·/·공백은 거부, 끝 글자의 남는 비트는 무시 */
+    if (typeof s !== 'string' || !/^[A-Za-z0-9_-]*$/.test(s) || s.length % 4 === 1) return null;
+    var u = new Uint8Array(Math.floor(s.length * 3 / 4)), i, j = 0, x = 0, b = 0;
+    for (i = 0; i < s.length; i++) { x = ((x & 0x3ffff) << 6) | A.indexOf(s.charAt(i)); b += 6; if (b >= 8) { b -= 8; u[j++] = (x >> b) & 255; } }
+    return u;
+  }
+  function utf8(s) { return new TextEncoder().encode(s); }
+  function hex(u) { var s = '', i; for (i = 0; i < u.length; i++) s += (u[i] < 16 ? '0' : '') + u[i].toString(16); return s; }
+  function rnd(n) { var u = new Uint8Array(n); crypto.getRandomValues(u); return u; }
+  function isKey(k) { return typeof k === 'string' && /^[A-Za-z0-9_-]{43}$/.test(k); }
+  function newKey() { return enc(rnd(32)); }
+  function kid(k) { var s = sub(); if (!s || !isKey(k)) return Promise.reject(new Error('key')); return s.digest('SHA-256', dec(k)).then(function (h) { return hex(new Uint8Array(h).subarray(0, 4)); }); }
+  function aad(code, mid, sid, seq) { return 'tmwc1|' + code + '|' + mid + '|' + sid + '|' + seq; }
+  function imp(k, use) { return sub().importKey('raw', dec(k), { name: 'AES-GCM' }, false, [use]); }
+  function isInt(v, lo, hi) { return typeof v === 'number' && isFinite(v) && Math.floor(v) === v && v >= lo && v <= hi; }
+  function shape(e) {
+    if (!e || typeof e !== 'object' || Array.isArray(e) || Object.keys(e).length > 12 || e.v !== 1) return false;
+    if (typeof e.kid !== 'string' || !/^[0-9a-f]{8}$/.test(e.kid) || typeof e.sid !== 'string' || !/^[a-z0-9]{6}$/.test(e.sid)) return false;
+    if (!isInt(e.seq, 1, 1e9) || typeof e.mid !== 'string' || !/^[a-z0-9]{4,16}$/.test(e.mid)) return false;
+    if (typeof e.n !== 'string' || !/^[A-Za-z0-9_-]{16}$/.test(e.n)) return false;
+    return typeof e.c === 'string' && /^[A-Za-z0-9_-]{23,1387}$/.test(e.c) && e.c.length % 4 !== 1;
+  }
+  function check(p, seq) { /* 풀린 내용 검사 — 틀리면 null */
+    if (!p || typeof p !== 'object' || Array.isArray(p)) return null;
+    var ks = Object.keys(p), i, v;
+    if (ks.length > 24) return null;
+    for (i = 0; i < ks.length; i++) { v = p[ks[i]]; if (v !== null && typeof v !== 'string' && !(typeof v === 'number' && isFinite(v))) return null; }
+    if (p.v !== 1 || (p.kind !== 'live' && p.kind !== 'ch') || p.seq !== seq) return null;
+    if (!isInt(p.t, 1e12, 1e13) || !isInt(p.ago, 0, p.kind === 'live' ? LIM.live : LIM.ch)) return null;
+    if (p.res !== 'in' && p.res !== 'out' && p.res !== 'unk') return null;
+    if (p.cm !== null && !isInt(p.cm, 0, 999)) return null;
+    var pos = p.x !== null || p.y !== null;
+    if (pos && !(typeof p.x === 'number' && typeof p.y === 'number' && p.x >= -3 && p.x <= 13.97 && p.y >= -3 && p.y <= 26.77)) return null;
+    if (!pos && p.res !== 'unk') return null;
+    if (!(p.sgl === 0 || p.sgl === 1) || !(p.srv === 0 || p.srv === 1) || !(p.net === 0 || p.net === 1) || !(p.near === 0 || p.near === 1 || p.near === null)) return null;
+    return { kind: p.kind, seq: p.seq, t: p.t, ago: p.ago, res: p.res, cm: p.cm, x: pos ? p.x : null, y: pos ? p.y : null, sgl: p.sgl, srv: p.srv, net: p.net, near: p.near };
+  }
+  function cl(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+  function r2(v) { return Math.round(v * 100) / 100; }
+  function pt(o) { /* 보내는 쪽: 내용을 정해진 순서·범위로 — o.x·o.y는 A 캠 기준 코트 m(없으면 null) */
+    var pos = typeof o.x === 'number' && isFinite(o.x) && typeof o.y === 'number' && isFinite(o.y);
+    var cm = typeof o.cm === 'number' && isFinite(o.cm) ? Math.min(999, Math.round(Math.abs(o.cm))) : null;
+    var res = o.res === 'in' || o.res === 'out' ? o.res : 'unk';
+    if (!pos) res = 'unk';
+    return { v: 1, kind: o.kind === 'ch' ? 'ch' : 'live', seq: o.seq, t: o.t, ago: Math.max(0, Math.min(o.kind === 'ch' ? LIM.ch : LIM.live, Math.round(o.ago || 0))), res: res, cm: cm,
+      x: pos ? r2(cl(o.x, -3, 13.97)) : null, y: pos ? r2(cl(o.y, -3, 26.77)) : null, sgl: o.sgl ? 1 : 0, srv: o.srv ? 1 : 0, net: o.net ? 1 : 0, near: o.near === 0 || o.near === 1 ? o.near : null };
+  }
+  function plain(p) { /* 봉인할 평문 바이트 — JSON 뒤를 공백(0x20)으로 채워 LIM.pad(256)바이트로: 인·아웃·확인 필요가 암호문 길이로 드러나지 않게(받는 쪽은 채움을 요구하지 않음) */
+    var j = utf8(JSON.stringify(p)), n = Math.max(LIM.pad, j.length), b = new Uint8Array(n), i;
+    b.set(j); for (i = j.length; i < n; i++) b[i] = 32;
+    return b;
+  }
+  function seal(o) { /* o = { k, kid, code, mid, sid, seq, pt } — 논스는 rnd(12) 한 번(시험은 getRandomValues를 바꿔 고정) */
+    var s = sub(); if (!s) return Promise.reject(new Error('crypto'));
+    var b = plain(o.pt);
+    if (b.length > LIM.pt) return Promise.reject(new Error('size'));
+    var iv = rnd(12);
+    return imp(o.k, 'encrypt').then(function (key) {
+      return s.encrypt({ name: 'AES-GCM', iv: iv, additionalData: utf8(aad(o.code, o.mid, o.sid, o.seq)), tagLength: 128 }, key, b);
+    }).then(function (ct) {
+      var e = { v: 1, kid: o.kid, sid: o.sid, seq: o.seq, mid: o.mid, n: enc(iv), c: enc(new Uint8Array(ct)) };
+      if (!shape(e) || JSON.stringify(e).length > LIM.env) throw new Error('size');
+      return e;
+    });
+  }
+  function prune(st, now) {
+    var k, ks = [];
+    if (!st.seen || typeof st.seen !== 'object') st.seen = {};
+    for (k in st.seen) if (Object.prototype.hasOwnProperty.call(st.seen, k)) { if (now - st.seen[k].at > LIM.keep) delete st.seen[k]; else ks.push(k); }
+    ks.sort(function (a, b) { return st.seen[a].at - st.seen[b].at; });
+    while (ks.length > LIM.sids) delete st.seen[ks.shift()];
+  }
+  function seenIt(st, e) { var s = Object.prototype.hasOwnProperty.call(st.seen, e.sid) ? st.seen[e.sid] : null; return !!s && s.q >= e.seq; }
+  function open(st, e, now) { /* st = { k, kid, code, hmid, seen } → Promise<{ r, card }> · r = ok|shape|nokey|kid|mid|replay|auth|bad|old */
+    function R(r, c) { return { r: r, card: c || null }; }
+    if (!shape(e)) return Promise.resolve(R('shape'));
+    if (!st || !isKey(st.k) || !ok()) return Promise.resolve(R('nokey'));
+    if (e.kid !== st.kid) return Promise.resolve(R('kid'));
+    if (st.hmid && e.mid !== st.hmid) return Promise.resolve(R('mid'));
+    prune(st, now);
+    if (seenIt(st, e)) return Promise.resolve(R('replay'));
+    return imp(st.k, 'decrypt').then(function (key) {
+      return sub().decrypt({ name: 'AES-GCM', iv: dec(e.n), additionalData: utf8(aad(st.code, e.mid, e.sid, e.seq)), tagLength: 128 }, key, dec(e.c));
+    }).then(function (b) {
+      var p, c;
+      try { p = JSON.parse(new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(new Uint8Array(b))); c = check(p, e.seq); } catch (x) { c = null; }
+      if (!c) return R('bad');
+      if (c.t - now > LIM.fresh || now - c.t + (c.kind === 'live' ? c.ago : 0) > LIM.fresh) return R('old');
+      if (seenIt(st, e)) return R('replay'); /* 같은 봉투가 겹쳐 온 것 */
+      st.seen[e.sid] = { q: e.seq, at: now }; prune(st, now);
+      return R('ok', c);
+    }, function () { return R('auth'); });
+  }
+  function view(c) { /* 워치 그림의 글·색 — r.html과 WcCard.kt가 같은 결과(vectors의 view) */
+    var pos = c.x !== null && c.y !== null;
+    return { word: c.res === 'in' ? '인' : c.res === 'out' ? (c.srv ? '폴트' : '아웃') : '확인 필요', color: c.res === 'in' ? '#2ECC71' : c.res === 'out' ? '#E74C3C' : '#F1C40F',
+      cmLine: c.cm === null ? '' : '라인에서 ' + c.cm + 'cm', tag: (c.kind === 'live' ? '참고' : '챌린지') + (c.srv ? ' · 서브' : '') + (c.net ? ' · 네트 근처' : ''),
+      dot: pos ? { x: cl(c.x, -1.5, 12.47), y: cl(c.y, -1.5, 25.27) } : null, alleys: c.sgl === 1 };
+  }
+  return { ok: ok, enc: enc, dec: dec, isKey: isKey, newKey: newKey, kid: kid, aad: aad, shape: shape, check: check, pt: pt, plain: plain, seal: seal, open: open, view: view, LIM: LIM };
+})();
+/* WC191-CRYPTO-END */
 // ── v1.84 워치가 혼자 세기 ──
 // 예전: 워치는 탭을 폰(점수판)에 보내기만 하고, 폰이 계산해 돌려준 점수를 보여 줌 → 폰과 연결이 안 되면 숫자가 그대로였음.
 // 지금: 워치가 폰과 같은 규칙으로 직접 계산해 바로 보여 줌(인터넷·폰 없이도). 폰과는 —
@@ -132,6 +264,7 @@ function renderVoiceBtn() {
   b.className = voiceOn && canSpeak ? 'on' : '';
 }
 function toggleVoice() {
+  if (wcStop()) return; /* v1.91 판정 그림이 떠 있거나 막 닫힘 — 안 됨 진동 */
   if (!canSpeak) { speak('', true); return; }
   voiceOn = !voiceOn;
   try { localStorage.setItem('tm-rc-voice', voiceOn ? '1' : '0'); } catch (e) {}
@@ -295,6 +428,7 @@ function libLoad() { // supabase 스크립트 — 열 때 한 번, 실패하면(
 }
 function connect() {
   if (!wantLink || !code) return;
+  wcLoad(); /* v1.91 이 코드의 판정 그림 열쇠 */
   teardown(); linkAt = now(); link = 'conn';
   try {
     if (!client) client = window.__testClient || (window.supabase && typeof window.supabase.createClient === 'function' ? window.supabase.createClient(SB_URL, SB_KEY, SB_OPT) : null);
@@ -304,6 +438,8 @@ function connect() {
     var ch = client.channel('score:' + code, { config: { broadcast: { self: false } } });
     chan = ch;
     ch.on('broadcast', { event: 'state' }, function (p) { if (chan === ch) onState(p && p.payload); });
+    ch.on('broadcast', { event: 'call' }, function (p) { if (chan === ch) wcGot(p && p.payload); }); /* v1.91 판정 그림 */
+    ch.on('broadcast', { event: 'cha' }, function (p) { if (chan === ch) wqAns(p && p.payload); }); /* wq191 */
     ch.subscribe(function (st) {
       if (chan !== ch) return;
       if (st === 'SUBSCRIBED') { link = 'up'; linkAt = now(); hello(); }
@@ -420,6 +556,7 @@ function fillAsk(HE) {
   $('ask-watch').textContent = '워치 ' + (vw.done ? '경기 종료' : vw.d0 + ':' + vw.d1) + ' · 게임 ' + vw.g0 + '-' + vw.g1 + (vw.sets ? ' · 세트 ' + vw.sets : '');
 }
 function openAsk(HE, noSend) {
+  wcClose(); /* v1.91 물어보기가 뜨면 판정 그림은 바로 닫음 */
   if (!ask) { speak('폰 점수판과 점수가 달라요'); vib(NO); }
   ask = { hk: hk(), at: ask ? ask.at : now(), noSend0: !!noSend || !!(ask && ask.noSend0), noSend: true };
   fillAsk(HE);
@@ -441,6 +578,7 @@ function askPick(k) {
 // ── 탭 ──
 function poke() { if (link === 'up' && age(lastHello) > 500) hello(); if (H) reconcile(); } // 안 보낸 변화 → 폰에 물어보고 맞춤
 function sendPoint(side) {
+  if (wcStop()) return; /* v1.91 판정 그림이 떠 있거나 닫힌 지 0.6초 안 — 그림 때문에 잘못 누른 탭 */
   if (side !== 0 && side !== 1) return;
   var oldLive = aligned() && !Hv2 && H.done !== true && link === 'up';
   if (M.E.done && !oldLive) { speak('경기가 끝났어요. 새 경기는 메뉴에서'); vib(NO); return; }
@@ -453,6 +591,7 @@ function sendPoint(side) {
   if (M.unsent) poke();
 }
 function sendUndo() {
+  if (wcStop()) return; /* v1.91 */
   if (aligned() && (H.done === true || (M.E.done && !M.unsent && !M.tx.length))) { speak('끝난 경기는 되돌릴 수 없어요'); vib(NO); return; } /* 점수판도 끝난 경기는 되돌리지 않음 — 워치만 끝냈고 아직 폰에 안 간 마지막 탭은 되돌릴 수 있음 */
   var online = liveOk() && (!Hv2 || !M.tx.length), had = M.Eh.length > 0; /* v1.84 점수판: 받았다고 안 한 탭이 있으면 undo를 보내지 않음(그 탭이 빠졌으면 폰이 엉뚱한 점수를 되돌림) — 맞추기로. 옛 점수판은 예전처럼 늘 undo */
   if (!online && !had) { speak('되돌릴 게 없어요'); vib(NO); return; }
@@ -476,7 +615,7 @@ function sayAfter(a, b) {
   speak(t);
   vib(b.done ? [80, 60, 80, 60, 160] : gameCh ? [60, 50, 60] : 25);
 }
-function speakNow() { speak(scoreText(viewOf(M.E)), true); vib(15); } // 점수판 탭 → 지금 점수 읽기
+function speakNow() { if (wcStop()) return; speak(scoreText(viewOf(M.E)), true); vib(15); } // 점수판 탭 → 지금 점수 읽기
 
 // ── 화면 ──
 var lastLab = '';
@@ -553,8 +692,10 @@ function pairStart() {
 }
 function pairGot(ch, q) { // 폰이 보낸 코드 — 6자리 영문·숫자만
   if (!q || typeof q !== 'object' || typeof q.code !== 'string' || !/^[A-Z0-9]{6}$/.test(q.code) || wantLink || !joinShown()) return;
-  var id = typeof q.id === 'string' && IDRE.test(q.id) ? q.id : '';
-  try { var r = ch.send({ type: 'broadcast', event: 'paired', payload: { id: id } }); if (r && typeof r.then === 'function') r.then(null, function () {}); } catch (e) {}
+  var id = typeof q.id === 'string' && IDRE.test(q.id) ? q.id : '', wk = false;
+  try { if (q.kv === 1 && TMWC.isKey(q.wk) && TMWC.ok()) { localStorage.setItem('tm-rc-wk', JSON.stringify({ c: q.code, k: q.wk })); wk = true; } } catch (e) { wk = false; } /* v1.91 판정 그림 열쇠 — 답하기 전에 저장, 저장이 안 되면 없는 것으로 */
+  if (!wk) { try { localStorage.removeItem('tm-rc-wk'); } catch (e) {} } /* 열쇠를 안 준 폰(옛 판·리모컨 손님)과 짝지음 — 옛 열쇠는 지움 */
+  try { var r = ch.send({ type: 'broadcast', event: 'paired', payload: wk ? { id: id, wk: 1 } : { id: id } }); if (r && typeof r.then === 'function') r.then(null, function () {}); } catch (e) {} /* wk:1 = 열쇠를 저장했음(폰이 '워치가 받음'으로 기억) */
   pairCh = null; pairUp = false; pairForget(); /* 이 채널은 여기서 떼어 냄(두 번째 코드는 안 받음) — 답이 나갈 시간을 두고 닫음. 쓴 번호는 잊음 */
   setTimeout(function () { try { if (client && typeof client.removeChannel === 'function') client.removeChannel(ch); else if (typeof ch.unsubscribe === 'function') ch.unsubscribe(); } catch (e) {} }, 1500);
   $('code').value = q.code;
@@ -565,12 +706,14 @@ function joinRoom() {
   var c = ($('code').value || '').trim().toUpperCase();
   if (!/^[A-Z0-9]{6}$/.test(c)) { $('msg').textContent = '코드 6자리를 입력하세요'; return; }
   if (c !== code) resetHost();
+  if (c !== code) wqDrop(); /* wq191 */
   code = c; wantLink = true; M.ign = null;
   try { localStorage.setItem('tm-rc-last', c); localStorage.setItem('tm-rc-auto', c); localStorage.removeItem('tm-rc-solo'); } catch (e) {}
   save(); showPlay(); connect();
 }
 function soloStart() { // 코드 없이 — 폰 없이 워치로만
   wantLink = false; code = ''; teardown(); resetHost();
+  wqDrop(); /* wq191 */
   try { localStorage.removeItem('tm-rc-auto'); localStorage.setItem('tm-rc-solo', '1'); } catch (e) {}
   showPlay();
 }
@@ -579,7 +722,7 @@ function soloStart() { // 코드 없이 — 폰 없이 워치로만
 var newArm = 0, newArmT = 0;
 function phoneOwns() { return aligned() && hostHeard() && H.done !== true; } // 폰과 연결된 진행 중 경기 — 새 경기는 폰에서
 function fmtLocked() { return !!M.tag && M.ign !== M.tag; } // 폰 경기에 맞춰 놓은 동안 경기 방식은 폰 것
-function menuOpen() { newArm = 0; menuRender(); $('menu').className = 'ov show'; }
+function menuOpen() { if (wcStop()) return; newArm = 0; menuRender(); $('menu').className = 'ov show'; }
 function menuClose() { $('menu').className = 'ov'; }
 function menuRender() {
   var E = M.E, own = phoneOwns(), lock = fmtLocked(), HE = H ? fromHost(H, M.E) : null, ign = ignored();
@@ -594,6 +737,7 @@ function menuRender() {
   $('m-phone').textContent = ign ? '폰 점수 따라가기' : '폰 점수로 맞추기';
   $('m-phone').style.display = HE && H.done !== true && hostHeard() && (ign || keyOf(HE) !== keyOf(E)) ? '' : 'none';
   $('m-link').textContent = wantLink ? '연결 끊기' : '폰과 연결';
+  wqMenu(); /* wq191 */
 }
 function menuNew() {
   if (phoneOwns()) return;
@@ -614,15 +758,280 @@ function menuSrv() { if (phoneOwns() || fmtLocked()) return; M.E.srv = 1 - M.E.s
 function menuPhone() { if (!H) return; adopt(fromHost(H, M.E), true); save(); render(); menuClose(); speak('폰 점수로 바꿨어요. ' + scoreText(viewOf(M.E))); } /* 사용자가 고른 맞춤 — 워치의 옛 점수로 되돌아가지 않게 되돌리기 칸도 비움 */
 function menuLink() {
   menuClose();
+  wqDrop(); /* wq191 */
   if (wantLink) { wantLink = false; teardown(); resetHost(); M.ign = null; save(); try { localStorage.removeItem('tm-rc-auto'); } catch (e) {} }
   try { localStorage.removeItem('tm-rc-solo'); } catch (e) {} /* v1.84b: 연결 화면을 고른 것 — 화면이 꺼져 다시 열려도 '워치로만' 대신 번호 화면 */
   $('play').style.display = 'none'; $('join').style.display = 'flex'; codeMode(false); $('msg').textContent = '코드 6자리를 넣고 연결을 누르세요';
   pairStop(); pairNew(); pairStart(); /* v1.84: 연결 화면을 새로 열 때마다 새 번호 */
 }
 
+// ── v1.91 판정 그림 — 캠(또는 점수판 폰의 챌린지 결과)이 이 리모컨 코드로 잠가 보낸 'call'을 열어 작은 코트 그림으로 5초 ──
+//   열쇠는 번호로 연결할 때 폰이 넘겨 줌(tm-rc-wk = {c 코드, k 열쇠} — 지금 코드와 같을 때만 씀). 코드로 연결한 워치는 열쇠가 없어 그림 대신 안내만.
+//   잠기지 않은 것·바뀐 것·다른 열쇠·다른 코드·다른 경기·다시 보낸 것·20초 넘은 것·모르는 값은 조용히 버림(TMWC.open — index.html·워치 앱과 같은 규칙, vectors).
+//   점수 계산·맞추기는 건드리지 않음. 그림이 떠 있는 동안과 닫힌 뒤 0.6초는 점수·되돌리기·음성·메뉴·점수판 탭을 받지 않음(그림 때문에 손이 잘못 누른 탭).
+var wcSt = { k: null, kid: null, code: '', hmid: null, seen: {} }, wcCard = null, wcShownAt = 0, wcGuardUntil = 0, wcTimer = null, wcHintAt = 0, wcIn = [], wcHintT = null, wcOkAt = 0;
+function wcLoad() { // 지금 코드의 열쇠 읽기 — 코드가 바뀌면 본 번호(seen)도 비움(같은 코드로 다시 붙을 때는 그대로)
+  if (wcSt.code !== code) { wcSt.seen = {}; wcSt.code = code; }
+  var k = null;
+  try { var o = JSON.parse(localStorage.getItem('tm-rc-wk') || 'null'); if (o && typeof o === 'object' && o.c === code && TMWC.isKey(o.k) && TMWC.ok()) k = o.k; } catch (e) { k = null; }
+  if (!k) { wcSt.k = null; wcSt.kid = null; return; }
+  if (wcSt.k === k && wcSt.kid) return;
+  wcSt.k = k; wcSt.kid = null; /* 열쇠 번호(kid)는 따로 계산 — 그사이 온 글은 'kid'로 버림 */
+  TMWC.kid(k).then(function (h) { if (wcSt.k === k) wcSt.kid = h; }, function () {});
+}
+function wcGot(env) { // score:<코드>의 'call'
+  var t = now(), i, d, a = [];
+  if (!TMWC.shape(env)) return; /* 모양이 틀린 것은 세지도 않고 버림 */
+  if (!TMWC.ok()) { wcHint('crypto'); return; }
+  if (wcSt.code !== code) wcLoad();
+  if (wcSt.k && env.kid === wcSt.kid) { /* 내 열쇠 번호가 붙은 것만 셈 — 2초에 8개까지만 엶(코드만 아는 사람이 워치를 바쁘게 못 하게), 시계가 뒤로 가면 기록을 비움. 1회차 검토: 열지 않고 버리는 것까지 세어 진짜 그림이 밀려났음 */
+    for (i = 0; i < wcIn.length; i++) { d = t - wcIn[i]; if (d >= 0 && d < 2000) a.push(wcIn[i]); }
+    wcIn = a; if (wcIn.length >= 8) return; wcIn.push(t);
+  }
+  var c0 = code; /* 경기 번호(hmid)로는 거르지 않음 — 1회차 검토: 폰이 새 경기를 알리기 전에 온 진짜 그림을 버렸음(봉인의 mid는 읽기만) */
+  TMWC.open(wcSt, env, now()).then(function (r) {
+    if (code !== c0 || !wantLink) return; /* 여는 사이 연결을 바꿈 */
+    if (r.r === 'ok' && wqDup(r.card)) { wcOkAt = now(); return; } /* wq191 */
+    if (r.r === 'ok') { wcOkAt = now(); wcShow(r.card); }
+    else if (r.r === 'nokey' || (r.r === 'kid' && wcSt.kid && !wcOkRecent())) wcHint('key'); /* 3분 안에 진짜 그림을 열었으면 다른 열쇠 글로 '다시 연결' 안내를 띄우지 않음 */
+    if (r.r === 'ok') wqCard(r.card); /* wq191 */
+  }, function () {});
+}
+function wcOkRecent() { var d = now() - wcOkAt; return wcOkAt > 0 && d >= 0 && d < 180000; }
+function wcPlayFree() { var p = $('play'); return document.visibilityState === 'visible' && !!p && p.style.display === 'flex' && $('menu').className.indexOf('show') < 0 && !ask; } // 경기 화면이 앞에 있음(메뉴·물어보기 없음)
+function wcShow(c) {
+  if (!wcPlayFree()) return; /* 메뉴·물어보기·연결 화면·숨은 페이지 — 버림(쌓아 두지 않음) */
+  if (wcCard && wcCard.kind === 'ch' && c.kind === 'live') return; /* 챌린지 결과는 라이브 콜이 덮지 않음 */
+  try { wcDraw(TMWC.view(c)); } catch (e) { return; }
+  wcCard = c; wcShownAt = now();
+  if (wcTimer) clearTimeout(wcTimer);
+  wcTimer = setTimeout(wcClose, 5000);
+  $('wc').className = 'show';
+  vib(120);
+}
+function wcClose() { if (!wcCard) return; wcCard = null; if (wcTimer) clearTimeout(wcTimer); wcTimer = null; $('wc').className = ''; wcGuardUntil = now() + 600; }
+function wcTap() { if (!wcCard) return; var d = now() - wcShownAt; if (d >= 600 || d < 0) wcClose(); else vib(NO); } // 뜬 지 0.6초 안의 누름은 '안 됨' 진동만
+function wcBlocked() { var d = wcGuardUntil - now(); return !!wcCard || (d > 0 && d <= 600); } /* 시계가 뒤로 가도 0.6초 넘게 막지 않음 */
+function wcStop() { if (!wcBlocked()) return false; vib(NO); return true; } /* 막은 누름은 '안 됨' 진동 — 1회차 검토: 점수가 조용히 안 들어갔음 */
+function wcHint(kind) { // 10분에 한 번, 4초 — 누름을 가로채지 않음(CSS pointer-events none), 화면 배치를 밀지 않음(fixed)
+  var t = now(), h = $('wc-hint'), d = t - wcHintAt;
+  if (!h || !wcPlayFree() || (wcHintAt && d >= 0 && d < 600000)) return;
+  wcHintAt = t;
+  h.textContent = kind === 'crypto' ? '이 워치 브라우저는 판정 그림을 못 보여요' : '판정 그림은 워치를 번호로 다시 연결해야 보여요';
+  h.className = 'show';
+  try { var b = $('btn-them'), r = b && b.getBoundingClientRect(); if (r && r.height > 0) h.style.top = Math.max(0, Math.round(r.top - h.offsetHeight / 2)) + 'px'; } catch (e) {} /* [우리]·[상대] 경계 위(점수를 가리지 않음) */
+  if (wcHintT) clearTimeout(wcHintT);
+  wcHintT = setTimeout(function () { h.className = ''; wcHintT = null; }, 4000);
+}
+/* WQ191-BEGIN */
+// ── v1.91w 워치 챌린지(wq191) — 메뉴의 [챌린지]·[서브 챌린지]를 누르면 이 리모컨 코드의 열쇠로 잠근 요청 'chq'를 score:<코드>로 보냄 → 점수판 폰이 캠에 챌린지를 보내고, 판독이 끝나면 위의 판정 그림('call', 챌린지)이 옴 ──
+//   요청 = TMWC 봉투(위 구간 그대로 — 잠그는 코드 자리에 'q/' + 코드를 넣어 판정 그림 봉투와 서로 열리지 않음). 내용은 챌린지 종류(srv 0·1)와 누른 시각뿐. 열쇠가 없거나 잠글 수 없는 워치에는 메뉴 두 줄이 안 보임.
+//   폰의 진행 답 'cha' { v:1, sid, seq, st ok|end|no, why }는 잠기지 않은 글(코드만 알면 꾸밀 수 있음) — 안내 한 줄과 기다리는 상태만 바꿈. 봉투를 지우지 않고 판정 그림을 막지 않음: 바른 그림은 답이 뭐라 했든 뜸.
+//   기다리는 요청은 이 워치에 110초 적어 둠(tm-rc-wq) — 워치 화면이 꺼져 페이지가 다시 열리거나 다시 연결되면 같은 봉투를 한 번 다시 보냄(폰이 같은 답을 다시 주고, 끝난 요청이면 그림을 다시 넣어 줌). 누른 뒤 점수가 바뀌었으면 다시 보내지 않음.
+//   점수 계산·맞추기·저장(tm-rc-m)·teardown은 건드리지 않음 — 다시 연결(teardown → connect)해도 기다리는 요청·누른 때·잡아 둔 그림은 그대로. 지우는 곳은 wqDrop 하나(다른 코드로 연결·워치로만 세기·연결 끊기).
+//   글은 계약서 3.4절과 글자까지 같게(rq191_unit_test가 대조). 워치 앱(android/wear WatchCore.kt)과 같은 규칙 — 바꾸면 양쪽을 같이.
+var wq = { sid: '', seq: 0, cur: null, hold: null, sig: null, lastAt: 0, noteT: null, inAt: [], wake: false, linkWas: '', booted: false, tickAt: 0, upAt: 0 }; /* 12/9 리뷰 1차 WP1-1: tickAt = 마지막 틱, upAt = 워치가 다시 듣기 시작한 때(틱이 3초 넘게 멈췄다 돎·화면이 다시 보임) */
+// wq.cur = 기다리는 요청 { c 코드, sid·seq 요청 번호, env 보낸 봉투(다시 보낼 때도 이 글자 그대로), srv 서브 챌린지면 1, t0 누른 때, at 마지막으로 보낸 때, tries 3초·6초 다시 보내기를 한 수, st sent|ok|end|no|dead, okAt, endAt, endTry, key0 누른 때의 워치 점수, got 그림을 띄웠음(또는 일부러 버렸음), waitAt 12초(N8) 기다림을 세기 시작한 때 — 누른 때·다시 연 때·깨어남 다시 보내기(DEC-2, 적어 두지 않음 — 3판 고침 W2: 깨어남은 요청마다 한 번만 다시 셈, waitRe), waitRe 깨어남이 waitAt을 이미 다시 셈 }
+// wq.hold = 열었지만 못 띄운 그림 { c, at } · wq.sig = 이 요청으로 띄운 그림의 생김새(같은 그림을 두 번 띄우지 않게 — 3판 고침 W5: 그림을 본 요청이면 tm-rc-wq에도 적음) · wq.lastAt 마지막으로 누른 때 · wq.inAt 받은 'cha' 시각(2초에 8개) · wq.wake 깨어남·다시 연결됨(한 번 다시 보내기) · wq.linkWas 앞 1초의 연결 상태 · wq.chWas 앞 1초의 채널(틱이 처음 적음 — 위 선언에는 없음) · wq.booted 적어 둔 요청을 읽었음
+var WQ_LIFE = 110000, WQ_GAP = 8000; /* 요청 하나를 기억하는 시간(판정 그림 봉투가 열리는 120초보다 짧게 — 폰도 같은 값) · 다시 누르기까지 */
+var WQ_REPLY_CAP = 10000; /* 12/9 5차 리뷰 1차 RV5-W1: 깨어났는데 아직 폰에 묻지도 듣지도 못하는 동안(채널이 'up'이 아님 — wqHears) 7단계는 기다림, 깨어난 뒤 이만큼까지만(다시 들어가지 못하는 워치도 결국 N9). 12/9 5차 리뷰 3차 RV5-P3-1: 6단계(N8)와 8단계의 8초 가지(N10)도 같은 규칙. 기기에서 다시 들어가는 시간을 잰 뒤 고칠 값, 워치 앱(WatchCore.kt WQ_REPLY_CAP)과 같게 */
+var WQ_REPLY_W = 3000; /* 12/9 리뷰 2차 WP2-1: 깨어난 뒤(틱이 3초 넘게 멈췄다 돎·화면이 다시 보임) 폰의 답을 기다리는 짧은 창 — 7단계 '폰이 안 들림'은 깨어난 뒤 이만큼 지난 다음에만 셈. 기기에서 폰의 답 시간을 잰 뒤 고칠 값, 워치 앱(WatchCore.kt WQ_REPLY_W)과 같게 */
+var WQ_N = { n1: '이 워치에서는 챌린지를 보낼 수 없어요', n2: '폰과 연결돼 있지 않아요', n3: '폰이 안 들려요 · 챌린지를 보내지 못했어요', n4: '폰 점수판에 진행 중인 경기가 없어요', n5: '앞 챌린지를 기다리는 중이에요', n6: '조금 뒤에 눌러 주세요', n7: '챌린지 보냄…', n8: '폰이 답하지 않아요 · 폰 화면이 켜져 있는지 봐 주세요', n9: '결과가 오지 않았어요 · 폰에서 확인해 주세요', n10: '결과는 폰에서 확인해 주세요', n11: '챌린지 결과를 받는 중…', ok: '폰이 받았어요 · 결과를 기다리는 중…', no: '챌린지를 하지 못했어요 · 폰에서 확인해 주세요' };
+var WQ_NO = { key: '워치를 번호로 다시 연결해 주세요', clock: '워치와 폰의 시계가 달라요', mid: '폰 경기가 바뀌었어요 · 잠시 뒤 다시 눌러 주세요', card: '폰에서 [판정 그림을 워치로 보내기]를 켜 주세요', off: '폰에서 워치 챌린지가 꺼져 있어요', done: '폰 점수판에 진행 중인 경기가 없어요', cam: '폰이 캠에 연결돼 있지 않아요', hid: '폰 화면이 꺼져 있거나 다른 화면이 떠 있어요', busy: '폰이 앞 챌린지를 처리 중이에요', fast: '조금 뒤에 눌러 주세요', max: '이 경기에서 쓸 수 있는 횟수를 다 썼어요', lim: '오늘 쓸 수 있는 횟수를 다 썼어요', camf: '캠이 영상을 보내지 못했어요 · 폰에서 확인해 주세요', dl: '폰이 영상을 받지 못했어요', ai: '판독하지 못했어요 · 폰에서 확인해 주세요', late: '결과가 오지 않았어요 · 폰에서 확인해 주세요', lag: '챌린지가 폰에 늦게 닿았거나 워치와 폰의 시계가 달라요' };
+function wqCan() { return !!(wantLink && code && wcSt.k && wcSt.kid && TMWC.ok()); } // 이 코드의 열쇠가 있고 잠글 수 있는 워치(번호로 연결한 워치)
+function wqMenu() { // 메뉴 두 줄 — 보낼 수 있는 워치에서만 보임(menuRender 끝에서)
+  try { var on = wqCan(), a = $('m-ch'), b = $('m-chs'); if (a) a.style.display = on ? '' : 'none'; if (b) b.style.display = on ? '' : 'none'; } catch (e) {}
+}
+function wqSid() { // 요청 보낸이 번호 — 영문 소문자·숫자 6자리, 페이지를 열 때마다 새로(판정 그림을 보내는 폰·캠의 번호와 따로)
+  var a = 'abcdefghijklmnopqrstuvwxyz0123456789', s = '', u = new Uint8Array(24), i, n = 0;
+  while (s.length < 6 && n < 20) { crypto.getRandomValues(u); n++; for (i = 0; i < u.length && s.length < 6; i++) if (u[i] < 252) s += a.charAt(u[i] % 36); }
+  return s;
+}
+function wqSave() { // 기다리는 요청을 이 워치에 적어 둠(없으면 지움) — 점수 기록(tm-rc-m)과는 따로
+  try {
+    var c = wq.cur, o;
+    if (!c) { localStorage.removeItem('tm-rc-wq'); return; }
+    o = { c: c.c, sid: c.sid, seq: c.seq, env: c.env, srv: c.srv, t0: c.t0, st: c.st, key0: c.key0, got: !!c.got };
+    if (c.okAt || c.endAt) o.ok = 1; /* 3판 고침 W1: 폰이 이 요청을 받았다고(ok·end) 답한 적이 있음 — no여도 깨어남 다시 보내기를 함 */
+    if (c.got && wq.sig) o.sig = wq.sig; /* 3판 고침 W5: 띄운(일부러 버린) 그림의 생김새 — 다시 연 페이지도 같은 그림을 두 번 띄우지 않음 */
+    localStorage.setItem('tm-rc-wq', JSON.stringify(o));
+  } catch (e) {}
+}
+function wqSigOk(s) { // 적어 둔 그림 생김새(W5)의 칸 검사 — 판정 그림 내용 검사(TMWC.check)와 같은 범위
+  return !!s && typeof s === 'object' && typeof s.b === 'number' && isFinite(s.b) && Math.floor(s.b) === s.b && (s.res === 'in' || s.res === 'out' || s.res === 'unk')
+    && (s.cm === null || (typeof s.cm === 'number' && Math.floor(s.cm) === s.cm && s.cm >= 0 && s.cm <= 999))
+    && ((s.x === null && s.y === null) || (typeof s.x === 'number' && isFinite(s.x) && typeof s.y === 'number' && isFinite(s.y))) && (s.srv === 0 || s.srv === 1);
+}
+function wqLoad() { // 적어 둔 요청 읽기(페이지를 연 뒤 첫 wqTick에서 한 번) — 지금 코드의 것·봉투 모양이 바름·110초 안일 때만, 칸마다 다시 만듦. 아니면 지움
+  var raw = null, o = null, e, d, t = now();
+  if (wq.cur) return; /* 그새 새로 누른 요청이 있음 — 그 요청이 이미 덮어씀 */
+  try { raw = localStorage.getItem('tm-rc-wq'); } catch (x) { raw = null; }
+  if (raw === null) return;
+  try { o = JSON.parse(raw); } catch (x) { o = null; }
+  e = o && typeof o === 'object' ? o.env : null;
+  d = o && typeof o.t0 === 'number' && isFinite(o.t0) ? t - o.t0 : -1;
+  if (!o || typeof o !== 'object' || !code || o.c !== code || !TMWC.shape(e) || o.sid !== e.sid || o.seq !== e.seq || !(d >= 0 && d < WQ_LIFE) || ['sent', 'ok', 'end', 'no', 'dead'].indexOf(o.st) < 0 || typeof o.key0 !== 'string' || o.key0.length > 120
+    || (o.ok !== undefined && o.ok !== 1) || (o.sig !== undefined && !(o.got === true && wqSigOk(o.sig)))) { try { localStorage.removeItem('tm-rc-wq'); } catch (x) {} return; } /* ok·sig는 없어도 됨(3판 고침 W1·W5 전에 적은 것), 있으면 바른 모양만 */
+  wq.cur = { c: code, sid: e.sid, seq: e.seq, env: { v: 1, kid: e.kid, sid: e.sid, seq: e.seq, mid: e.mid, n: e.n, c: e.c }, srv: o.srv === 1 ? 1 : 0, t0: o.t0, at: 0, tries: 2, st: o.st, okAt: o.st === 'ok' || o.ok === 1 ? t : 0, endAt: o.st === 'end' ? t : 0, endTry: 0, key0: o.key0, got: o.got === true, waitAt: t, waitRe: false }; /* 3초·6초 다시 보내기는 끝난 것으로 — 연결되면 한 번만 다시 보냄 */
+  if (o.sig !== undefined) wq.sig = { b: o.sig.b, res: o.sig.res, cm: o.sig.cm, x: o.sig.x, y: o.sig.y, srv: o.sig.srv }; /* W5 — 칸마다 다시 만듦 */
+  wq.lastAt = o.t0; wq.wake = true;
+}
+function wqNote(text, ms) { // 안내 한 줄 — #wc-hint를 같이 씀(누름을 가로채지 않고 배치를 밀지 않음). 글이 비면 지움. 기본 4초
+  var h = $('wc-hint'), d;
+  if (!h) return;
+  if (wcHintT) { clearTimeout(wcHintT); wcHintT = null; } /* v1.91 안내(wcHint)의 4초 타이머가 이 글을 지우지 않게 — wcHint 자체와 10분 제한은 그대로 */
+  if (wq.noteT) { clearTimeout(wq.noteT); wq.noteT = null; }
+  if (!text) { h.className = ''; return; }
+  h.textContent = text; h.className = 'show';
+  try { var b = $('btn-them'), r = b && b.getBoundingClientRect(); if (r && r.height > 0) h.style.top = Math.max(0, Math.round(r.top - h.offsetHeight / 2)) + 'px'; } catch (e) {} /* wcHint와 같은 자리([우리]·[상대] 경계 위) */
+  d = wcCard ? 5000 - (now() - wcShownAt) : 0; /* 판정 그림이 떠 있으면(그림이 이 글을 덮음) 그림이 닫힌 뒤부터 셈 */
+  wq.noteT = setTimeout(function () { wq.noteT = null; if (!wcHintT) h.className = ''; }, (ms > 0 ? ms : 4000) + (d > 0 && d <= 5000 ? d : 0));
+}
+function wqAsk(srv) { // 메뉴 [챌린지](0)·[서브 챌린지](1)
+  menuClose(); wcGuardUntil = now() + 600; /* 먼저 메뉴를 닫고 0.6초 동안 점수 탭을 막음 — 두 번 누른 손가락이 [우리]·[상대]로 새지 않게(거절 안내가 뜰 때도) */
+  var c = wq.cur, t = now(), was = wq.lastAt, c0 = code, mid = Hmid, key0, sid, seq, s1 = srv ? 1 : 0;
+  if (!wqCan()) { wqNote(WQ_N.n1); return; }
+  if (link !== 'up') { wqNote(WQ_N.n2); return; }
+  if (!Hv2 || !hostHeard()) { wqNote(WQ_N.n3); return; }
+  if (H.done === true) { wqNote(WQ_N.n4); return; }
+  if (c && age(c.t0) < WQ_LIFE && !c.got && (c.st === 'sent' || c.st === 'ok' || c.st === 'end' || wq.hold)) { wqNote(WQ_N.n5); return; } /* 앞 요청의 답·그림을 아직 기다림 */
+  if (was && age(was) < WQ_GAP) { wqNote(WQ_N.n6); return; }
+  try {
+    if (!wq.sid) wq.sid = wqSid();
+    sid = wq.sid; seq = ++wq.seq; key0 = keyOf(M.E); wq.lastAt = t; /* 잠그는 사이 또 눌러도 '조금 뒤에' */
+    TMWC.seal({ k: wcSt.k, kid: wcSt.kid, code: 'q/' + c0, mid: mid, sid: sid, seq: seq, pt: TMWC.pt({ kind: 'ch', seq: seq, t: t, ago: 0, res: 'unk', srv: s1 }) }).then(function (env) {
+      try {
+        if (wq.seq !== seq) return;
+        if (code !== c0 || !wantLink) { if (wq.lastAt === t) wq.lastAt = was; return; } /* 잠그는 사이 연결을 바꿈 — 누른 때를 되돌림(DEC-4, wqDrop이 이미 0으로 지웠으면 그대로 0) */
+        if (!send('chq', env)) { wq.lastAt = was; wqNote(WQ_N.n2); return; }
+        wq.cur = { c: c0, sid: sid, seq: seq, env: env, srv: s1, t0: t, at: now(), tries: 0, st: 'sent', okAt: 0, endAt: 0, endTry: 0, key0: key0, got: false, waitAt: t, waitRe: false };
+        wq.hold = null; wqSave(); wqNote(WQ_N.n7); vib(30);
+      } catch (e) {}
+    }, function () { try { if (wq.seq === seq) { if (wq.lastAt === t) wq.lastAt = was; wqNote(WQ_N.n1); } } catch (e) {} });
+  } catch (e) { wq.lastAt = was; wqNote(WQ_N.n1); }
+}
+function wqAns(p) { // 폰의 진행 답 'cha' — 기다리는 요청(sid·seq)의 것만, 2초에 8개까지. 안내 글과 상태만 바꿈(봉투 cur.env는 그대로 — 다시 보내기를 멈추지 않음)
+  try {
+    var c = wq.cur, t = now(), a = [], i, d, why;
+    if (!c || !p || typeof p !== 'object' || p.v !== 1 || p.sid !== c.sid || p.seq !== c.seq) return;
+    if (p.st !== 'ok' && p.st !== 'end' && p.st !== 'no') return;
+    for (i = 0; i < wq.inAt.length; i++) { d = t - wq.inAt[i]; if (d >= 0 && d < 2000) a.push(wq.inAt[i]); }
+    wq.inAt = a; if (a.length >= 8) return; a.push(t);
+    if (p.st === 'ok') { /* 폰이 받아 캠에 보냄 */
+      if (c.st === 'no' && !c.got && !c.okAt && !c.endAt) { c.okAt = t; wqSave(); return; } /* 3판 고침 W1: no 뒤의 ok는 '폰이 받았음'만 적음(상태·글은 그대로) — 깨어남 다시 보내기를 no에서도 하게 */
+      if (c.got || c.endAt || (c.st !== 'sent' && c.st !== 'dead')) return;
+      c.st = 'ok'; c.okAt = t; wqSave(); wqNote(WQ_N.ok);
+    } else if (p.st === 'end') { /* 판독이 끝나 그림을 보냄 — 그림이 안 오면 wqTick이 4초 뒤 한 번 다시 물음 */
+      if (c.st === 'end') return;
+      c.st = 'end'; c.endAt = t; c.endTry = 0; wqSave();
+    } else { /* 거절·실패 — 까닭 글. 15초 넘은 요청의 'clock'은 폰이 처음 본 늦은 다시 보내기라 '결과가 오지 않았어요' */
+      why = typeof p.why === 'string' ? p.why : '';
+      c.st = 'no'; wqSave();
+      wqNote(why === 'clock' && age(c.t0) > 15000 ? WQ_N.n9 : Object.prototype.hasOwnProperty.call(WQ_NO, why) ? WQ_NO[why] : WQ_N.no);
+    }
+  } catch (e) {}
+}
+function wqSig(c) { return { b: c.t - c.ago, res: c.res, cm: c.cm, x: c.x, y: c.y, srv: c.srv }; } // 그림의 생김새 — b = 폰이 판독을 시작한 때(다시 넣어 준 그림도 같음)
+function wqEq(s, c) { return !!s && !!c && Math.abs(c.t - c.ago - s.b) <= 3000 && c.res === s.res && c.cm === s.cm && c.x === s.x && c.y === s.y && c.srv === s.srv; }
+function wqDup(c) { // 이 요청으로 이미 띄운 그림이 또 옴(폰이 다시 넣어 준 것·누가 요청을 베껴 보낸 것) — 다시 띄우지 않음
+  try { return !!c && c.kind === 'ch' && wqEq(wq.sig, c); } catch (e) { return false; }
+}
+function wqShown(c) { // 챌린지 그림이 떴음 — 요청은 '받음', 안내는 지움. 폰이 '판독하지 못했어요'와 그림(확인 필요)을 같이 보낸 때만 그 글을 그림이 닫힌 뒤 4초 더
+  var q = wq.cur, h = $('wc-hint');
+  if (wq.lastAt && age(wq.lastAt) < WQ_LIFE) wq.sig = wqSig(c);
+  if (!q || age(q.t0) >= WQ_LIFE) return;
+  q.got = true; wq.hold = null; wqSave();
+  if (q.st === 'no' && wq.noteT && h && h.className === 'show' && h.textContent === WQ_NO.ai) wqNote(WQ_NO.ai); else wqNote('');
+}
+function wqCard(c) { // 열린 판정 그림(wcShow 뒤) — 챌린지 결과면: 떴으면 받음, 못 떴으면(메뉴·물어보기·숨은 페이지) 잡아 둠
+  try {
+    var q = wq.cur;
+    if (!c || c.kind !== 'ch') return;
+    if (wcCard === c) wqShown(c);
+    else if (q && age(q.t0) < WQ_LIFE && (!q.got || !wqEq(wq.sig, c)) && !(wq.hold && wqEq(wqSig(wq.hold.c), c))) wq.hold = { c: c, at: now() }; /* 같은 그림이 또 온 것이면 처음 잡은 때 그대로 · 12/9 리뷰 1차 WP1-3: 그림을 본(got) 요청도 이미 띄운 그림과 다른 그림이면 잡아 둠 — 그림에는 요청 번호가 없어서 앞서 뜬 남의 그림이 got을 만들었을 수 있음(SPEC 3.7 '메뉴·물어보기 중 온 그림 — 90초까지 잡아 둠') */
+  } catch (e) {}
+}
+function wqTick() { // 1초마다(tick 첫 줄)
+  try {
+    var c, h, n, tn = now();
+    if (wq.tickAt && (tn - wq.tickAt > 3000 || tn < wq.tickAt)) { wq.upAt = tn; if (wq.cur && wq.cur.st === 'sent') wq.wake = true; } wq.tickAt = tn; /* 0 12/9 리뷰 1차 WP1-1: 틱이 3초 넘게 멈췄다 돎(얼었던 페이지·멈췄던 틱) = 그동안 폰 말을 들을 수 없었음 — 7단계는 다시 들은 뒤 WQ_REPLY_W(3초)부터(리뷰 2차 WP2-1: 예전 35초 창은 깨어날 때마다 처음부터라 잠깐씩 보는 워치에는 N9가 105초에야 또는 안 떴음) */ /* 12/9 5차 리뷰 3차 RV5-P3-1: 답을 아직 못 받은(sent) 요청이면 이 멈춤도 깨어남 — 밀린 틱이 visibilitychange보다 먼저 돌아도 4단계가 먼저 다시 묻고 12초를 다시 셈(6단계 N8이 다시 묻기 전에 뜨지 않게). ok·end에서는 깨우지 않음(숨은 채 드문드문 도는 틱마다 다시 보내면 폰이 그림을 다시 넣어 주는 두 번을 숨은 사이에 써 버림) */
+    if (!wq.booted) { wq.booted = true; wqLoad(); } /* 1 페이지를 연 뒤 한 번 */
+    if (link === 'up' && (wq.linkWas !== 'up' || wq.chWas !== chan)) { wq.wake = true; wq.upAt = tn; } /* 2 (다시) 연결됨 — 1초 틱 사이에 끝난 다시 연결(틱은 계속 'up'만 봄, 채널이 새것)도: 'online'·같은 코드로 다시 연결 · 12/9 5차 리뷰 1차 RV5-W1: 7단계의 WQ_REPLY_W는 다시 들어간 때부터(물을 수 있고 들을 수 있게 된 때 — 깨어난 때부터 세면 다시 들어가는 데 3초 넘게 걸린 워치가 답할 틈도 없이 N9) */
+    wq.linkWas = link; wq.chWas = chan;
+    c = wq.cur;
+    if (c && age(c.t0) >= WQ_LIFE) { wq.cur = null; wq.hold = null; wqSave(); c = null; } /* 3 110초 — 말없이 잊음 */
+    if (wq.wake && link === 'up') { /* 4 깨어남·다시 연결 뒤 한 번 다시 보내기(같은 봉투) — 누른 뒤 점수가 바뀌었으면 보내지 않고 요청을 버림 */
+      if (!c || c.got || wq.hold || (c.st === 'no' && ((!c.okAt && !c.endAt) || keyOf(M.E) !== c.key0))) wq.wake = false; /* 3판 고침 W1: no는 폰이 받았다고 답한 요청만(조용히, 점수가 바뀌었으면 그만 — 글을 바꾸지 않음) */
+      else if (age(c.at) >= 3000) {
+        if (keyOf(M.E) !== c.key0) { wq.wake = false; wq.cur = null; c = null; wqSave(); wqNote(WQ_N.n10); }
+        else if (send('chq', c.env)) { wq.wake = false; c.at = now(); if (c.st === 'sent' && !c.waitRe) { c.waitAt = c.at; c.waitRe = true; } if (c.st === 'end') { c.endTry = 1; c.endAt = c.at; } if (c.st === 'ok' || c.st === 'end') wqNote(WQ_N.n11); } /* 3판 고침 W2: 12초 기다림(6번)은 sent에서 요청마다 한 번만 다시 셈(DEC-2를 좁힘 — N8 뒤에는 안 셈) · N11은 폰이 답한(ok·end) 요청에만, sent·dead·no는 글을 그대로 */
+      }
+    }
+    if (c && !c.got && c.st !== 'dead' && c.tries < 2) { /* 5 누른 뒤 3초·6초에 같은 봉투를 다시(폰은 같은 요청으로 봄) — 'cha'가 뭐라 했든(ok·no·end) 멈추지 않음(3.1·3.6: 꾸민 cha가 다시 보내기를 못 멈춤) */
+      n = age(c.t0) >= 6000 ? 2 : age(c.t0) >= 3000 ? 1 : 0;
+      if (n > c.tries) { c.tries = n; if (age(c.at) >= 1000 && send('chq', c.env)) { c.at = now(); if (c.st === 'end') { c.endTry = 1; c.endAt = c.at; } } } /* end 뒤에 나간 것은 end의 한 번 다시 묻기로 셈(깨어남 다시 보내기와 같게) — 4초 뒤 그림이 없으면 8번이 N10 */
+    }
+    if (c && !c.got && c.st === 'sent' && age(c.waitAt) >= 12000 && (wqHears() || age(wq.upAt) >= WQ_REPLY_CAP)) { c.st = 'dead'; wqSave(); wqNote(WQ_N.n8); } /* 6 12초 동안 답이 없음 — 누른 때(다시 연 페이지는 다시 연 때)나 첫 깨어남 다시 보내기부터(DEC-2, W2) */ /* 12/9 5차 리뷰 3차 RV5-P3-1: 묻지도 듣지도 못하는 동안(깨어날 때 연결이 끊겨 있었음)은 N8을 미룸 — 다시 들어가면 4단계가 먼저 다시 묻고 12초를 다시 셈(DEC-2), 못 들어가면 깨어난 뒤 WQ_REPLY_CAP(10초)에 N8 */
+    if (c && !c.got && !wq.hold && c.st === 'ok' && (age(c.t0) >= 105000 || (age(c.okAt) >= 45000 && age(wq.upAt) >= WQ_REPLY_W && (wqHears() || age(wq.upAt) >= WQ_REPLY_CAP) && !hostHeard()))) { c.st = 'dead'; wqSave(); wqNote(WQ_N.n9); } /* 7 받았다는데 결과가 없음 — '폰이 안 들림'(hostHeard: 폰이 35초 조용함)은 깨어난 뒤 WQ_REPLY_W(3초) 동안 폰의 답을 기다린 다음에만(12/9 리뷰 2차 WP2-1 — 1차 WP1-1의 35초 창을 줄임: 3초보다 늦게 답하는 폰이면 잠깐 N9가 뜨고 답이 오면 다시 ok), 105초는 그대로 */
+    if (c && !c.got && !wq.hold && c.st === 'end' && age(c.endAt) >= 4000) { /* 8 끝났다는데 그림이 없음 — 한 번 다시 묻고(폰이 그림을 다시 넣어 줌) 4초 더 */
+      if (!c.endTry && send('chq', c.env)) { c.endTry = 1; c.endAt = now(); c.at = c.endAt; }
+      else if ((c.endTry || age(c.endAt) >= 8000) && (wqHears() || age(wq.upAt) >= WQ_REPLY_CAP)) { c.st = 'dead'; wqSave(); wqNote(WQ_N.n10); } /* RV5-P3-1: 한 번 다시 묻기를 아직 못 보냈으면(연결이 끊김) 묻지도 듣지도 못하는 동안은 N10을 미룸(깨어난 뒤 WQ_REPLY_CAP까지) · 12/10 6차 RV6-W1: 한 번 다시 물은 뒤(endTry)도 같음 — 다시 물은 뒤 화면이 꺼지고 연결이 끊긴 워치가 깨어난 첫 틱에 N10을 내던 것 */
+    }
+    h = wq.hold;
+    if (h) { /* 9 잡아 둔 그림 — 경기 화면이 앞에 오면: 90초 안이고 점수가 그대로면 띄우고, 아니면 버림 */
+      if (!c) wq.hold = null;
+      else if (c.got) { if (wcPlayFree() && !wcCard) { wq.hold = null; if (age(h.at) <= 90000 && keyOf(M.E) === c.key0) wcShow(h.c); if (wcCard === h.c) wqShown(h.c); } } /* 12/9 리뷰 1차 WP1-3: 그림을 본 요청이 잡아 둔(다른) 그림 — 90초 안·점수 그대로면 띄우고, 아니면 말없이 버림(N10 없음, got 그대로) */
+      else if (wcPlayFree() && !wcCard) {
+        wq.hold = null;
+        if (age(h.at) <= 90000 && keyOf(M.E) === c.key0) wcShow(h.c);
+        if (wcCard === h.c) wqShown(h.c);
+        else { c.got = true; wq.sig = wqSig(h.c); wqSave(); wqNote(WQ_N.n10); } /* 일부러 버림 — 다시 묻지 않고, 같은 그림이 또 와도 띄우지 않음 */
+      }
+    }
+  } catch (e) {}
+}
+function wqHears() { return link === 'up'; } // 7단계: 지금 폰에 묻고 폰 말을 들을 수 있음(12/9 5차 리뷰 1차 RV5-W1) — 워치 웹은 채널이 'up'이면(라이브러리가 소켓 확인 중인지 알려 주지 않음), 워치 앱은 RtClient가 화면이 켜질 때 소켓을 확인하는 동안도 아님
+function wqVisible() { wq.wake = true; wq.upAt = now(); } // 화면이 다시 보임 — 다시 보내기는 wqTick이 연결된 뒤에(이 줄 다음에 다시 연결함)
+function wqDrop() { // 기다리는 요청·잡아 둔 그림·안내·적어 둔 것을 지움 — 다른 코드로 연결·워치로만 세기·연결 끊기에서만(teardown에서는 부르지 않음)
+  try { wq.cur = null; wq.hold = null; wq.sig = null; wq.lastAt = 0; wqNote(''); wqSave(); } catch (e) {} /* 누른 때도 지움(DEC-4) — 새 코드의 첫 누름이 앞 코드의 8초에 막히지 않게 */
+}
+/* WQ191-END */
+function wcDraw(v) { // S = 짧은 변, 그림은 가운데 S×S 안. 글은 그 줄 높이에서 원형 화면 안 폭으로(넘치면 …)
+  var W = window.innerWidth || 200, H = window.innerHeight || W, S = Math.min(W, H), ox = (W - S) / 2, oy = (H - S) / 2, R = S / 2;
+  function txt(id, s, cy, f, col) {
+    var el = $(id), lh = f * 1.25, far = Math.abs(cy - R) + lh / 2, w = far < R ? 2 * Math.sqrt(R * R - far * far) - 6 : 0;
+    w = Math.max(S * 0.3, w);
+    el.textContent = s;
+    el.style.fontSize = f + 'px'; el.style.lineHeight = lh + 'px'; el.style.top = (oy + cy - lh / 2) + 'px';
+    el.style.left = (ox + (S - w) / 2) + 'px'; el.style.right = 'auto'; el.style.width = w + 'px';
+    if (col) el.style.color = col;
+  }
+  txt('wc-word', v.word, 0.19 * S, 0.11 * S, v.color);
+  txt('wc-cm', v.cmLine, 0.80 * S, 0.06 * S);
+  txt('wc-tag', v.tag, 0.865 * S, 0.05 * S);
+  var bh = 0.48 * S, bw = bh * 13.97 / 26.77, sc = bh / 26.77, cv = $('wc-cv'), dpr = Math.min(3, Math.max(1, window.devicePixelRatio || 1));
+  cv.style.left = (ox + (S - bw) / 2) + 'px'; cv.style.top = (oy + 0.27 * S) + 'px'; cv.style.width = bw + 'px'; cv.style.height = bh + 'px';
+  cv.width = Math.max(1, Math.round(bw * dpr)); cv.height = Math.max(1, Math.round(bh * dpr));
+  var g = cv.getContext('2d'), i, L;
+  if (!g) return;
+  g.setTransform(cv.width / bw, 0, 0, cv.height / bh, 0, 0);
+  function X(m) { return (m + 1.5) * sc; } /* 그림 칸 = x -1.5~12.47m · y -1.5~25.27m, y 0(먼 베이스라인)이 위 — A 캠 기준 */
+  g.fillStyle = '#2A6F97'; g.fillRect(0, 0, bw, bh);
+  g.fillStyle = '#3D8BBF'; g.fillRect(X(0), X(0), 10.97 * sc, 23.77 * sc);
+  if (v.alleys) { g.fillStyle = '#2A6F97'; g.fillRect(X(0), X(0), 1.37 * sc, 23.77 * sc); g.fillRect(X(9.6), X(0), 1.37 * sc, 23.77 * sc); } /* 단식 판정 — 복식 옆 줄을 어둡게 */
+  L = [[0, 0, 10.97, 0], [0, 23.77, 10.97, 23.77], [0, 0, 0, 23.77], [10.97, 0, 10.97, 23.77], [1.37, 0, 1.37, 23.77], [9.6, 0, 9.6, 23.77], [1.37, 5.485, 9.6, 5.485], [1.37, 18.285, 9.6, 18.285], [5.485, 5.485, 5.485, 18.285], [0, 11.885, 10.97, 11.885]]; /* = index.html aiCourtSegs */
+  g.strokeStyle = '#FFFFFF'; g.lineWidth = 1; g.beginPath();
+  for (i = 0; i < L.length; i++) { g.moveTo(X(L[i][0]), X(L[i][1])); g.lineTo(X(L[i][2]), X(L[i][3])); }
+  g.stroke();
+  g.strokeStyle = '#111111'; g.lineWidth = 2; g.beginPath(); g.moveTo(X(-0.3), X(11.885)); g.lineTo(X(11.27), X(11.885)); g.stroke();
+  if (v.dot) { g.beginPath(); g.arc(X(v.dot.x), X(v.dot.y), Math.max(3, Math.round(0.022 * S)), 0, Math.PI * 2); g.fillStyle = v.color; g.fill(); g.lineWidth = 1; g.strokeStyle = '#FFFFFF'; g.stroke(); }
+}
+addEventListener('resize', function () { if (wcCard) { try { wcDraw(TMWC.view(wcCard)); } catch (e) {} } });
+
 // ── 1초마다: 폰 확인·다시 연결·상태 ──
 function busy() { return (M.unsent || M.tx.length || syncQ || ask) && (!H || (!ignored() && !(M.tag !== hk() && H.done === true))); } // 폰을 자주 확인해야 하나(따로 세기·폰의 끝난 다른 경기면 아님)
 function tick() {
+  wqTick(); /* wq191 */
   if (!wantLink && joinShown()) { /* v1.84 번호 채널: 없으면 5초마다 다시, 20초 넘게 계속 못 들어가면 새 번호로(잠깐 끊김은 라이브러리가 같은 번호로 다시 들어감) */
     if (!pairCh) { if (age(pairAt) >= 5000) pairStart(); }
     else if (!pairUp && pairDownAt && age(pairDownAt) >= 20000) { pairStop(); pairNew(); pairStart(); }
@@ -640,7 +1049,8 @@ function tick() {
 $('code').addEventListener('keydown', function (e) { if (e.key === 'Enter') joinRoom(); });
 addEventListener('online', function () { if (wantLink) { libAt = 0; connect(); } else if (joinShown() && !pairCh) { libAt = 0; pairStart(); } });
 document.addEventListener('visibilitychange', function () {
-  if (document.visibilityState !== 'visible') return;
+  if (document.visibilityState !== 'visible') { wcClose(); return; } /* v1.91 숨으면 판정 그림 닫음 */
+  wqVisible(); /* wq191 */
   if (wantLink) { if (link === 'up') hello(); else { libAt = 0; connect(); } }
   else if (joinShown() && !pairCh) { libAt = 0; pairStart(); } /* 번호 채널이 있으면 그대로(라이브러리가 같은 번호로 다시 들어감) */
 });

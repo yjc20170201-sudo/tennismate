@@ -58,9 +58,11 @@ if (window.caches) addEventListener('load', async () => { try { if (!await cache
     try { if (typeof ccSendMode !== 'undefined' && ccSendMode) return true; } catch (e) {}
     try { if (typeof lvCam !== 'undefined' && lvCam) return true; } catch (e) {}
     try { if (typeof live !== 'undefined' && live && !live.done) return true; } catch (e) {}
+    try { if (typeof live !== 'undefined' && live && live.done && document.getElementById('lv-sum')) return true; } catch (e) {} /* v192s */
     try { if (typeof kdk !== 'undefined' && kdk) return true; } catch (e) {} // v1.65 클럽 미니게임(개인전·청백전·단식) 진행 중이거나 저장 전 — 새로고침하면 점수가 사라짐
     try { if (typeof cw !== 'undefined' && cw && cw.stage === 'play') return true; } catch (e) {}
     try { if (typeof ss !== 'undefined' && ss) return true; } catch (e) {}
+    try { if (typeof mgAwayN === 'function' && mgAwayN() > 0) return true; } catch (e) {} /* v193f: 화면에서 내려 둔 미니게임 — 메모리에만 있어 새로고침하면 사라짐 */
     try { if (typeof mrWakeLock !== 'undefined' && mrWakeLock) return true; } catch (e) {}
     try { if (document.getElementById('modal-newpw').classList.contains('open')) return true; } catch (e) {} // v1.88 새 비밀번호를 적는 중 — 새로고침하면 창이 사라지고 재설정 메일을 다시 받아야 함
     try { if (typeof cvPull !== 'undefined' && cvPull && !cvPull.done && (cvPull.opened || (typeof cvPullArm !== 'undefined' && cvPullArm))) return true; } catch (e) {} // v1.73: PC가 캠 영상을 받는 중
@@ -107,7 +109,7 @@ if (window.caches) addEventListener('load', async () => { try { if (!await cache
     d.id = 'tm-update-bar';
     d.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:10001;background:#1b5e20;color:#fff;text-align:center;padding:11px;font-size:14px;font-weight:800;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.3)';
     d.textContent = '🔄 새 버전' + (nv ? ' ' + nv : '') + '이 나왔어요 — 여기를 탭해서 업데이트' + (tmBusy() ? ' (녹화·경기 중이라 자동으로 바꾸지 않았어요)' : '');
-    d.onclick = tmHardReload;
+    d.onclick = () => { let q = ''; try { q = mgAwayQ(); } catch (e) {} if (q && !confirm(q)) return; tmHardReload(); }; /* v193f */
     document.body.appendChild(d);
   }
   addEventListener('load', tmCheckVer);
@@ -1504,6 +1506,7 @@ function openExternalBrowser() { // 카톡 웹뷰에서 기본 브라우저로 �
         <div class="muted" style="font-size:11.5px;margin-top:2px">두 대면 양쪽 베이스라인 뒤에 달고 둘 다 코트 보정. 각 캠은 자기 쪽 코트만 콜하고, 같은 바운스는 가까운 캠 판정으로 합쳐요.</div>
         <div id="cc-cam-wrap" style="display:none">
           <div class="vj-mark set" id="cc-cam-info" style="margin-top:8px">캠 코드 —</div>
+          <div id="cc-wc-on" class="store-hide" hidden style="margin-top:6px;font-size:13px;font-weight:800;color:var(--green)">판정 그림 보내기 켜짐</div>
           <button type="button" class="btn small outline" id="cc-relogin" hidden onclick="ccRelogin()" style="margin-top:6px">이 폰에서 다시 로그인</button>
           <div style="position:relative;margin-top:8px" id="cc-stage">
             <video id="cc-cam" class="vj-video" playsinline muted style="max-height:200px;margin-top:0;display:block"></video>
@@ -1511,9 +1514,10 @@ function openExternalBrowser() { // 카톡 웹뷰에서 기본 브라우저로 �
             <svg id="cc-cam-guide" viewBox="0 0 100 56" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"></svg>
             <canvas id="cc-cam-overlay" class="ai-overlay" onclick="clCanvasClick(event)"></canvas>
             <button type="button" id="cc-tap" onclick="ccShowTap(false); ccReacquire('tap')" style="display:none;position:absolute;inset:12% 8%;align-items:center;justify-content:center;background:rgba(27,94,32,.92);color:#fff;border:none;border-radius:16px;font-size:20px;font-weight:800;z-index:6">탭해서 카메라 다시 켜기</button>
-            <div id="cc-eco-shade" onclick="ccEcoPeek()" style="display:none;position:absolute;inset:0;z-index:3;background:#000;color:#8fa896;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-size:14px;line-height:1.6;cursor:pointer"><div style="font-weight:800;font-size:17px;color:#d4e94e">절전 녹화 중</div><div>탭하면 5초간 화면을 보여줘요</div><div id="cc-eco-info" style="font-size:12px;opacity:.8;margin-top:6px"></div></div>
+            <div id="cc-eco-shade" onclick="ccEcoPeek()" style="display:none;position:absolute;inset:0;z-index:3;background:#000;color:#8fa896;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-size:14px;line-height:1.6;cursor:pointer"><div style="font-weight:800;font-size:17px;color:#d4e94e">절전 녹화 중</div><div>탭하면 5초간 화면을 보여줘요</div><div id="cc-eco-info" style="font-size:12px;opacity:.8;margin-top:6px"></div><div id="cc-eco-wc" hidden style="font-size:12px;color:#d4e94e;margin-top:4px">판정 그림 보내기 켜짐</div></div>
             <div id="cc-fullbar">
               <div id="cc-full-code" style="font-size:12px;opacity:.9"></div>
+              <div id="cc-full-wc" hidden style="font-size:12px;font-weight:800;color:#d4e94e">판정 그림 보내기 켜짐</div>
               <div id="cc-full-score" style="display:none;font-size:26px;font-weight:800;color:#d4e94e;line-height:1.1"></div>
               <div id="cc-full-status">📡 클럽캠</div>
               <div id="cc-full-sub"></div>
@@ -1606,6 +1610,14 @@ function openExternalBrowser() { // 카톡 웹뷰에서 기본 브라우저로 �
                 <button type="button" class="tag-btn" style="background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.35)" onclick="lvLet()">렛</button>
                 <button type="button" class="tag-btn" style="background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.35)" onclick="openModal('live')">점수판 크게</button>
                 <span id="cv-sc-rc" style="font-size:11px;opacity:.8;align-self:center"></span>
+              </div>
+              <div id="cv-wc-row" class="store-hide" hidden style="margin-top:8px;border-top:1px solid rgba(255,255,255,.18);padding-top:6px"><!-- v1.91 워치 판정 그림 — 운영자 계정만(WC_OPEN), 경기마다 -->
+                <label style="display:flex;align-items:center;gap:6px;font-size:12.5px;cursor:pointer"><input type="checkbox" id="cv-wc" autocomplete="off" onchange="wcToggle(this.checked)"> 판정 그림을 워치로 보내기 (참고 · 운영자 시험)</label>
+                <div id="cv-wc-on" hidden style="margin-top:4px;font-size:12px;font-weight:800;color:#d4e94e">판정을 워치로 보내는 중</div>
+                <div id="cv-wc-st" style="font-size:11px;opacity:.8;margin-top:2px"></div>
+                <div id="cv-wc-hint" style="font-size:11px;color:#f4e04d;margin-top:2px"></div>
+                <div id="cv-wq-row" class="store-hide" hidden style="margin-top:6px;font-size:12.5px"><label><input type="checkbox" id="cv-wq" autocomplete="off" onchange="wqToggle(this.checked)"> 워치에서 챌린지 누르기 (운영자 시험)</label><div id="cv-wq-help" style="font-size:11px;opacity:.8;margin-top:2px"></div></div> <!-- wq191 -->
+                <details class="help" style="margin-top:4px;--green:#d4e94e"><summary>무엇이 워치로 가나요?</summary><div class="muted" style="font-size:12px;color:rgba(255,255,255,.88)">캠이 자동 콜 기준으로 아웃·폴트로 본 공('라이브 자동 콜'을 꺼 두어도 보내요), 캠에 가까운 쪽 코트의 확인이 필요한 공과 라인 30cm 안에 떨어진 인, 그리고 챌린지 결과를 그림 한 장으로 보내요 — 작은 코트 그림, 떨어진 자리 점, 라인까지 cm. 인·아웃은 확실할 때만 적고, 아니면 '확인 필요'로 보내요. 영상·사진·이름·계정은 보내지 않아요. 이 폰에서 번호로 연결한 워치가 열 수 있게 잠가서 보내요(리모컨 코드만 아는 사람은 못 열어요). 잠그는 열쇠는 워치를 번호로 연결할 때 워치로, 켤 때와 켜 둔 동안 1분쯤마다(캠이 아직 받지 않았거나 다시 연결되면 더 자주) 이 경기의 캠 폰으로 실시간 서버를 지나 가고, 서버에 저장되지는 않아요 — 캠 폰으로 가는 열쇠는 그 캠에 연결해 둔 다른 기기(그 캠 코드를 등록한 계정이나 운영자 계정의 폰·PC)에도 닿고, 워치로 가는 열쇠는 연결하는 동안 같은 번호를 듣고 있던 기기에도 닿을 수 있어요. 켜 둔 동안 이 폰 화면을 켜 두려고 해요(안 되는 폰·브라우저도 있어요) — 화면이 꺼지면 몇 분 안에 그림이 멈춰요. 판정은 참고예요 — 틀릴 수 있고, 늦게 오거나 안 올 수 있어요. 점수는 그대로 사람이 넣어요. 경기가 끝나면 저절로 꺼져요. [코드 바꾸기]를 누르면 이 폰의 열쇠를 버리고, 연결된 워치는 번호로 다시 연결해야 해요. 시험 기간에는 운영자 본인의 워치만 연결해 주세요.</div></details>
               </div>
             </div>
           </div>
@@ -2127,12 +2139,14 @@ function openExternalBrowser() { // 카톡 웹뷰에서 기본 브라우저로 �
       <button type="button" class="tag-btn" id="lvrc-btn" onclick="lvRCHostToggle()">리모컨 연결</button>
       <button type="button" class="tag-btn" id="lvrc-pair-btn" onclick="lvRCPairOpen()">워치 연결</button>
       <span class="muted" id="lvrc-status" style="font-size:12px;margin-left:6px"></span>
+      <div id="lvrc-wc-on" class="store-hide" hidden style="font-size:12px;font-weight:800;color:#d4e94e;margin-top:4px">판정 그림 보내기 켜짐</div>
       <div id="lvrc-pair-row" style="display:none;margin-top:6px"><!-- v1.84: 워치 첫 화면에 뜨는 번호 6자리를 넣으면 연결 — 워치에서 글자를 치지 않음 -->
         <div style="display:flex;gap:6px;align-items:center">
           <input id="lvrc-pair" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="7" autocomplete="off" placeholder="워치 번호 6자리" oninput="lvRCPairInput(this)" onkeydown="if(event.key==='Enter')lvRCPair()" style="flex:1;min-width:0;margin:0">
           <button type="button" class="btn small" id="lvrc-pair-go" onclick="lvRCPair()" style="flex:none">연결</button>
         </div>
         <div class="muted" style="font-size:11.5px;margin-top:4px">워치 인터넷 앱에서 <b id="lvrc-pair-addr">app.tennismate.kr/r</b> 을 열면 번호가 떠요. 번호 대신 점수 화면이 나오면 워치 [메뉴] › [폰과 연결] 또는 [연결 끊기]를 누르세요. 한 번 연결하면 다음부터는 워치에서 열기만 하면 붙어요.</div>
+        <div style="display:flex;gap:6px;align-items:center;margin-top:6px"><button type="button" class="tag-btn" id="lvrc-rotate" onclick="lvRCRotate()">코드 바꾸기</button><span class="muted" id="lvrc-rotate-note" style="font-size:11px">연결된 워치·다른 폰을 모두 끊고 새 코드로 바꿔요</span></div><!-- v1.91: 두 번 눌러 바꿈 -->
       </div>
     </div>
     <div id="lvcam-wrap" style="margin-bottom:8px">
@@ -2587,7 +2601,7 @@ window.TMAuth = TMAuth;
 </script>
 <script>
 // ===== 데이터 (메모리 내 데모 데이터, 추후 서버 연동 예정) =====
-const APP_VERSION = 'v1.90m';
+const APP_VERSION = 'v1.93';
 const ME = { name: '나', ntrp: 3.5, region: '', style: '올라운더', cal: 3.5, calDelta: 0 }; /* v1.71: 데모 기본 이름은 가상('나') — 공개 코드에 회원 실명을 두지 않음. 로그인하면 서버 닉네임으로 바뀜(applyServerProfile) */
 
 /* 전국 지역(행정구역 2026-12-23 — 시·도 16, 시·군·구 227 + 제주 읍·면·동 14구역). 저장 글자: '서울 중구'·'경기 성남시 분당구'·'세종', 제주는 예전 그대로 '제주시'·'한경면' */
@@ -3339,6 +3353,7 @@ function showTab(name, btn) {
 }
 function tmManualReload() { /* v1.78: 더보기 '버전' 줄 — 진행 중(__tmBusy: 녹화·경기·미니게임·하이라이트)이면 한 번 더 묻고, 자동 업데이트와 같이 ?u=로 캐시 건너뛰기(되살리기가 이 탭으로 데려옴) */
   let busy = false; try { busy = !!(window.__tmBusy && window.__tmBusy()); } catch (e) {}
+  if (busy) { let q = ''; try { q = mgReloadQ(); } catch (e) {} if (q) { if (!confirm(q)) return; busy = false; } } /* v193f */
   if (busy && !confirm('경기·녹화·하이라이트가 진행 중이에요. 새로 불러오면 진행 중인 내용이 사라져요. 그래도 새로 불러올까요?')) return;
   try { location.replace('?u=' + Date.now() + location.hash); /* v1.88: tmHardReload와 같은 까닭 */ } catch (e) { location.reload(); }
 }
@@ -4187,6 +4202,7 @@ function onAuthChange(session, profile) {
   }
   if (!session) return;
   try { authMailOnSession(session); } catch (e) {} /* v1.77: 확인 링크로 로그인됨·다른 창에서 확인됨 → 안내 정리·환영 */
+  try { mgSwapAcct(); } catch (e) {} /* v193f */
   if (ccChan && !ccSendMode && ccSessUid && session.user && session.user.id && session.user.id !== ccSessUid) { ccLog('auth-other', '다른 계정 로그인 → 캠 끔'); ccStop(); toast('다른 계정으로 로그인해서 클럽캠을 껐어요 — 다시 켜면 이 계정의 촬영 동의를 확인해요'); } // v1.57: 캠은 켠 계정 것
   else if (ccOffline() && ccJoinWakeFn) ccJoinWakeFn(); // v1.57: 로그인이 살아났으면 중계 연결을 바로 다시
   const myCh = tmMyStatsApply(profile), nm0 = ME.name, rg0 = ME.region; /* v1.82b R1: 지금 계정의 서버 프로필이 올 때마다 내 점수·전적을 입힘(enterRealMode의 잠금과 상관없이) — 아래 applyServerProfile이 다시 그리면 그때 새 숫자로 그려짐 */
@@ -4708,6 +4724,7 @@ function renderAccountBox() { // v0.38: 프로필 모달의 서버 계정 박스
 }
 function tmAcctDataReset() { /* v1.79: 이 폰에서 로그아웃하면(직접·약관 거절·계정 삭제·같은 폰의 다른 탭) 앞 계정이 서버에서 받은 것을 화면에서 지움 — 10/29 로그아웃한 화면의 지역 정복에 앞 계정이 받은 회원 이름이 남아 있었음. 서버 선수(cloud)·서버 클럽·미니게임 기록·진행 중 대진표 보기·내 전적(다음 로그인 때 enterRealMode가 그 계정 것으로 다시 채움). 진행 중인 내 대진(kdk·cw·ss)·녹화·클럽캠은 건드리지 않음. 인터넷이 끊겨 로그인이 풀린 때(onAuthChange의 localOut 아님)는 부르지 않음 — 코트에서 진행 중인 화면이 비면 안 됨 */
   try { chbReset(); } catch (e) {} /* chbox */
+  try { lvSumAcct(); } catch (e) {} /* v192s */
   const keep = new Set(); /* 진행 중인 라이브 점수판의 상대·파트너는 남김 — 지우면 마지막 포인트에서 멈춤(liveTeams가 못 찾음) */
   try { if (typeof live !== 'undefined' && live && !live.done) [live.oppId, live.partnerId, live.opp2Id, live.p1Id].forEach((x) => { if (x != null) keep.add(x); }); } catch (e) {}
   try { for (let i = players.length - 1; i >= 0; i--) if (players[i] && players[i].cloud && !keep.has(players[i].id)) players.splice(i, 1); } catch (e) {}
@@ -4717,6 +4734,8 @@ function tmAcctDataReset() { /* v1.79: 이 폰에서 로그아웃하면(직접·
   try { notifs = []; renderNotifBadge(); gear = []; nextGearId = 1; practices = []; nextPracId = 1; drillsDone = {}; challengeNotified = {}; oppNotes = {}; prepChecks = {}; svImportPlayers._uid = null; } catch (e) {} /* v1.82: 앞 계정의 알림(종 목록)·내 장비·연습 일지·상대 메모가 로그아웃한 화면과 다음 계정에 남았음 */
   try { Object.assign(ME, { name: '나', ntrp: 3.5, region: '', style: '올라운더', cal: 3.5, calDelta: 0 }); tmProfReady = false; updateHeader(); } catch (e) {} /* v1.82b R6: 로그아웃한 화면의 이름표·플레이어 카드에 앞 계정 닉네임이 남았음 — 맨 위 ME 기본값과 같게(그 줄을 바꾸면 여기도). 아래 renderAll이 화면을 다시 그림 */
   try { tmMyPf = { uid: '', pf: null, key: '' }; saveProfile._busy = false; finishOnboard._busy = false; } catch (e) {} /* v1.82b R1·R2: 앞 계정의 서버 프로필 기억·저장 기다림 표시도 지움(응답이 영영 안 오면 다음 계정이 저장을 못 눌렀음) */
+  try { if (wc.on) wcOff('gate'); localStorage.removeItem('tm-rc-wkey'); } catch (e) {} /* v1.91 1회차 검토: 이 폰에서 로그아웃하면 워치 판정 그림 열쇠도 버림(워치는 번호로 다시 연결) */
+  try { wcAdm = { u: '', v: null }; } catch (e) {} /* v1.91 R15: 운영자 걸쇠도 비움 — 다시 로그인하면 새 답을 받을 때까지 닫힘 */
   try { realModeOn = false; history = []; ptsLog = []; myStats = { matches: 0, wins: 0, pts: 1000, monthPts: 0, seasonPts: 0, sPts: 1000, dPts: 1000, sMatches: 0, sWins: 0, dMatches: 0, dWins: 0 }; } catch (e) {}
   try { if (boardsTimer) { clearInterval(boardsTimer); boardsTimer = null; } if (boardsChan) { const ch = boardsChan; boardsChan = null; Promise.resolve(ch.unsubscribe()).catch(() => {}); } boardsList = []; boardsRender(); } catch (e) {}
   try { renderAll(); } catch (e) {}
@@ -6455,6 +6474,506 @@ function openArchive(id) {
   openModal('archive');
 }
 
+/* WC191-CRYPTO-BEGIN */
+/* v1.91 워치 판정 그림 봉인(AES-256-GCM) — index.html·r.html에 글자까지 같게 넣음(wc191_unit_test가 두 파일의 이 구간을 비교하고 vectors로 시험).
+   바꾸면 두 파일·android/wear WcCard.kt·wc_vectors.json을 같이. 옛 브라우저 문법(var·function)만 — r.html이 그 방식이라서. */
+var TMWC = (function () {
+  var A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+  var LIM = { pt: 1024, pad: 256, env: 2048, live: 20000, ch: 120000, fresh: 20000, keep: 60000, sids: 8 };
+  function sub() { try { return typeof crypto !== 'undefined' && crypto && crypto.subtle && typeof crypto.getRandomValues === 'function' && typeof TextEncoder !== 'undefined' && typeof TextDecoder !== 'undefined' ? crypto.subtle : null; } catch (e) { return null; } }
+  function ok() { return !!sub(); }
+  function enc(u) {
+    var s = '', i = 0, n = u.length, x;
+    for (; i + 2 < n; i += 3) { x = (u[i] << 16) | (u[i + 1] << 8) | u[i + 2]; s += A.charAt(x >> 18 & 63) + A.charAt(x >> 12 & 63) + A.charAt(x >> 6 & 63) + A.charAt(x & 63); }
+    if (n - i === 1) { x = u[i] << 16; s += A.charAt(x >> 18 & 63) + A.charAt(x >> 12 & 63); }
+    else if (n - i === 2) { x = (u[i] << 16) | (u[i + 1] << 8); s += A.charAt(x >> 18 & 63) + A.charAt(x >> 12 & 63) + A.charAt(x >> 6 & 63); }
+    return s;
+  }
+  function dec(s) { /* 채움(=)·+·/·공백은 거부, 끝 글자의 남는 비트는 무시 */
+    if (typeof s !== 'string' || !/^[A-Za-z0-9_-]*$/.test(s) || s.length % 4 === 1) return null;
+    var u = new Uint8Array(Math.floor(s.length * 3 / 4)), i, j = 0, x = 0, b = 0;
+    for (i = 0; i < s.length; i++) { x = ((x & 0x3ffff) << 6) | A.indexOf(s.charAt(i)); b += 6; if (b >= 8) { b -= 8; u[j++] = (x >> b) & 255; } }
+    return u;
+  }
+  function utf8(s) { return new TextEncoder().encode(s); }
+  function hex(u) { var s = '', i; for (i = 0; i < u.length; i++) s += (u[i] < 16 ? '0' : '') + u[i].toString(16); return s; }
+  function rnd(n) { var u = new Uint8Array(n); crypto.getRandomValues(u); return u; }
+  function isKey(k) { return typeof k === 'string' && /^[A-Za-z0-9_-]{43}$/.test(k); }
+  function newKey() { return enc(rnd(32)); }
+  function kid(k) { var s = sub(); if (!s || !isKey(k)) return Promise.reject(new Error('key')); return s.digest('SHA-256', dec(k)).then(function (h) { return hex(new Uint8Array(h).subarray(0, 4)); }); }
+  function aad(code, mid, sid, seq) { return 'tmwc1|' + code + '|' + mid + '|' + sid + '|' + seq; }
+  function imp(k, use) { return sub().importKey('raw', dec(k), { name: 'AES-GCM' }, false, [use]); }
+  function isInt(v, lo, hi) { return typeof v === 'number' && isFinite(v) && Math.floor(v) === v && v >= lo && v <= hi; }
+  function shape(e) {
+    if (!e || typeof e !== 'object' || Array.isArray(e) || Object.keys(e).length > 12 || e.v !== 1) return false;
+    if (typeof e.kid !== 'string' || !/^[0-9a-f]{8}$/.test(e.kid) || typeof e.sid !== 'string' || !/^[a-z0-9]{6}$/.test(e.sid)) return false;
+    if (!isInt(e.seq, 1, 1e9) || typeof e.mid !== 'string' || !/^[a-z0-9]{4,16}$/.test(e.mid)) return false;
+    if (typeof e.n !== 'string' || !/^[A-Za-z0-9_-]{16}$/.test(e.n)) return false;
+    return typeof e.c === 'string' && /^[A-Za-z0-9_-]{23,1387}$/.test(e.c) && e.c.length % 4 !== 1;
+  }
+  function check(p, seq) { /* 풀린 내용 검사 — 틀리면 null */
+    if (!p || typeof p !== 'object' || Array.isArray(p)) return null;
+    var ks = Object.keys(p), i, v;
+    if (ks.length > 24) return null;
+    for (i = 0; i < ks.length; i++) { v = p[ks[i]]; if (v !== null && typeof v !== 'string' && !(typeof v === 'number' && isFinite(v))) return null; }
+    if (p.v !== 1 || (p.kind !== 'live' && p.kind !== 'ch') || p.seq !== seq) return null;
+    if (!isInt(p.t, 1e12, 1e13) || !isInt(p.ago, 0, p.kind === 'live' ? LIM.live : LIM.ch)) return null;
+    if (p.res !== 'in' && p.res !== 'out' && p.res !== 'unk') return null;
+    if (p.cm !== null && !isInt(p.cm, 0, 999)) return null;
+    var pos = p.x !== null || p.y !== null;
+    if (pos && !(typeof p.x === 'number' && typeof p.y === 'number' && p.x >= -3 && p.x <= 13.97 && p.y >= -3 && p.y <= 26.77)) return null;
+    if (!pos && p.res !== 'unk') return null;
+    if (!(p.sgl === 0 || p.sgl === 1) || !(p.srv === 0 || p.srv === 1) || !(p.net === 0 || p.net === 1) || !(p.near === 0 || p.near === 1 || p.near === null)) return null;
+    return { kind: p.kind, seq: p.seq, t: p.t, ago: p.ago, res: p.res, cm: p.cm, x: pos ? p.x : null, y: pos ? p.y : null, sgl: p.sgl, srv: p.srv, net: p.net, near: p.near };
+  }
+  function cl(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+  function r2(v) { return Math.round(v * 100) / 100; }
+  function pt(o) { /* 보내는 쪽: 내용을 정해진 순서·범위로 — o.x·o.y는 A 캠 기준 코트 m(없으면 null) */
+    var pos = typeof o.x === 'number' && isFinite(o.x) && typeof o.y === 'number' && isFinite(o.y);
+    var cm = typeof o.cm === 'number' && isFinite(o.cm) ? Math.min(999, Math.round(Math.abs(o.cm))) : null;
+    var res = o.res === 'in' || o.res === 'out' ? o.res : 'unk';
+    if (!pos) res = 'unk';
+    return { v: 1, kind: o.kind === 'ch' ? 'ch' : 'live', seq: o.seq, t: o.t, ago: Math.max(0, Math.min(o.kind === 'ch' ? LIM.ch : LIM.live, Math.round(o.ago || 0))), res: res, cm: cm,
+      x: pos ? r2(cl(o.x, -3, 13.97)) : null, y: pos ? r2(cl(o.y, -3, 26.77)) : null, sgl: o.sgl ? 1 : 0, srv: o.srv ? 1 : 0, net: o.net ? 1 : 0, near: o.near === 0 || o.near === 1 ? o.near : null };
+  }
+  function plain(p) { /* 봉인할 평문 바이트 — JSON 뒤를 공백(0x20)으로 채워 LIM.pad(256)바이트로: 인·아웃·확인 필요가 암호문 길이로 드러나지 않게(받는 쪽은 채움을 요구하지 않음) */
+    var j = utf8(JSON.stringify(p)), n = Math.max(LIM.pad, j.length), b = new Uint8Array(n), i;
+    b.set(j); for (i = j.length; i < n; i++) b[i] = 32;
+    return b;
+  }
+  function seal(o) { /* o = { k, kid, code, mid, sid, seq, pt } — 논스는 rnd(12) 한 번(시험은 getRandomValues를 바꿔 고정) */
+    var s = sub(); if (!s) return Promise.reject(new Error('crypto'));
+    var b = plain(o.pt);
+    if (b.length > LIM.pt) return Promise.reject(new Error('size'));
+    var iv = rnd(12);
+    return imp(o.k, 'encrypt').then(function (key) {
+      return s.encrypt({ name: 'AES-GCM', iv: iv, additionalData: utf8(aad(o.code, o.mid, o.sid, o.seq)), tagLength: 128 }, key, b);
+    }).then(function (ct) {
+      var e = { v: 1, kid: o.kid, sid: o.sid, seq: o.seq, mid: o.mid, n: enc(iv), c: enc(new Uint8Array(ct)) };
+      if (!shape(e) || JSON.stringify(e).length > LIM.env) throw new Error('size');
+      return e;
+    });
+  }
+  function prune(st, now) {
+    var k, ks = [];
+    if (!st.seen || typeof st.seen !== 'object') st.seen = {};
+    for (k in st.seen) if (Object.prototype.hasOwnProperty.call(st.seen, k)) { if (now - st.seen[k].at > LIM.keep) delete st.seen[k]; else ks.push(k); }
+    ks.sort(function (a, b) { return st.seen[a].at - st.seen[b].at; });
+    while (ks.length > LIM.sids) delete st.seen[ks.shift()];
+  }
+  function seenIt(st, e) { var s = Object.prototype.hasOwnProperty.call(st.seen, e.sid) ? st.seen[e.sid] : null; return !!s && s.q >= e.seq; }
+  function open(st, e, now) { /* st = { k, kid, code, hmid, seen } → Promise<{ r, card }> · r = ok|shape|nokey|kid|mid|replay|auth|bad|old */
+    function R(r, c) { return { r: r, card: c || null }; }
+    if (!shape(e)) return Promise.resolve(R('shape'));
+    if (!st || !isKey(st.k) || !ok()) return Promise.resolve(R('nokey'));
+    if (e.kid !== st.kid) return Promise.resolve(R('kid'));
+    if (st.hmid && e.mid !== st.hmid) return Promise.resolve(R('mid'));
+    prune(st, now);
+    if (seenIt(st, e)) return Promise.resolve(R('replay'));
+    return imp(st.k, 'decrypt').then(function (key) {
+      return sub().decrypt({ name: 'AES-GCM', iv: dec(e.n), additionalData: utf8(aad(st.code, e.mid, e.sid, e.seq)), tagLength: 128 }, key, dec(e.c));
+    }).then(function (b) {
+      var p, c;
+      try { p = JSON.parse(new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(new Uint8Array(b))); c = check(p, e.seq); } catch (x) { c = null; }
+      if (!c) return R('bad');
+      if (c.t - now > LIM.fresh || now - c.t + (c.kind === 'live' ? c.ago : 0) > LIM.fresh) return R('old');
+      if (seenIt(st, e)) return R('replay'); /* 같은 봉투가 겹쳐 온 것 */
+      st.seen[e.sid] = { q: e.seq, at: now }; prune(st, now);
+      return R('ok', c);
+    }, function () { return R('auth'); });
+  }
+  function view(c) { /* 워치 그림의 글·색 — r.html과 WcCard.kt가 같은 결과(vectors의 view) */
+    var pos = c.x !== null && c.y !== null;
+    return { word: c.res === 'in' ? '인' : c.res === 'out' ? (c.srv ? '폴트' : '아웃') : '확인 필요', color: c.res === 'in' ? '#2ECC71' : c.res === 'out' ? '#E74C3C' : '#F1C40F',
+      cmLine: c.cm === null ? '' : '라인에서 ' + c.cm + 'cm', tag: (c.kind === 'live' ? '참고' : '챌린지') + (c.srv ? ' · 서브' : '') + (c.net ? ' · 네트 근처' : ''),
+      dot: pos ? { x: cl(c.x, -1.5, 12.47), y: cl(c.y, -1.5, 25.27) } : null, alleys: c.sgl === 1 };
+  }
+  return { ok: ok, enc: enc, dec: dec, isKey: isKey, newKey: newKey, kid: kid, aad: aad, shape: shape, check: check, pt: pt, plain: plain, seal: seal, open: open, view: view, LIM: LIM };
+})();
+/* WC191-CRYPTO-END */
+/* ── v1.91 워치 판정 그림(사진 없음) — research/results/2026-12-06/swingfast/README.md 4-2 · deploy/patch-v191-APPLY.md ──
+   캠이 낸 판정(라인 가까이·아웃·폴트·확인 필요)과 본폰의 챌린지 결과를, 이 폰에서 번호로 연결한 워치에 그림 한 장(작은 코트·떨어진 자리·인/아웃/확인 필요·라인까지 cm)으로 보냄.
+   봉인은 위 TMWC — 열쇠는 리모컨 코드마다 하나(tm-rc-wkey), 번호 연결(pair:) 때 워치로 넘기고 [코드 바꾸기]로 버림. 영상·사진·이름·계정·궤적·주소는 보내지 않음.
+   길 B(주로): 본폰이 비공개 cam: 채널로 캠에 코드·열쇠·경기 번호를 넘기면(event 'wc') 캠이 score:<코드>에 봉인한 'call'을 직접 보냄(wcCam*) · 길 A: 본폰 챌린지 결과(wcChDone).
+   켜기는 경기마다·기본 끔, 처리방침 1.3 공지가 끝날 때까지 운영자 계정만(WC_OPEN). 이 문(wcGateOk)은 화면 문이고, 데이터를 지키는 것은 서버(014c 캠 채널)와 봉인.
+   캠의 전달(wcCam)은 메모리에만 — 새로고침·캠 끄기·로그인 풀림이면 사라지고, 본폰이 1분마다 다시 보냄. 열쇠 값은 기록·알림·주소에 쓰지 않음. */
+const WC_OPEN = false; /* 처리방침 1.3 공지 기간이 끝나면 true — 그때까지 운영자 계정만 */
+const WC_LEASE = 150000, WC_BUSY = 90000; /* 캠: 2.5분 동안 같은 켜기(ON)가 다시 안 오면 끝냄(본폰은 1분마다 다시 보냄 — 1회차 검토: 5분은 놓친 끄기 뒤에 너무 김) · 다른 코드의 켜기는 지금 전달이 90초 안에 새로 받았으면 'busy' */
+const WC_WHY = { /* 캠이 거절한 까닭 → 본폰 상태 글(1회차 검토) */
+  wait: ' 캠이 운영자 확인을 기다리는 중',
+  gate: ' 캠이 받지 않았어요 — 캠 폰도 운영자 계정이어야 해요',
+  login: ' 캠 폰의 로그인이 풀렸어요 — 캠 폰에서 다시 로그인해 주세요',
+  store: ' 캠이 플레이 앱이라 보낼 수 없어요 — 캠은 크롬에서 열어 주세요',
+  crypto: ' 캠 브라우저가 잠그기를 못 해요',
+  busy: ' 캠이 다른 폰의 판정 보내기를 쓰는 중이에요'
+};
+let wc = { on: false }, wcTimer = null, wcRate = { last: 0, pend: null, t: 0 }, wcSid = '', wcSeq = 0, wcChSlot = null, wcChAt = 0, wcFinN = 0, wcCam = null, wcCamTimer = null, lvRotArm = 0, wcPrev = [], wcWake = null;
+let wcAdm = { u: '', v: null }; /* R15(12/10): 운영자 걸쇠 — is_admin의 진짜 답(참·거짓)과 그 답을 받은 계정만 적음(wcAdmSet). 실패한 답(data 없음)·끊긴 부름은 아무것도 바꾸지 않음 — 한 번 실패했다고 판정 보내기가 꺼지거나 캠이 놓지 않게(챌린지 모음의 운영자 표시와 같은 생각). 이 폰에서 로그아웃하면 비움(tmAcctDataReset) */
+function wcAdminOk() { try { const uid = TMAuth.session?.user?.id || ''; return !!(TMAuth.isLoggedIn && uid && wcAdm.u === uid && wcAdm.v === true); } catch (e) { return false; } }
+function wcGateOk() { try { return !tmStoreOn() && (WC_OPEN ? !!TMAuth.isLoggedIn : wcAdminOk()); } catch (e) { return false; } }
+function wcUid() { try { return (TMAuth.session && TMAuth.session.user && TMAuth.session.user.id) || ''; } catch (e) { return ''; } }
+function wcAdmSet(u, d) { /* R15: adminTouch가 is_admin 답을 받을 때마다(v1.91 한 줄) — 물을 때의 계정(u)이 지금 계정이고 답이 참·거짓일 때만 적음. 실패한 답(data 없음)은 그대로 둠 */
+  try { if (u && u === wcUid() && (d === true || d === false)) wcAdm = { u, v: d }; } catch (e) {}
+  try { wcRender(); } catch (e) {}
+}
+function wcGateWhy() { /* 캠이 거절하는 까닭(1회차 검토 — 'gate' 하나로는 운영자가 엉뚱한 데를 찾음): store 스토어판 · crypto 브라우저 · login 로그인 없음 · wait 운영자 확인 전 · gate 운영자가 아님 · '' 열림(= wcGateOk() && TMWC.ok()) */
+  try {
+    if (tmStoreOn()) return 'store';
+    if (!TMWC.ok()) return 'crypto';
+    const u = wcUid(); if (!TMAuth.isLoggedIn || !u) return 'login';
+    if (WC_OPEN) return '';
+    if (wcAdm.u !== u) return 'wait'; /* R15: 이 계정의 진짜 답이 아직 없음(실패한 답만 왔을 때도) — 확인을 기다림 */
+    return wcAdm.v === true ? '' : 'gate'; /* gate는 is_admin이 거짓이라고 답했을 때만 */
+  } catch (e) { return 'gate'; }
+}
+function wcAdmPoke() { /* 캠의 운영자 확인(is_admin) — 1분에 한 번까지(거절마다 부르면 경기 내내 RPC가 쌓였음) */
+  const now = Date.now(); if (wcAdmPoke._t && now - wcAdmPoke._t >= 0 && now - wcAdmPoke._t < 60000) return;
+  wcAdmPoke._t = now; try { const r = adminTouch(); if (r && r.then) r.then(null, () => {}); } catch (e) {}
+}
+function wcPrevAdd(c) { /* [코드 바꾸기]의 옛 코드 — 캠이 끄기를 놓쳤을 때 다시 붙으며 그 코드의 전달도 끄려고 기억(메모리만, 캠 사용 기간 2.5분 + 여유) */
+  const now = Date.now(); wcPrev = wcPrev.filter(p => p && p.c !== c && now - p.at < 180000); if (/^[A-Z0-9]{6}$/.test(c || '')) wcPrev.push({ c, at: now }); wcPrev = wcPrev.slice(-3);
+}
+function wcPrevCodes() { const now = Date.now(); wcPrev = wcPrev.filter(p => p && now - p.at >= 0 && now - p.at < 180000); return wcPrev.map(p => p.c); }
+function wcWakeOn() { /* 켜 둔 동안 본폰 화면을 켜 둠 — 화면이 꺼져 페이지가 얼면 1분마다 다시 보내기가 멈춰 2.5분 뒤 캠이 그림을 끝냄(1회차 검토) */
+  try {
+    if (!wc.on || wcWake || wcWakeOn._p || typeof navigator === 'undefined' || !navigator.wakeLock) return;
+    if (typeof document !== 'undefined' && document.visibilityState && document.visibilityState !== 'visible') return;
+    wcWakeOn._p = true;
+    navigator.wakeLock.request('screen').then((w) => {
+      wcWakeOn._p = false;
+      if (!wc.on) { try { const r = w.release(); if (r && r.then) r.then(null, () => {}); } catch (e) {} return; }
+      wcWake = w; try { w.addEventListener('release', () => { if (wcWake === w) wcWake = null; }); } catch (e) {}
+    }, () => { wcWakeOn._p = false; });
+  } catch (e) { wcWakeOn._p = false; }
+}
+function wcWakeOff() { const w = wcWake; wcWake = null; if (w) { try { const r = w.release(); if (r && r.then) r.then(null, () => {}); } catch (e) {} } }
+addEventListener('visibilitychange', () => { try { if (wc.on) wcWakeOn(); } catch (e) {} });
+function wcSidGet() { if (!wcSid) wcSid = tmRandCode('abcdefghijklmnopqrstuvwxyz0123456789', 6); return wcSid; }
+function wcSend(ch, ev, payload) { if (!ch) return; try { const r = ch.send({ type: 'broadcast', event: ev, payload }); if (r && typeof r.then === 'function') r.then(null, () => {}); } catch (e) {} }
+/* 본폰 열쇠 — 지금 고정 코드(tm-rccode를 바로 읽음: lvRCFixedCode는 없으면 만듦)·지금 계정 것만 */
+function wcKeyGet() {
+  try {
+    const o = JSON.parse(localStorage.getItem('tm-rc-wkey') || 'null'), c = localStorage.getItem('tm-rccode') || '', u = wcUid();
+    if (!o || typeof o !== 'object' || !/^[A-Z0-9]{6}$/.test(c) || o.c !== c || !TMWC.isKey(o.k) || typeof o.i !== 'string' || !/^[0-9a-f]{8}$/.test(o.i) || typeof o.u !== 'string' || !o.u || o.u !== u) return null;
+    return { c: o.c, k: o.k, i: o.i, w: o.w === true, u: o.u };
+  } catch (e) { return null; }
+}
+function wcKeyEnsure() { /* 없으면 만듦 — 한 번에 하나(약속 잠금), 운영자 문(wcGateOk)·로그인일 때만 */
+  if (wcKeyEnsure._p) return wcKeyEnsure._p;
+  const p = (async () => {
+    if (!wcGateOk() || !TMWC.ok()) return null;
+    const u = wcUid(); if (!u) return null;
+    const have = wcKeyGet(); if (have) return have;
+    let c = ''; try { c = localStorage.getItem('tm-rccode') || ''; } catch (e) {}
+    if (!/^[A-Z0-9]{6}$/.test(c)) return null;
+    const k = TMWC.newKey(), i = await TMWC.kid(k);
+    let c2 = ''; try { c2 = localStorage.getItem('tm-rccode') || ''; } catch (e) {}
+    if (!wcGateOk() || wcUid() !== u || c2 !== c) return null;
+    localStorage.setItem('tm-rc-wkey', JSON.stringify({ c, k, i, w: false, u }));
+    return wcKeyGet();
+  })().catch(() => null);
+  wcKeyEnsure._p = p;
+  p.then(() => { if (wcKeyEnsure._p === p) wcKeyEnsure._p = null; });
+  return p;
+}
+function wcKeyMark(code, k) { /* 워치가 열쇠를 받았다고 답함(paired wk 1) → w true */
+  try { const r = wcKeyGet(); if (r && r.c === code && (!k || r.k === k)) { r.w = true; localStorage.setItem('tm-rc-wkey', JSON.stringify(r)); } } catch (e) {}
+  try { wcRender(); } catch (e) {}
+}
+/* 보내기 빈도 — 한 페이지에 하나: 1.5초에 한 장, 기다리는 것은 한 장(새 것이 옛 것을 밀어냄, 챌린지 결과는 라이브가 못 밀어냄) */
+function wcQueue(kind, getDst, o, bornAt) {
+  const now = Date.now(), it = { kind, getDst, o, bornAt };
+  if (kind === 'live' && now - bornAt > TMWC.LIM.live) return;
+  if (now - wcRate.last >= 1500 && !wcRate.pend) { wcRate.last = now; wcFire(it); return; }
+  if (wcRate.pend && wcRate.pend.kind === 'ch' && kind === 'live') return;
+  wcRate.pend = it;
+  if (!wcRate.t) wcRate.t = setTimeout(wcFlush, Math.max(0, wcRate.last + 1500 - now));
+}
+function wcFlush() { wcRate.t = 0; const it = wcRate.pend; wcRate.pend = null; if (!it) return; wcRate.last = Date.now(); wcFire(it); }
+function wcRateClear() { if (wcRate.t) clearTimeout(wcRate.t); wcRate.t = 0; wcRate.pend = null; }
+function wcFire(it) {
+  let dst = null; try { dst = it.getDst(); } catch (e) {} if (!dst) return; /* 보낼 때 다시 봄(스위치·전달) */
+  const ago = Date.now() - it.bornAt; if (it.kind === 'live' && ago > TMWC.LIM.live) return;
+  wcPost(dst, Object.assign({}, it.o, { kind: it.kind, ago }));
+}
+async function wcPost(dst, o) {
+  try {
+    const seq = ++wcSeq, t = Date.now(), pt = TMWC.pt(Object.assign({}, o, { seq, t }));
+    const env = await TMWC.seal({ k: dst.k, kid: dst.kid, code: dst.code, mid: dst.mid, sid: wcSidGet(), seq, pt });
+    wcSend(dst.chan, 'call', env);
+  } catch (e) {}
+}
+/* ── 캠 쪽(길 B) ── */
+function wcCamAck(o) { if (ccChan && !ccChan.offline) wcSend(ccChan, 'wcok', o); }
+function wcCamSet(q) { /* 본폰이 비공개 cam: 채널로 보낸 켜기·끄기 */
+  if (!q || typeof q !== 'object') return;
+  if (q.on !== true) { /* 끄기: 이름 붙은 세대(g)만, g ''면 그 코드만 */
+    const g = q.g, c = q.code;
+    if (typeof g !== 'string' || !(g === '' || /^[a-z0-9]{8}$/.test(g)) || typeof c !== 'string' || !/^[A-Z0-9]{6}$/.test(c)) return;
+    if (wcCam && (g ? wcCam.g === g : wcCam.code === c)) wcCamDrop('off');
+    wcCamAck({ g, on: false, up: 0 });
+    return;
+  }
+  const g = q.g, code = q.code, k = q.k, kid = q.kid, mid = q.mid, slot = q.slot;
+  const gOk = typeof g === 'string' && /^[a-z0-9]{8}$/.test(g);
+  if (!gOk || typeof code !== 'string' || !/^[A-Z0-9]{6}$/.test(code) || !TMWC.isKey(k) || typeof kid !== 'string' || !/^[0-9a-f]{8}$/.test(kid) || typeof mid !== 'string' || !/^[a-z0-9]{4,16}$/.test(mid) || (slot !== 'A' && slot !== 'B')) { wcCamAck({ g: gOk ? g : '', on: false, up: 0, why: 'bad' }); return; }
+  const pre = () => { /* 동기 검사 — 답했으면 true */
+    const gw = wcGateWhy(); if (gw) { if (gw === 'wait' || gw === 'gate') wcAdmPoke(); wcCamAck({ g, on: false, up: 0, why: gw }); return true; } /* 까닭을 나눠 답함 — 본폰이 할 일을 알려 줌 */
+    if (wcCam && wcCam.g === g && wcCam.code === code && wcCam.k === k && wcCam.mid === mid) { wcCam.seenAt = Date.now(); wcCam.slot = slot; wcCamAck({ g, on: true, up: wcCam.up ? 1 : 0 }); return true; } /* 1분마다 다시 보냄 = 연장(3시간 상한은 그대로) */
+    if (wcCam && wcCam.code !== code && Date.now() - wcCam.seenAt < WC_BUSY) { wcCamAck({ g, on: false, up: 0, why: 'busy' }); return true; } /* 다른 폰의 켜기가 쓰는 중 */
+    return false;
+  };
+  if (pre()) return;
+  const gen0 = ccSessGen;
+  TMWC.kid(k).then((kk) => {
+    if (kk !== kid) { wcCamAck({ g, on: false, up: 0, why: 'key' }); return; }
+    if (ccSessGen !== gen0 || !ccChan) return; /* 기다리는 사이 캠을 끄거나 다시 켬 */
+    if (pre()) return; /* 기다리는 사이 바뀌었으면(문·같은 켜기·다른 폰) */
+    wcCamDrop('new');
+    wcCam = { g, code, k, kid, mid, slot, gen: ccSessGen, at: Date.now(), seenAt: Date.now(), chan: null, up: false, shared: false, downAt: 0, tries: 0, nextAt: 0, joining: false };
+    wcCamUi(); wcCamAck({ g, on: true, up: 0 }); try { ccLog('wc-on', slot); } catch (e) {}
+    wcCamJoin(wcCam);
+    if (!wcCamTimer) wcCamTimer = setInterval(wcCamTick, 5000);
+  }, () => wcCamAck({ g, on: false, up: 0, why: 'key' }));
+}
+async function wcCamJoin(me) { /* score:<코드>에 보내는 쪽으로 — 같은 주제 남은 채널부터 지우고(rcDropTopic), 12초 제한, 실패한 채널은 지움, 15·30·60초마다 다시(사람을 부르지 않음) */
+  if (!me || me !== wcCam || me.joining || me.chan) return;
+  if (lvRC && lvRC.code === me.code && lvRC.chan) { me.chan = lvRC.chan; me.shared = true; me.up = true; me.downAt = 0; wcCamAck({ g: me.g, on: true, up: 1 }); wcCamUi(); return; }
+  const client = TMAuth.client; if (!client) { me.tries++; me.nextAt = Date.now() + (me.tries === 1 ? 15000 : me.tries === 2 ? 30000 : 60000); return; }
+  me.joining = true;
+  let ch = null;
+  try {
+    await rcDropTopic(client, 'score:' + me.code);
+    if (me !== wcCam) return;
+    ch = client.channel('score:' + me.code, { config: { broadcast: { self: false } } });
+    await new Promise((res, rej) => {
+      let first = true; const t = setTimeout(() => { if (first) { first = false; rej(new Error('TIMED_OUT')); } }, 12000);
+      ch.subscribe((st) => { /* 처음 답은 입장 결과, 그 뒤는 라이브러리의 다시 들어가기(콜백을 남겨 둠) */
+        if (st === 'SUBSCRIBED') { if (first) { first = false; clearTimeout(t); res(); } else if (me === wcCam && me.chan === ch) { me.up = true; me.downAt = 0; wcCamAck({ g: me.g, on: true, up: 1 }); wcCamUi(); } }
+        else if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT' || st === 'CLOSED') { if (first) { first = false; clearTimeout(t); rej(new Error(st)); } else if (me === wcCam && me.chan === ch && me.up) { me.up = false; me.downAt = Date.now(); wcCamUi(); } }
+      });
+    });
+    if (me !== wcCam) { rtDropChan(ch); ch = null; return; }
+    me.chan = ch; me.up = true; me.downAt = 0; me.tries = 0; ch = null;
+    wcCamAck({ g: me.g, on: true, up: 1 }); wcCamUi();
+  } catch (e) {
+    if (ch) { try { rtDropChan(ch); } catch (x) {} ch = null; }
+    if (me === wcCam) { me.chan = null; me.up = false; me.tries++; me.nextAt = Date.now() + (me.tries === 1 ? 15000 : me.tries === 2 ? 30000 : 60000); }
+  } finally { me.joining = false; }
+}
+function wcCamTick() {
+  const me = wcCam; if (!me) { if (wcCamTimer) { clearInterval(wcCamTimer); wcCamTimer = null; } return; }
+  const now = Date.now();
+  const why = me.gen !== ccSessGen || !ccChan ? 'gen' : now - me.at > 3 * 3600000 ? 'cap' : now - me.seenAt > WC_LEASE ? 'lease' : !wcGateOk() ? 'gate' : '';
+  if (why) { wcCamDrop(why); return; }
+  if (me.shared && (!lvRC || lvRC.chan !== me.chan)) { me.chan = null; me.up = false; me.shared = false; me.nextAt = 0; }
+  if (me.chan && !me.up && me.downAt && now - me.downAt > 30000) { if (!me.shared) { try { rtDropChan(me.chan); } catch (e) {} } me.chan = null; me.shared = false; me.nextAt = 0; } /* 오래 끊김 — 다시 들어감 */
+  if (!me.chan && now >= me.nextAt && !me.joining) wcCamJoin(me);
+  wcCamUi();
+}
+function wcCamDrop(why) {
+  const me = wcCam; wcCam = null;
+  if (me && me.chan && !me.shared) { try { rtDropChan(me.chan); } catch (e) {} }
+  if (me) { wcRateClear(); try { ccLog('wc-off', String(why || '')); } catch (e) {} }
+  if (wcCamTimer) { clearInterval(wcCamTimer); wcCamTimer = null; }
+  wcCamUi();
+}
+function wcCamUi() { const on = !!wcCam; ['cc-wc-on', 'cc-full-wc', 'cc-eco-wc'].forEach(id => { const e = $(id); if (e) e.hidden = !on; }); }
+function wcCamDst() {
+  const me = wcCam, now = Date.now();
+  if (!me || !me.up || !me.chan || me.gen !== ccSessGen || now - me.at >= 3 * 3600000 || now - me.seenAt > WC_LEASE || !wcGateOk()) return null;
+  return { chan: me.chan, code: me.code, k: me.k, kid: me.kid, mid: me.mid };
+}
+function wcCamCall(o) { /* clEmitCall의 마지막 판정(다시 본 것 포함) → 그림 한 장 — 두 캠이면 내 가까운 절반만, 먼 절반은 확실한 자동 콜만 */
+  if (!wcCam || !wcCam.up) return;
+  if (!o || !o.mC || !o.vd) return; /* 보정 쉼(clCalHeld)·보정 없음 = 그림 없음 */
+  if (!clDualNearOk(o.mC)) return;
+  const W = AI_COURT_W, L = AI_COURT_L, near = o.mC[1] >= L / 2;
+  /* 1회차 검토: 인·아웃은 소리 콜(clAutoCallFor)과 같은 여유를 넘을 때만 — 아웃·폴트는 소리 콜(auto)이 있을 때만, 인은 같은 거리만큼 안쪽일 때만, 나머지는 '확인 필요'(cm는 그대로).
+     여유 = max(가까운 쪽 15cm·먼 쪽 60cm(서브는 20cm·60cm + 공 반지름), 그 자리 모델 1칸 × 착지 다시 봄 4·성긴 표본 16) — 성긴 표본은 코트 안쪽으로 약 20cm 밀림(v1.69) */
+  const pxCm = Number.isFinite(o.cmpm) && o.cmpm > 0 ? o.cmpm * (o.src === 'fill' ? 4 : o.src === 'sparse' ? 16 : 0) : 0;
+  let res = 'unk', cm = null, net = 0;
+  if (o.isServe) {
+    if (o.svNear) net = 1;
+    else {
+      const sv = aiServeVerdict(o.mC[0], o.mC[1], o.svSide); /* clAutoCallFor와 같은 부름 */
+      if (sv.call === 'NET' || sv.net) net = 1;
+      else {
+        cm = sv.distCm;
+        const need = Math.max(((near ? 0.2 : 0.6) + AI_BALL_R) * 100, pxCm);
+        if (!sv.close && !o.autoHold && sv.distCm >= need) res = sv.call === 'FAULT' ? (o.auto ? 'out' : 'unk') : 'in';
+      }
+    }
+  } else {
+    cm = o.vd.distCm; /* 5cm 안·라인 확인 못 함·여유 안 = 확인 필요 */
+    const need = Math.max(near ? 15 : 60, pxCm);
+    if (!o.vd.close && !o.autoHold && o.vd.distCm >= need) res = o.vd.call === 'OUT' ? (o.auto ? 'out' : 'unk') : 'in';
+  }
+  if (!near) { if (!o.auto) return; }
+  else if (!(o.auto || o.autoHold || res !== 'in' || (cm != null && cm <= 30))) return; /* 맞는 인(서브 포함)은 라인에서 30cm 안만 — 1회차 검토: 맞는 서브마다 그림이 떠 점수 누름을 막았음 */
+  let x = o.mC[0], y = o.mC[1]; if (wcCam.slot === 'B') { x = W - x; y = L - y; } /* 본폰이 정한 이 캠의 자리(B면 뒤집어 A 캠 기준) — clDual.slot이 아님 */
+  wcQueue('live', wcCamDst, { res, cm, x, y, sgl: o.vd.singles ? 1 : 0, srv: o.isServe ? 1 : 0, net, near: near ? 1 : 0 }, o.bounceAt);
+}
+/* ── 본폰 쪽 ── */
+function wcStillOk() { /* 켜 둔 것이 아직 맞는지 — 아니면 까닭 */
+  if (!wcGateOk()) return 'gate';
+  if (!live || live.done) return 'done';
+  if (live.mid !== wc.mid) return 'match';
+  if (!cvChan) return 'cam';
+  if (!lvRC || lvRC.role !== 'host' || lvRC.code !== wc.code) return 'remote';
+  const r = wcKeyGet(); if (!r || r.k !== wc.k) return 'key';
+  return null;
+}
+function wcPhoneDst() { if (!wc.on || wcStillOk()) return null; return { chan: lvRC.chan, code: wc.code, k: wc.k, kid: wc.kid, mid: wc.mid }; }
+function wcRelay(slot, on) { /* 캠에 켜기(코드·열쇠·경기 번호·자리) — 비공개 cam: 채널 */
+  const ch = slot === 'B' ? cvChanB : cvChan; if (!ch || !wc.on || !on) return;
+  wcPrevCodes().forEach(c => { if (c !== wc.code) wcSend(ch, 'wc', { on: false, g: '', code: c }); }); /* [코드 바꾸기] 뒤 캠이 옛 코드의 끄기를 놓쳤으면 먼저 끔(안 그러면 새 켜기가 90초 동안 busy) */
+  wcSend(ch, 'wc', { on: true, g: wc.g, code: wc.code, k: wc.k, kid: wc.kid, mid: wc.mid, slot });
+  wc.sentAt[slot] = Date.now(); if (!wc.t0[slot]) wc.t0[slot] = Date.now();
+}
+function wcOffSend(g, code) { /* 끄기는 세 번(바로·1.5초·3초) — 부를 때의 채널로(1회차 검토: 뷰어를 끊어 cvChan이 비면 뒤 두 번이 안 갔음 — 라이브러리는 나간 채널도 서버로 보냄), 답은 안 셈 */
+  let a = null, b = null; try { a = cvChan; b = cvChanB; } catch (e) {}
+  const go = () => [a, b].forEach(ch => wcSend(ch, 'wc', { on: false, g, code }));
+  go(); setTimeout(go, 1500); setTimeout(go, 3000);
+}
+function wcStopB() { /* B 뷰어를 끊음 — B에만 끄기 세 번(같은 세대 g). 3초 안에 B가 다시 붙어 켜기를 받았으면 늦은 끄기는 안 보냄 */
+  if (!wc.on) return;
+  const ch = cvChanB, g = wc.g, code = wc.code;
+  const go = (first) => { if (!first && cvChanB && wc.on && wc.g === g) return; wcSend(ch, 'wc', { on: false, g, code }); };
+  go(true); setTimeout(() => go(false), 1500); setTimeout(() => go(false), 3000);
+  delete wc.acks.B; delete wc.sentAt.B; delete wc.t0.B;
+}
+async function wcOn() {
+  if (wc.on) return true;
+  if (!wcGateOk()) return false;
+  if (!TMWC.ok()) { toast('이 브라우저에서는 켤 수 없어요'); return false; }
+  if (!live || live.done) { toast('점수판 경기를 시작한 뒤에 켤 수 있어요'); return false; }
+  if (!cvChan) { toast('캠에 연결한 뒤에 켤 수 있어요'); return false; }
+  const NOTFIX = '이 폰의 리모컨(고정 코드)으로 점수판을 쓸 때만 켤 수 있어요';
+  if (lvRC && (lvRC.role !== 'host' || lvRC.code !== lvRCFixedCode())) { toast(NOTFIX); return false; }
+  try { lvRCFixedCode(); } catch (e) {} /* 고정 코드가 없으면 만듦(열쇠는 코드마다) */
+  const rec = await wcKeyEnsure(); /* 1회차 검토: 열쇠 검사를 리모컨보다 먼저 — 못 켜면 리모컨도 켜지 않음 */
+  if (!rec) { toast('이 브라우저에서는 켤 수 없어요'); return false; }
+  if (wc.on) return true;
+  if (!lvRC) { try { await lvRCJoin(lvRCFixedCode(), 'host'); } catch (e) { toast('리모컨 연결 실패: ' + lvRCErrText(e)); return false; } }
+  if (wc.on) return true;
+  if (!wcGateOk()) return false;
+  if (!live || live.done) { toast('점수판 경기를 시작한 뒤에 켤 수 있어요'); return false; }
+  if (!cvChan) { toast('캠에 연결한 뒤에 켤 수 있어요'); return false; }
+  if (!lvRC) { toast('리모컨 연결 실패: ' + lvRCErrText(null)); return false; }
+  if (lvRC.role !== 'host' || lvRC.code !== lvRCFixedCode() || rec.c !== lvRC.code) { toast(NOTFIX); return false; }
+  if (!live.mid) live.mid = lvRCNewMid(); try { lvRCSendState(); } catch (e) {} /* 리모컨 전에 시작한 경기 — lvRCSendState와 같은 방식으로 경기 번호를 만들고 워치에 알림 */
+  if (!/^[a-z0-9]{4,16}$/.test(live.mid || '')) { toast('점수판 경기를 시작한 뒤에 켤 수 있어요'); return false; }
+  wc = { on: true, g: tmRandCode('abcdefghijklmnopqrstuvwxyz0123456789', 8), code: lvRC.code, k: rec.k, kid: rec.i, mid: live.mid, at: Date.now(), acks: {}, sentAt: {}, t0: {} };
+  wcRelay('A', true); if (cvChanB) wcRelay('B', true);
+  if (wcTimer) clearInterval(wcTimer); wcTimer = setInterval(() => { try { wcTick(false); } catch (e) {} }, 5000);
+  wcWakeOn(); /* 1회차 검토: 화면이 꺼지면 5초 틱이 멈추거나 느려져 몇 분 안에 캠이 놓음(캠은 마지막 켜기에서 2.5분) — 켜져 있는 동안 화면을 켜 둠 */
+  wcRender();
+  toast('판정을 워치로 보내요 — 경기가 끝나면 저절로 꺼져요');
+  return true;
+}
+function wcToggle(on) {
+  if (tmStoreBlocked()) { wcRender(); return; }
+  if (wcToggle._busy) { wcRender(); return; } /* 두 번 누름 */
+  if (on) { wcToggle._busy = true; wcOn().then(ok => { wcToggle._busy = false; if (!ok) wcRender(); }, () => { wcToggle._busy = false; wcRender(); }); }
+  else wcOff('user');
+}
+function wcOff(why) {
+  const was = wc.on ? wc : null;
+  if (was) { wcOffSend(was.g, was.code); if (wcTimer) { clearInterval(wcTimer); wcTimer = null; } wc = { on: false }; wcRateClear(); wcWakeOff(); }
+  wcRender();
+  if (was && why === 'done') toast('경기가 끝나 판정 보내기를 껐어요');
+  else if (was && why !== 'user' && why !== 'rotate' && why !== 'cam') toast('판정 보내기를 껐어요');
+}
+function wcTick(light) { /* 5초마다(켜져 있을 때) · 점수가 바뀔 때마다(light) */
+  if (wc.on) {
+    const why = wcStillOk(); if (why) { wcOff(why); return; }
+    if (!light) {
+      const now = Date.now();
+      ['A', 'B'].forEach(s => { const ch = s === 'B' ? cvChanB : cvChan; if (!ch) return; if (now - (wc.sentAt[s] || 0) >= wcGap(wc.acks[s], wc.t0[s] || 0, now)) wcRelay(s, true); });
+      wcWakeOn(); /* 화면 켜 둠이 풀렸으면 다시(보이는 동안만 됨) */
+    }
+  }
+  wcRender();
+}
+function wcGap(a, t0, now) { /* 1회차 검토: 다시 보내는 간격 — 받은 캠 1분(캠의 2.5분 연장) · 답 없는 캠은 처음 30초 5초마다, 그 뒤 30초 · 운영자 확인 기다림은 처음 30초 5초마다, 그 뒤 30초(6차 리뷰 2차) · 다른 폰이 쓰는 중 15초 · 그 밖의 거절 1분 */
+  if (a && a.on) return 60000;
+  if (!a) return (now - t0 < 30000) ? 4500 : 30000;
+  if (a.why === '' || a.why === 'wait') return (a.why === 'wait' && now - (a.w0 || now) >= 30000) ? 30000 : 4500; /* 6차 리뷰 2차 V191P2-2: 운영자 확인을 30초 넘게 기다리면(is_admin 실패가 이어짐) 30초마다 */
+  if (a.why === 'busy') return 15000;
+  return 60000;
+}
+function wcAck(q, slot) { /* 캠의 답(wcok) — 지금 세대만 */
+  if (!q || typeof q !== 'object' || !wc.on || q.g !== wc.g || (slot !== 'A' && slot !== 'B')) return;
+  wc.acks[slot] = { on: q.on === true, up: q.up === 1, why: typeof q.why === 'string' ? q.why.slice(0, 8) : '', at: Date.now(), w0: q.on !== true && q.why === 'wait' ? ((wc.acks[slot] && !wc.acks[slot].on && wc.acks[slot].why === 'wait' && wc.acks[slot].w0) || Date.now()) : 0 }; /* 6차 리뷰 2차 V191P2-2: w0 = 이어진 wait 답의 첫 때(wcGap) */
+  wcRender();
+}
+function wcConnHook(slot) { /* 뷰어가 캠에 붙음 — 켜져 있으면 그 캠에 켜기, 꺼져 있으면 이 폰이 전에 남긴 전달을 끝냄(이 폰의 코드만) */
+  if (wc.on) wcRelay(slot, true);
+  else if (wcGateOk()) { let c = ''; try { c = localStorage.getItem('tm-rccode') || ''; } catch (e) {} const cs = wcPrevCodes(); if (/^[A-Z0-9]{6}$/.test(c) && cs.indexOf(c) < 0) cs.push(c); const ch = slot === 'B' ? cvChanB : cvChan; cs.forEach(x => wcSend(ch, 'wc', { on: false, g: '', code: x })); } /* 지금 코드 + [코드 바꾸기] 전 코드(3분 안) */
+  wcRender();
+}
+function wcStText() {
+  const out = [], now = Date.now(); let A = null, B = null; try { A = cvChan; B = cvChanB; } catch (e) {}
+  [['A', A], ['B', B]].forEach(([s, ch]) => {
+    if (!ch) return; const a = wc.acks[s];
+    if (!a) out.push(s + (now - Math.max(wc.at || 0, wc.t0[s] || 0) < 15000 ? ' 캠 응답을 기다리는 중' : ' 캠이 답하지 않아요 — 캠 폰을 새 버전으로 열어 주세요'));
+    else if (!a.on) out.push(s + (WC_WHY[a.why] || ' 캠이 받지 않았어요 — 스위치를 다시 켜 주세요'));
+    else out.push(s + (a.up ? ' 캠 받음 · 워치로 보내는 길 연결됨' : ' 캠 받음 · 워치로 보내는 길 연결 중'));
+  });
+  return out.join(' / ');
+}
+function wcRender() {
+  const gate = wcGateOk();
+  const row = $('cv-wc-row'); if (row) row.hidden = !(gate && live && !live.done);
+  const cb = $('cv-wc'); if (cb) cb.checked = !!wc.on;
+  ['cv-wc-on', 'lvrc-wc-on'].forEach(id => { const e = $(id); if (e) e.hidden = !wc.on; });
+  const st = $('cv-wc-st'); if (st) st.textContent = wc.on ? wcStText() : '';
+  const h = $('cv-wc-hint'); if (h) { const r = wc.on ? wcKeyGet() : null; h.textContent = r && !r.w ? '이 폰에 번호로 연결한 워치가 아직 없어요 — 워치 화면의 번호를 [워치 연결]에 넣어야 그림이 보여요 (워치도 새 버전이어야 해요)' : ''; }
+}
+addEventListener('pageshow', () => { try { wcRender(); } catch (e) {} });
+/* 챌린지 결과(길 A) — cvChRun이 자리(slot)를 적고, aiChallengeRun이 판독을 마치면(wcFinN이 늘었으면) 부름 */
+function wcChPick(info, slot) {
+  const c = { res: 'unk', cm: null, x: null, y: null, sgl: 0, srv: 0, net: 0, near: null };
+  if (!info || !info.rb) return c; /* 바운스를 못 찾음 */
+  if (!Number.isFinite(info.cx) || !Number.isFinite(info.cy) || info.unref) return c; /* 보정 없음·다듬지 못한 보정 */
+  c.x = slot === 'B' ? AI_COURT_W - info.cx : info.cx; c.y = slot === 'B' ? AI_COURT_L - info.cy : info.cy; c.near = info.cy >= AI_COURT_L / 2 ? 1 : 0;
+  const vd = info.vd;
+  if (info.netHold) { c.srv = 1; c.net = 1; return c; }
+  if (info.svHold) { c.cm = info.svHold.cm; c.srv = 1; return c; }
+  if (!vd) return c;
+  if (vd.net) { c.srv = 1; c.net = 1; return c; }
+  if (vd.close) { c.cm = vd.distCm; c.srv = vd.serve ? 1 : 0; return c; }
+  if (vd.serve) { c.res = vd.call === 'FAULT' ? 'out' : 'in'; c.cm = vd.distCm; c.srv = 1; return c; }
+  c.res = vd.call === 'OUT' ? 'out' : 'in'; c.cm = vd.distCm; c.sgl = vd.singles ? 1 : 0; return c;
+}
+function wcChDone(info, slot) {
+  if (slot !== 'A' && slot !== 'B') return;
+  if (!wc.on) return;
+  wcQueue('ch', wcPhoneDst, wcChPick(info, slot), wcChAt);
+}
+/* [코드 바꾸기] — 두 번 눌러(4초 안) 리모컨 고정 코드와 열쇠를 바꿈: 연결된 워치·다른 폰은 모두 끊기고 번호로 다시 연결. 단추 글은 그대로(폭 규칙) */
+async function lvRCRotate() {
+  if (lvPairBusy || lvRCJoining) { toast('잠시 뒤 다시 눌러 주세요'); return; }
+  const NOTE = '연결된 워치·다른 폰을 모두 끊고 새 코드로 바꿔요', note = $('lvrc-rotate-note');
+  if (!lvRotArm) {
+    if (note) note.textContent = '한 번 더 누르면 바꿔요 — 워치·다른 폰이 끊겨요';
+    lvRotArm = setTimeout(() => { lvRotArm = 0; const n = $('lvrc-rotate-note'); if (n) n.textContent = NOTE; }, 4000);
+    return;
+  }
+  clearTimeout(lvRotArm); lvRotArm = 0; if (note) note.textContent = NOTE;
+  const old = lvRCFixedCode(); let nc = old;
+  for (let i = 0; i < 5 && nc === old; i++) nc = mrGenCode();
+  if (nc === old) { toast('코드를 바꾸지 못했어요'); return; }
+  try { localStorage.setItem('tm-rccode', nc); localStorage.removeItem('tm-rc-watch'); localStorage.removeItem('tm-rc-wkey'); } catch (e) { toast('코드를 바꾸지 못했어요'); return; }
+  wcPrevAdd(old); wcOff('rotate'); wcOffSend('', old); /* 1회차 검토: 켜 두지 않았어도 캠에 남은 옛 코드의 전달을 끔(세대 무관 g '') — 놓친 캠은 다시 붙을 때(wcRelay·wcConnHook) */
+  if (lvRC && lvRC.role === 'host' && lvRC.code === old) {
+    await lvRCStop(true);
+    if (live && !live.done) { try { await lvRCJoin(nc, 'host'); } catch (e) { try { lvRCInfo(); } catch (x) {} try { cvRenderScore(); } catch (x) {} toast('코드는 바꿨지만(새 코드 ' + nc + ') 리모컨을 다시 연결하지 못했어요 — [리모컨 연결]을 눌러 주시고, 워치와 다른 폰은 새로 연결해 주세요 (' + lvRCErrText(e) + ')'); return; } } /* 7차 리뷰 1차 RV7-H1-5: 실패는 알림 하나로 알리고 끝냄 — 뒤의 성공 알림이 실패 글을 덮었음 */
+  }
+  try { lvRCInfo(); } catch (e) {} try { cvRenderScore(); } catch (e) {}
+  toast('리모컨 코드를 바꿨어요 (새 코드 ' + nc + ') — 워치와 다른 폰은 새로 연결해 주세요');
+}
 // ===== 점수 리모컨 (Realtime) =====
 // 점수판 폰(호스트)이 코드를 만들고, 파트너 폰·갤럭시워치 브라우저(리모컨)가 같은 코드로 입장.
 // 리모컨 탭 → broadcast 'point' → 호스트가 livePoint() 실행(촬영 모드면 랠리 클립까지) → 'state' 회신.
@@ -6488,6 +7007,7 @@ async function lvRCJoin1(code, role) {
     chan.on('broadcast', { event: 'undo' }, p => lvRCRun(() => { const q = (p && p.payload) || {}, can = !!(live && !live.done && live.hist.length); if (lvRCWould(q.id, can) && !lvRCGate()) { lvRCSendState(); return; } if (lvRCTake(q.id, can)) liveUndo(); else lvRCSendState(); }));
     chan.on('broadcast', { event: 'hello' }, () => lvRCRun(lvRCSendState)); /* v1.84: 리모컨 상태만 — 워치가 몇 초마다 hello로 폰을 확인하므로 공기계 점수(score)는 다시 보내지 않음 */
     chan.on('broadcast', { event: 'sync' }, p => lvRCRun(() => lvRCSync(p && p.payload))); /* v1.84: 끊긴 사이 워치가 센 점수 맞추기 */
+    chan.on('broadcast', { event: 'chq' }, p => { try { wqIn(p && p.payload); } catch (e) {} }); /* wq191 */
   } else {
     chan.on('broadcast', { event: 'state' }, p => lvRCRemoteState(p.payload));
   }
@@ -6543,7 +7063,7 @@ function lvRCPairOpen() {
   const i = $('lvrc-pair'); if (open && i && !lvPairBusy) { i.value = ''; try { i.focus(); } catch (e) {} }
 }
 function lvRCPairInput(el) { const v = String(el.value || '').replace(/\D/g, '').slice(0, 6); if (el.value !== v) el.value = v; if (v.length === 6 && !lvPairBusy) lvRCPair(); }
-function lvRCPairTry(client, n, code, ms) { // 번호 n의 워치에 코드를 보내고 답(paired)을 기다림 — 들어간 뒤 바로·1.5초마다 다시, ms 안에 답 없으면 false
+function lvRCPairTry(client, n, code, ms, wk) { /* v1.91 wk = 워치 판정 그림 열쇠(운영자 호스트·고정 코드일 때만) */ // 번호 n의 워치에 코드를 보내고 답(paired)을 기다림 — 들어간 뒤 바로·1.5초마다 다시, ms 안에 답 없으면 false
   return new Promise((res) => {
     const id = 'p' + tmRandCode('abcdefghijklmnopqrstuvwxyz0123456789', 8); /* v1.90 */
     let ch = null, done = false, iv = null;
@@ -6554,10 +7074,10 @@ function lvRCPairTry(client, n, code, ms) { // 번호 n의 워치에 코드를 �
       if (c) { try { const r = client.removeChannel ? client.removeChannel(c) : c.unsubscribe(); if (r && typeof r.then === 'function') r.then(null, () => {}); } catch (e) {} }
       res(v);
     }
-    const tx = () => { if (!ch || done) return; try { const r = ch.send({ type: 'broadcast', event: 'pair', payload: { code, id } }); if (r && typeof r.then === 'function') r.then(null, () => {}); } catch (e) {} };
+    const tx = () => { if (!ch || done) return; try { const r = ch.send({ type: 'broadcast', event: 'pair', payload: Object.assign({ code, id }, wk ? { wk, kv: 1 } : {}) }); if (r && typeof r.then === 'function') r.then(null, () => {}); } catch (e) {} };
     try {
       ch = client.channel('pair:' + n, { config: { broadcast: { self: false } } });
-      ch.on('broadcast', { event: 'paired' }, (p) => { const q = (p && p.payload) || {}; if (q.id === id) fin(true); });
+      ch.on('broadcast', { event: 'paired' }, (p) => { const q = (p && p.payload) || {}; if (q.id === id) fin(wk && q.wk === 1 ? 'wk' : true); });
       ch.subscribe((st) => { if (st === 'SUBSCRIBED' && !done) { tx(); if (!iv) iv = setInterval(tx, 1500); } });
     } catch (e) { fin(false); }
   });
@@ -6578,8 +7098,8 @@ async function lvRCPair() {
       const code = lvRC && lvRC.code; role = lvRC ? lvRC.role : '';
       if (!/^[A-Z0-9]{6}$/.test(code || '')) throw new Error('리모컨을 켜지 못했어요');
       await rcDropTopic(client, 'pair:' + n);
-      ok = await lvRCPairTry(client, n, code, 9000);
-      if (ok && role === 'host' && code === lvRCFixedCode()) { try { localStorage.setItem('tm-rc-watch', code); } catch (e) {} } /* 다음 경기 때 로그인 없이도 리모컨을 켜게(startLive — 고정 코드 방일 때만) */
+      let wk = ''; if (role === 'host' && code === lvRCFixedCode() && wcGateOk()) { try { const rec = await wcKeyEnsure(); if (rec) wk = rec.k; } catch (e) {} } ok = await lvRCPairTry(client, n, code, 9000, wk); /* v1.91 */
+      if (ok && role === 'host' && code === lvRCFixedCode()) { try { localStorage.setItem('tm-rc-watch', code); } catch (e) {} } if (ok === 'wk') wcKeyMark(code, wk); /* v1.91 */ /* 다음 경기 때 로그인 없이도 리모컨을 켜게(startLive — 고정 코드 방일 때만) */
     })(), new Promise((_, rej) => setTimeout(() => rej(new Error('TIMED_OUT')), 45000))]); /* 무슨 일이 있어도 버튼은 풀림 */
   } catch (e) { ok = false; err = e; }
   lvPairBusy = false;
@@ -6628,6 +7148,7 @@ function lvRCUndo() {
 }
 function lvRCPushState() {
   try { cvRenderScore(); } catch (e) {}
+  try { wcTick(true); } catch (e) {} /* v1.91 */
   if (live && typeof cvChan !== 'undefined') { // 공기계 전체 화면에 점수 표시 (v0.72)
     const d = live.done ? ['✓', '✓'] : liveDisp();
     const sc = { type: 'broadcast', event: 'score', payload: { d0: d[0], d1: d[1], g0: live.g[0], g1: live.g[1], sets: live.sets.map(x => x[0] + '-' + x[1]).join(' '), n0: liveTeams().mine, n1: liveTeams().theirs, done: !!live.done, side: lvServeSide() } };
@@ -6814,6 +7335,7 @@ function lvBackdrop(ev) {
   if (ev.target !== ev.currentTarget) return;
   if (lvRC && lvRC.role === 'remote') { lvRCStop(true); closeModal('live'); return; }
   if (!live || live.done) closeModal('live');
+  try { lvSumBack(); } catch (e) {} /* v192s */
 }
 
 // ===== 랠리 하이라이트 촬영 모드 =====
@@ -6981,6 +7503,7 @@ function lvCamToJudge(i) { // 🤖 클립을 비디오 판독 센터로 (AI 궤�
   closeModal('live'); // 경기 데이터(live)는 그대로 살아 있음
   showTab('judge'); /* v1.78: 판독 센터는 v0.69부터 판독 탭 — 예전 코드가 랭킹 탭으로 보내 가져온 클립이 안 보였음 */
   if (live && !live.done) $('back-to-live').style.display = 'block';
+  else try { lvSumBack(); } catch (e) {} /* v193f: 끝난 경기도 정리로 돌아갈 길 */
   setTimeout(() => { const p = $('vj-player'); if (p) p.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60);
   toast('🤖 판독 센터로 가져왔어요 — AI 궤적 분석·인아웃 판정을 써보세요');
 }
@@ -7074,6 +7597,7 @@ function liveTeams() { // 현재 경기의 양 팀 표기 (복식은 A·B). v1.0
   return { mine: me + '·' + (pt ? pt.name : '?'), theirs: (opp ? opp.name : '?') + '·' + (o2 ? o2.name : '?'), opp, pt, o2, p1 };
 }
 function openLive() {
+  try { lvSumDrop(); } catch (e) {} /* v192s */
   live = null;
   renderLive();
   openModal('live');
@@ -7171,6 +7695,7 @@ function renderLive() {
       <div class="muted">${live.type === 'd' ? '👥 복식 · ' : ''}${(live.gT || 6) === 4 ? '⚡4게임제 · ' : ''}${(live.sNeed || 2) === 1 ? '단판 · ' : ''}${live.noAd ? '노애드 · ' : ''}vs ${esc(liveTeams().theirs)} · 총 포인트 ${live.ptsTotal[0]} : ${live.ptsTotal[1]}${lvDoneNote()}</div>
       <button class="btn full" style="margin-top:12px" onclick="closeLive()">확인</button>
     </div>`;
+    try { lvSumShow(body); } catch (e) {} /* v192s */
     lvRCPushState();
     return;
   }
@@ -7209,6 +7734,7 @@ function livePoint(side, sayPre) { /* v1.82: sayPre = 점수 콜 앞에 붙일 �
   if (!live || live.done) return;
   live.hist.push(JSON.stringify({ sets: live.sets, g: live.g, p: live.p, tb: live.tb, ptsTotal: live.ptsTotal, srv: live.srv || 0, fault: live.fault || 0 })); /* v1.82: 되돌리기가 서브 쪽·첫 폴트 표시도 되돌림 */
   live.tags.push({ side, tag: null }); // 🏷️ 포인트 태그 슬롯
+  try { lvSumMark(sayPre); } catch (e) {} /* v192s */
   lvHistTrim(); /* v1.90: 기록은 최근 LV_HIST_MAX칸만(원격 point도 이 길) */
   const o = 1 - side;
   const before = { g: live.g.slice(), sets: live.sets.length, tb: live.tb };
@@ -7440,6 +7966,275 @@ function closeLive() {
   if (opp && !other) suggestRematch(opp, win);
 }
 
+// ===== 입력한 점수로 본 경기 정리 (v192s) =====
+// 끝난 라이브 스코어를 점수판에 넣은 차례(live.hist 스냅숏 + live.tags)대로 다시 셈. 영상은 보지 않음. 메모리에만 — 서버·이 폰 저장소에 쓰지 않음.
+// 카드는 사람이 [정리 카드 공유]를 누를 때만 ccExportFiles로. 끝난 화면(renderLive의 끝난 경기 갈래)에서만 보임 — 경기 중 화면·원격 폰·워치에는 없음.
+// live에 칸을 더하지 않음(되돌리기·워치 맞추기가 스냅숏으로 live를 덮음) — 화면 상태와 계산 결과는 live를 열쇠로 한 WeakMap에.
+const LV_SUM_W = new WeakMap();
+const LV_SUM_ICON = '<svg viewBox="0 0 14 28" aria-hidden="true"><path class="fl" d="M0 0h14v28H0z"/><path class="ln" d="M.5 .5h13v27H.5zM.5 6.5h13M.5 21.5h13M7 6.5v15"/><path class="nt" d="M0 14h14"/></svg>';
+const LV_SUM_CSS = [
+  '#lv-sum { margin: 12px 0 2px; background: #fff7e8; border: 1px solid #eadfc8; border-radius: 14px; overflow: hidden; color: #1d2b22; text-align: left; font-size: 12.5px; line-height: 1.45; word-break: keep-all; overflow-wrap: anywhere; }',
+  '#lv-sum .lsh { display: flex; align-items: center; gap: 7px; background: linear-gradient(135deg, #1b7a43, #145c33); padding: 8px 12px; }',
+  '#lv-sum .lsh svg { width: 12px; height: 24px; flex: 0 0 auto; } #lv-sum .lsh .fl { fill: #1b7a43; } #lv-sum .lsh .ln { fill: none; stroke: #fff; } #lv-sum .lsh .nt { stroke: var(--lime); stroke-width: 2; }',
+  '#modal-live #lv-sum .lsh b { color: #fff; font-size: 14px; }',
+  '#modal-live #lv-sum .muted { color: #5f6e64; }',
+  '#lv-sum .lsf { padding: 8px 12px 0; } #lv-sum .lsf div + div { margin-top: 4px; }',
+  '#lv-sum .lsa { display: flex; gap: 6px; padding: 10px 12px 0; }',
+  '#modal-live #lv-sum .lsa .btn { flex: 1 1 0; min-width: 0; min-height: 40px; margin: 0; background: #1b7a43; color: #fff; border: 1.5px solid #1b7a43; white-space: normal; line-height: 1.3; }',
+  '#modal-live #lv-sum .lsa .btn.outline { background: transparent; color: #145c33; border-color: #145c33; }',
+  '#lv-sum .lsa .btn:disabled { opacity: .45; cursor: default; }',
+  '#lv-sum .lss { padding: 6px 12px 0; font-size: 12px; }',
+  '#lv-sum table { width: calc(100% - 24px); margin: 6px 12px 0; border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums; }',
+  '#lv-sum th, #lv-sum td { padding: 5px 2px; border-top: 1px solid #eadfc8; vertical-align: middle; word-break: keep-all; overflow-wrap: anywhere; }',
+  '#lv-sum th { font-size: 12px; text-align: center; color: #145c33; }',
+  '#lv-sum th:first-child, #lv-sum td:first-child { width: 36%; text-align: left; }',
+  '#lv-sum td + td { text-align: center; font-weight: 700; color: #145c33; }',
+  '#lv-sum details.help { margin: 6px 12px 0; } #modal-live #lv-sum details.help .muted { margin: 0; padding-bottom: 10px; } #lv-sum details.help p { margin: 0; } #lv-sum details.help p + p { margin-top: 6px; }',
+  'body.dark #lv-sum { background: #1c241f; border-color: #2b362f; color: #e7ede8; } body.dark #lv-sum th, body.dark #lv-sum td { border-color: #2b362f; }',
+  'body.dark #lv-sum th, body.dark #lv-sum td + td, body.dark #lv-sum details.help summary { color: #5ecb8b; } body.dark #lv-sum details.help summary::before { border-color: #5ecb8b; }',
+  'body.dark #modal-live #lv-sum .muted { color: #a9b6ad; } body.dark #modal-live #lv-sum .lsa .btn.outline { color: #5ecb8b; border-color: #5ecb8b; }'
+].join('\n');
+// livePoint의 tags.push 바로 뒤(고리 S1). 더블 폴트 두 길([폴트] 두 번·음성 '더블')이 모두 sayPre '더블 폴트. '로 옴. 되돌리기·워치 되감기는 태그 칸과 같이 빠짐. 손으로 고른 태그 dbl도 더블 폴트로 셈(lvSumCalc)
+function lvSumMark(sayPre) { if (sayPre === '더블 폴트. ' && live && Array.isArray(live.tags) && live.tags.length) live.tags[live.tags.length - 1].df = 1; }
+// 경기 전체에서 몇 번째 게임인지(0부터). 끝난 세트는 세트 점수 합 — 7-6 = 게임 12 + 타이브레이크 1이라 타이브레이크도 한 게임으로 셈(번갈아 서브하는 차례와 같음)
+function lvSumIdx(s) { let k = 0; for (const x of s.sets) k += x[0] + x[1]; return k + s.g[0] + s.g[1]; }
+function lvSumAhead(b, a) { const i = lvSumIdx(b), j = lvSumIdx(a); return (j > i || (j === i && a.p[0] + a.p[1] > b.p[0] + b.p[1])) && a.ptsTotal[0] >= b.ptsTotal[0] && a.ptsTotal[1] >= b.ptsTotal[1]; }
+// 입력한 점수만 다시 세기. L은 live여야 함(lvRCStepSide가 live.gT·noAd를 읽음). L을 바꾸지 않음. flip = 서브 순서를 반대로 본 것
+function lvSumCalc(L, flip) {
+  if (!L || L !== live) return null;
+  const H = Array.isArray(L.hist) ? L.hist : [], T = Array.isArray(L.tags) ? L.tags : [], n = H.length, F = flip ? 1 : 0, gT = L.gT || 6, pt = Array.isArray(L.ptsTotal) ? L.ptsTotal : [0, 0];
+  const good = s => !!(s && Array.isArray(s.sets) && Array.isArray(s.g) && Array.isArray(s.p) && Array.isArray(s.ptsTotal));
+  const fin = { sets: L.sets, g: L.g, p: L.p, tb: !!L.tb, ptsTotal: pt, srv: L.srv || 0 };
+  const P = H.map(s => { try { const o = JSON.parse(s); return good(o) ? o : null; } catch (e) { return null; } });
+  const E = []; let st = 0, faultUsed = false;
+  for (let i = 0; i < n; i++) {
+    const b = P[i], a = i + 1 < n ? P[i + 1] : fin, t = T[i] || {}; let w = -1;
+    if (b && a) { w = lvRCStepSide(b, a); if (w >= 0 && !(a.ptsTotal[w] === b.ptsTotal[w] + 1 && a.ptsTotal[1 - w] === b.ptsTotal[1 - w])) w = -1; }
+    /* 앞으로 가지 않은 칸(워치가 폰 기록보다 앞으로 되돌려 한 칸으로 맞춤·읽을 수 없는 칸) — 그 앞에서 센 점수는 지금 점수에 없을 수 있어 그 칸까지 모두 셈에서 뺌 */
+    if (w < 0 && !(b && a && lvSumAhead(b, a))) st = i + 1;
+    const dfx = t.df === 1 || t.tag === 'dbl';
+    if ((b && b.fault === 1) || dfx) faultUsed = true;
+    E.push({ b, a, w, df: dfx });
+  }
+  let K = 0, unk = false;
+  for (let i = st; i < n; i++) { if (E[i].w < 0) unk = true; else K++; }
+  const z = P[0], trimmed = !!(n && (!z || z.sets.length || z.g[0] || z.g[1] || z.p[0] || z.p[1] || z.ptsTotal[0] || z.ptsTotal[1] || z.tb));
+  const U = Math.max(0, (pt[0] | 0) + (pt[1] | 0) - K);
+  /* 서브 순서: 마지막으로 센 보통 게임 포인트의 서브 표시를 맞다고 보고(A = 그 서브 ^ 게임 번호 홀짝) 경기 전체를 번갈아 셈. 표시가 앞과 달라진 곳은 chg·chgAt로 알림 */
+  /* 앱이 스스로 뒤집은 곳(art): 세트를 끝낸 타이브레이크(0-0부터 셈)에서 [서브]를 홀수 번 눌렀고 다음 세트 첫 포인트까지 누르지 않았으면, 앱은 세트 끝에 그 마지막 표시에서 서브를 넘겨
+     다음 세트 표시가 테니스 순서와 반대가 됨. 그 자리의 바뀜은 사람이 고친 것이 아니라 세지 않고, 그 뒤로 [서브]를 눌러 고친 적이 없으면 마지막 표시를 거꾸로 봄(pend) */
+  const sv = s => (s.srv ? 1 : 0), art = new Set();
+  for (let i = st; i < n; i++) {
+    const e = E[i]; if (e.w < 0 || !e.b.tb || e.b.p[0] || e.b.p[1]) continue;
+    let j = i; while (j + 1 < n && E[j + 1].w >= 0 && E[j + 1].b.tb) j++;
+    const nx = E[j + 1];
+    if (nx && nx.w >= 0 && !nx.b.tb && E[j].a.sets.length !== E[j].b.sets.length && sv(E[i].b) !== sv(E[j].b) && sv(nx.b) !== sv(E[j].b)) art.add(j + 1);
+    i = j;
+  }
+  let A = null, prev = null, chg = 0, chgAt = null, pend = 0;
+  for (let i = st; i < n; i++) {
+    if (art.has(i)) pend ^= 1;
+    const e = E[i]; if (e.w < 0 || e.b.tb) continue;
+    const f = sv(e.b) ^ (lvSumIdx(e.b) & 1);
+    if (prev !== null && f !== prev && !art.has(i)) { chg++; chgAt = [e.b.sets.length + 1, e.b.g[0] + e.b.g[1] + 1]; pend = 0; }
+    prev = A = f;
+  }
+  if (A !== null) A ^= pend;
+  const srvOf = b => (A === null ? -1 : A ^ (lvSumIdx(b) & 1) ^ F);
+  const runs = []; let acc = null;
+  for (let i = st; i < n; i++) {
+    const e = E[i];
+    if (e.w < 0) { if (acc) runs.push(acc); acc = null; continue; }
+    if (!acc) acc = { tb: !!e.b.tb, set: e.b.sets.length, clean: e.b.p[0] === 0 && e.b.p[1] === 0, es: [] };
+    acc.es.push(e);
+    if (e.a.sets.length !== e.b.sets.length || e.a.g[0] !== e.b.g[0] || e.a.g[1] !== e.b.g[1]) { acc.end = true; runs.push(acc); acc = null; }
+  }
+  if (acc) runs.push(acc);
+  const Z = () => [{ n: 0, k: 0 }, { n: 0, k: 0 }];
+  const hold = Z(), sd = Z(), sa = Z(), dec = Z(), deu = Z(), won = [0, 0], df = [0, 0], run = [0, 0], tbs = []; let tbDf = 0;
+  for (const r of runs) {
+    const last = r.es[r.es.length - 1];
+    if (r.tb) { if (r.end && r.clean) { const a = r.es.filter(e => e.w === 0).length; tbs.push({ set: r.set + 1, a, b: r.es.length - a }); } continue; }
+    const s = srvOf(last.b); if (s < 0) continue;
+    for (const e of r.es) { const p0 = e.b.p[0], p1 = e.b.p[1]; if (L.noAd && p0 === 3 && p1 === 3) continue; const c = (p0 + p1) & 1 ? sa : sd; c[s].n++; if (e.w === s) c[s].k++; }
+    if (r.end && r.clean) {
+      hold[s].n++; if (last.w === s) hold[s].k++;
+      if (!L.noAd && r.es.some(e => e.b.p[0] >= 3 && e.b.p[0] === e.b.p[1])) { deu[0].n++; deu[1].n++; deu[last.w].k++; }
+    }
+  }
+  let cur = -1, len = 0;
+  for (let i = st; i < n; i++) {
+    const e = E[i];
+    if (e.w < 0) { cur = -1; len = 0; continue; }
+    won[e.w]++;
+    if (e.df) { if (e.b.tb) tbDf++; else df[1 - e.w]++; }
+    if (L.noAd && !e.b.tb && e.b.p[0] === 3 && e.b.p[1] === 3) { dec[0].n++; dec[1].n++; dec[e.w].k++; }
+    if (e.w === cur) len++; else { cur = e.w; len = 1; }
+    if (len > run[cur]) run[cur] = len;
+  }
+  const isTB = x => Math.max(x[0], x[1]) === gT + 1 && Math.min(x[0], x[1]) === gT;
+  let normal = 0, tbN = 0;
+  for (const x of L.sets) { if (isTB(x)) { normal += x[0] + x[1] - 1; tbN++; } else normal += x[0] + x[1]; }
+  if (!L.done) normal += L.g[0] + L.g[1];
+  return { n, K, U, unk, trimmed, back: st > 0, flip: !!flip, done: !!L.done, noAd: !!L.noAd, won, hold, sd, sa, dec: L.noAd ? dec : null, deu: L.noAd ? null : deu,
+    df: faultUsed ? df : null, tbDf, run, tbs, tbN, tbSkip: Math.max(0, tbN - tbs.length), brk: Math.max(0, normal - hold[0].n - hold[1].n), chg, chgAt, first: A === null ? -1 : A ^ F,
+    bad: won[0] > (pt[0] | 0) || won[1] > (pt[1] | 0) };
+}
+// 끝난 경기의 화면 상태와 계산(보통·반대 한 번씩). 끝난 뒤에는 기록이 바뀌지 않음(되돌리기 막힘·워치 맞추기 거절)이지만 칸 수가 바뀌면 다시 셈. date = 처음 정리를 그린 날(자정 뒤에 공유해도 경기 날)
+function lvSumUi() { if (!live) return null; let U = LV_SUM_W.get(live); if (!U) { U = { flip: false, help: false, n: -1, res: [null, null], date: todayStr() }; LV_SUM_W.set(live, U); } return U; }
+function lvSumGet() {
+  const U = lvSumUi(); if (!U) return null;
+  const n = Array.isArray(live.hist) ? live.hist.length : 0;
+  if (U.n !== n) { U.n = n; U.res = [null, null]; }
+  const k = U.flip ? 1 : 0; if (!U.res[k]) U.res[k] = lvSumCalc(live, U.flip);
+  return U.res[k];
+}
+function lvSumNames() { const t = liveTeams(); return { a: t.mine, b: t.theirs }; }
+function lvSumRows(S) {
+  const V = (x, u) => (x.n ? x.n + u + ' 중 ' + x.k + u : '없음'), R = [];
+  R.push({ label: S.U > 0 || S.unk ? '셈에 든 딴 포인트' : '딴 포인트', a: S.won[0] + '점', b: S.won[1] + '점' });
+  R.push({ label: '서브 게임 지킴', a: V(S.hold[0], '번'), b: V(S.hold[1], '번') });
+  R.push({ label: '서브 포인트 · 듀스 쪽', a: V(S.sd[0], '점'), b: V(S.sd[1], '점') });
+  R.push({ label: '서브 포인트 · 애드 쪽', a: V(S.sa[0], '점'), b: V(S.sa[1], '점') });
+  if (S.dec) R.push({ label: '노애드 결정 포인트', a: V(S.dec[0], '번'), b: V(S.dec[1], '번') });
+  else R.push({ label: '듀스까지 간 게임', a: V(S.deu[0], '번'), b: V(S.deu[1], '번') });
+  if (S.df) R.push({ label: S.tbDf ? '더블 폴트(타이브레이크 밖)' : '더블 폴트(점수판에 넣은 것)', a: S.df[0] + '번', b: S.df[1] + '번' });
+  R.push({ label: '가장 많이 연달아 딴 포인트', a: S.run[0] + '점', b: S.run[1] + '점' });
+  if (S.tbs.length) R.push({ label: '타이브레이크 딴 포인트' + (S.tbs.length > 1 || S.tbN > S.tbs.length ? '(' + S.tbs.map(x => x.set + '세트').join('·') + ')' : ''), a: S.tbs.map(x => x.a).join(' · ') + '점', b: S.tbs.map(x => x.b).join(' · ') + '점' });
+  return R;
+}
+// 표 위 알림(서브 순서를 반대로 봐도 같음 — 단추 위쪽 높이가 바뀌지 않게)
+function lvSumNotes(S) {
+  const o = [];
+  o.push('점수판에 넣은 ' + S.K + '점으로 셌어요.' + (S.U > 0 ? ' ' + S.U + '점은 셈에 안 들어갔어요.' : S.unk ? ' 워치로 한꺼번에 맞춘 점수는 셈에 안 들어갔어요.' : '')
+    + ((S.U > 0 || S.unk) && S.first >= 0 && S.brk ? ' 그 점수가 든 게임 ' + S.brk + '개는 서브 게임에서 뺐어요.' : '') + (S.tbSkip ? ' 타이브레이크 ' + S.tbSkip + '개도 뺐어요.' : ''));
+  if (S.chg) o.push((S.chg === 1 ? '서브 표시가 ' + S.chgAt[0] + '세트 ' + S.chgAt[1] + '번째 게임에서 바뀌었어요.' : '서브 표시가 ' + S.chg + '번 바뀌었어요(마지막은 ' + S.chgAt[0] + '세트 ' + S.chgAt[1] + '번째 게임).') + ' 마지막 서브 표시를 맞다고 보고 앞 게임들도 그 순서로 셌어요.');
+  if (!S.df) o.push('[폴트]를 누르거나 더블폴트 태그를 고르지 않아서 더블 폴트는 세지 않았어요.');
+  if (S.tbDf) o.push('타이브레이크 안 더블 폴트 ' + S.tbDf + '번은 누가 서브했는지 확실하지 않아 팀별 셈에서 뺐어요.');
+  return o;
+}
+function lvSumHelp(S) {
+  let store = false; try { store = tmStoreOn(); } catch (e) {}
+  let ios = false; try { ios = !!TM_IOS; } catch (e) {} /* v193f 아이폰 */
+  const o = ['점수판에 넣은 포인트(워치·리모컨으로 넣은 것 포함)를 넣은 차례대로 다시 센 거예요. 영상은 보지 않았어요.',
+    '서브는 게임마다 번갈아 넣었다고 보고 셌어요. 마지막으로 센 게임의 서브 표시를 맞다고 보고 앞 게임들도 그 순서로 정했어요 — 중간에 [서브]를 눌러 고쳤으면 고친 순서가 경기 전체에 들어가요. 첫 게임 서브가 실제와 다르면 [서브 순서 반대로 보기]를 누르세요.'];
+  if (S.tbN) o.push('타이브레이크는 한 게임으로 쳐서, 타이브레이크를 먼저 서브한 쪽이 다음 세트 첫 게임을 받는다고 셌어요. 타이브레이크 안에서 [서브]를 홀수 번 누르면 앱의 다음 세트 서브 표시가 반대가 돼요. 그 뒤로 [서브]를 다시 누르지 않았으면 이 정리는 그 표시를 테니스 순서대로 바로잡아 셌어요.');
+  o.push('듀스 쪽·애드 쪽은 그 게임에서 앞서 난 포인트 수가 짝수면 듀스 쪽, 홀수면 애드 쪽으로 셌어요.' + (S.noAd ? ' 노애드 결정 포인트는 받는 쪽이 자리를 골라서 여기서는 뺐어요.' : ''));
+  o.push('타이브레이크 포인트는 서브 셈에 넣지 않고 팀별 딴 포인트만 보여 줘요.');
+  o.push((store || ios ? '더블 폴트는 이 폰에서 [폴트]를 두 번 눌러 넣었거나' : '더블 폴트는 이 폰에서 [폴트]를 두 번 누르거나 "더블"이라고 말해 넣었거나') + ' 포인트 뒤 더블폴트 태그를 고른 것만 그 포인트를 내준 쪽에 셌어요. 받는 쪽 포인트만 눌러 넣고 태그를 고르지 않은 더블 폴트는 들어가지 않아요. 워치와 리모컨에는 폴트 단추가 없어요.');
+  if (S.unk || S.trimmed || S.back) o.push('워치가 폰과 끊긴 사이 센 점수를 한꺼번에 맞추면 한 점씩 누가 땄는지 몰라 셈에서 빼요.' + (S.back ? ' 워치가 폰 기록보다 앞으로 되돌려 맞춘 적이 있으면 그 앞 점수는 모두 셈에서 빼요.' : '') + (S.trimmed ? ' 점수를 1000번 넘게 넣으면 앞쪽 기록은 지워져 셈에서 빠져요.' : ''));
+  o.push('이 정리는 서버에 보내지 않고 이 폰에도 남기지 않아요. [정리 카드 공유]를 누르면 팀 이름(닉네임)이 든 그림을 공유 창으로 보내요. ' + (ios ? '공유 창이 열리지 않으면 한 번 더 눌러 주세요(공유를 지원하지 않는 브라우저에서는 그림 파일로 내려받아요).' : '공유 창이 열리지 않으면 그림 파일을 내려받아요(그 파일은 이 폰에 남아요).'));
+  return o;
+}
+function lvSumHtml(S) {
+  const N = lvSumNames(), head = '<div class="lsh">' + LV_SUM_ICON + '<b>입력한 점수로 본 경기 정리</b></div>';
+  if (!S.K || S.bad) return head + '<div class="lsf muted" style="padding-bottom:10px"><div>' + esc(S.bad ? '워치와 맞춘 점수가 앞뒤가 맞지 않아서 정리하지 않았어요.' : '한 점씩 누가 땄는지 알 수 있는 포인트가 없어서 정리하지 않았어요(워치로 한꺼번에 맞춘 점수는 셈에 안 들어가요).') + '</div></div>';
+  const can = S.first >= 0;
+  return head
+    + '<div class="lsf muted">' + lvSumNotes(S).map(t => '<div>' + esc(t) + '</div>').join('') + '</div>'
+    + '<div class="lsa"><button type="button" class="btn small outline" onclick="lvSumFlip()"' + (can ? '' : ' disabled') + '>서브 순서 반대로 보기</button>'
+    + '<button type="button" class="btn small" onclick="lvSumShare()">정리 카드 공유</button></div>'
+    + '<div class="lss muted">' + esc(can ? '첫 게임 서브: ' + (S.first ? N.b : N.a) + (S.flip ? ' (입력한 서브 순서와 반대로 본 것)' : ' (입력한 서브 순서대로)') : '서브를 셀 수 있는 게임이 없어요.') + '</div>'
+    + '<table aria-label="팀별 정리"><thead><tr><th></th><th>' + esc(N.a) + '</th><th>' + esc(N.b) + '</th></tr></thead><tbody>'
+    + lvSumRows(S).map(r => '<tr><td>' + esc(r.label) + '</td><td>' + esc(r.a) + '</td><td>' + esc(r.b) + '</td></tr>').join('') + '</tbody></table>'
+    + '<div class="lss muted">이 정리는 따로 남지 않아요. [확인]을 누르거나 새 경기를 열거나 앱을 닫으면 사라져요.</div>'
+    + '<details class="help"><summary>이 숫자는 이렇게 셌어요</summary><div class="muted">' + lvSumHelp(S).map(t => '<p>' + esc(t) + '</p>').join('') + '</div></details>';
+}
+function lvSumStyle() { if ($('lv-sum-css')) return; const s = document.createElement('style'); s.id = 'lv-sum-css'; s.textContent = LV_SUM_CSS; document.head.appendChild(s); }
+// 끝난 화면을 그린 바로 뒤(고리 S2). 정리를 [확인] 앞에 붙이고, 점수판 창이 닫혀 있으면 [경기로 돌아가기]를 보임
+function lvSumShow(body) {
+  if (!live || !live.done || !body) return;
+  const G = LV_SUM_W.get(live); if (G && G.gone) return;
+  try { lvSumBack(); } catch (e) {}
+  if (!Array.isArray(live.hist) || !live.hist.length) return;
+  lvSumStyle();
+  const d = document.createElement('div'); d.id = 'lv-sum'; d.setAttribute('role', 'region'); d.setAttribute('aria-label', '입력한 점수로 본 경기 정리');
+  const ok = body.querySelector('button[onclick="closeLive()"]');
+  if (ok && ok.parentNode) ok.parentNode.insertBefore(d, ok); else body.appendChild(d);
+  try { lvSumPaint(); } catch (e) {}
+  if (!d.firstChild) d.remove(); /* 그리지 못했으면 빈 칸을 남기지 않음(남으면 자동 업데이트도 멈춰 있음) */
+}
+// 끝난 경기인데 점수판 창이 닫혀 있으면(창 바깥을 누름·판독 탭이나 워치로 끝남) [경기로 돌아가기]를 보임 — 누르면 backToLive가 끝난 화면을 다시 그림. 숨기는 일은 원래 길(backToLive·closeLive)과 lvSumDrop·lvSumAcct
+//   z-index 45 = 아래 메뉴(20) 위·다른 창의 어두운 바탕(50) 아래 — 오래 떠 있는 단추가 다른 창의 아래쪽 단추를 가리거나 그 창 위로 점수판을 열지 않게(숨길 때 lvSumDrop·lvSumAcct가 원래 99로 되돌림 — 99는 index.html 단추의 style 속성에 적힌 값이라 ''로 비우면 auto가 됨)
+function lvSumBack() { const m = $('modal-live'), b = $('back-to-live'), G = live ? LV_SUM_W.get(live) : null; if (live && live.done && !(G && G.gone) && m && b && !m.classList.contains('open')) { b.style.zIndex = '45'; b.style.display = 'block'; } }
+// openLive 첫 줄(고리 S5): 새 점수판을 열면 앞 경기는 사라지므로 [경기로 돌아가기]도 숨김
+function lvSumDrop() { const b = $('back-to-live'); if (b) { b.style.display = 'none'; b.style.zIndex = '99'; } }
+// 이 폰에서 로그아웃(tmAcctDataReset, 고리 S6): 끝난 경기는 앞 계정 것 — 정리를 치우고 [경기로 돌아가기]도 다시 띄우지 않음(이 기능 전처럼 그 경기로 돌아갈 길이 없음). live와 진행 중인 경기는 그대로(원래 길)
+function lvSumAcct() {
+  if (!live || !live.done) return;
+  const U = lvSumUi(); if (U) U.gone = true;
+  const d = $('lv-sum'); if (d) d.remove();
+  const b = $('back-to-live'); if (b) { b.style.display = 'none'; b.style.zIndex = '99'; }
+}
+// #lv-sum 안만 다시 그림 — 점수판 전체를 다시 그리지 않음(워치·리모컨에 상태를 다시 보내지 않게)
+function lvSumPaint() {
+  const d = $('lv-sum'); if (!d || !live || !live.done) return;
+  const S = lvSumGet(), U = lvSumUi(); if (!S || !U) return;
+  d.innerHTML = lvSumHtml(S);
+  const h = d.querySelector('details.help');
+  if (h) { h.open = !!U.help; h.addEventListener('toggle', () => { U.help = h.open; }); }
+}
+// 단추 글은 늘 같음(v1.64) — 바뀌는 것은 단추 아래 '첫 게임 서브' 줄과 표뿐이라 손가락 아래 단추가 그대로. 다시 그린 뒤 같은 단추에 초점을 돌려줌
+function lvSumFlip() { if (!live || !live.done) return; const U = lvSumUi(); if (!U) return; U.flip = !U.flip; lvSumPaint(); const d = $('lv-sum'), b = d && d.querySelector('.lsa .btn'); if (b) try { b.focus({ preventScroll: true }); } catch (e) {} }
+function lvSumMeta() {
+  const t = liveTeams(), L = live, w = L.sets.filter(s => s[0] > s[1]).length, U = lvSumUi();
+  return { a: L.type === 'd' ? t.mine : (t.p1 ? t.p1.name : ME.name), b: t.theirs, sw: [w, L.sets.length - w], sets: L.sets.map(s => [s[0], s[1]]), date: (U && U.date) || todayStr(),
+    kind: [L.type === 'd' ? '복식' : '단식', (L.gT || 6) + '게임', L.noAd ? '노애드' : '어드밴티지', (L.sNeed || 2) === 1 ? '단판' : '3판 2선승'].join(' · ') };
+}
+// 글자가 max보다 넓으면 20px까지 줄이고, 그래도 넓으면 끝을 잘라 '…'(두 칸짜리 글자를 쪼개지 않음). g.font는 고른 크기로 남음
+function lvSumClip(g, t, size, max, bold) {
+  t = String(t); let f = size;
+  for (;;) { g.font = (bold ? 'bold ' : '') + f + 'px sans-serif'; if (f <= 20 || g.measureText(t).width <= max) break; f -= 2; }
+  if (g.measureText(t).width <= max) return t;
+  const c = [...t]; while (c.length > 1 && g.measureText(c.join('') + '…').width > max) c.pop();
+  return c.join('') + '…';
+}
+// 경기 정리 카드 1080 × 1350 — 랠리 리포트 카드와 같은 종이·코트 색(mhRptUI). fillRect·fillText·원·둥근 사각형만. 돌려주는 값 = 내용이 끝난 y(시험용, 1226 이하)
+function lvSumCard(g, S, M) {
+  const ui = mhRptUI, W = 1080, H = 1350, rows = lvSumRows(S).slice(0, 8);
+  const rect = (c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+  const text = (t, x, y, size, max, col, al, bold) => { const s = lvSumClip(g, t, size, max, bold); g.textAlign = al; g.fillStyle = col; g.fillText(s, x, y); };
+  rect(ui.paper, 0, 0, W, H);
+  const gr = g.createLinearGradient(0, 0, W, 540); gr.addColorStop(0, ui.court1); gr.addColorStop(1, ui.court2); rect(gr, 0, 0, W, 540);
+  const lo = 'rgba(255,255,255,.38)'; rect(lo, 188, 0, 5, 540); rect(lo, 887, 0, 5, 540); rect(lo, 193, 196, 694, 5); rect(lo, 538, 0, 5, 196);
+  rect(ui.white, 70, 0, 8, 540); rect(ui.white, 1002, 0, 8, 540); rect(ui.white, 70, 540, 940, 10); rect(ui.white, 536, 516, 8, 24);
+  g.fillStyle = ui.court2; mhRRect(g, 206, 56, 318, 108, 26); g.fill(); mhRptCourt(g, 224, 66, 44, 88, 3);
+  const d = String(M.date).split('-');
+  text('경기 정리', 288, 128, 42, 218, ui.white, 'left', true); text(d.join('.'), 715, 128, 42, 300, ui.white, 'center', true);
+  text(M.kind, 540, 250, 34, 900, ui.white, 'center', false);
+  text(M.a, 300, 330, 44, 400, ui.white, 'center', true); text(M.b, 780, 330, 44, 400, ui.white, 'center', true);
+  text(String(M.sw[0]), 300, 460, 150, 300, ui.white, 'center', true); text(String(M.sw[1]), 780, 460, 150, 300, ui.white, 'center', true); text(':', 540, 445, 100, 100, 'rgba(255,255,255,.7)', 'center', true);
+  text(M.sets.map(s => s[0] + '-' + s[1]).join('   '), 540, 505, 30, 900, ui.white, 'center', false);
+  text(M.a, 690, 600, 26, 196, ui.court2, 'center', true); text(M.b, 900, 600, 26, 196, ui.court2, 'center', true);
+  let y = 618;
+  for (const r of rows) { rect(ui.rule, 70, y, 940, 2); text(r.label, 70, y + 42, 30, 470, ui.ink, 'left', false); text(r.a, 690, y + 43, 34, 196, ui.court2, 'center', true); text(r.b, 900, y + 43, 34, 196, ui.court2, 'center', true); y += 62; }
+  rect(ui.rule, 70, y, 940, 2); y += 2;
+  const q = []; if (S.U > 0) q.push(S.U + '점은 셈에 안 들어갔어요'); else if (S.unk) q.push('워치로 한꺼번에 맞춘 점수는 빠졌어요');
+  if (S.chg) q.push('서브 표시가 바뀐 곳: ' + S.chgAt[0] + '세트 ' + S.chgAt[1] + '번째 게임');
+  const ls = [S.first >= 0 ? '첫 게임 서브: ' + (S.first ? M.b : M.a) + (S.flip ? ' · 입력한 서브 순서와 반대로 보고 셌어요' : ' · 입력한 서브 순서대로 셌어요') : '', q.join(' · ')].filter(Boolean);
+  ls.forEach((t, i) => text(t, 70, y + 44 + i * 38, 26, 940, ui.ink, 'left', false));
+  const end = ls.length ? y + 44 + (ls.length - 1) * 38 : y;
+  g.fillStyle = ui.net; g.beginPath(); g.arc(84, 1284, 14, 0, 6.2832); g.fill();
+  text('테니스메이트', 112, 1297, 36, 400, ui.court2, 'left', true); text('점수판에 넣은 점수로 셌어요', 1010, 1296, 28, 560, ui.ink, 'right', false);
+  g.textAlign = 'left';
+  return end;
+}
+// [정리 카드 공유] — 누른 때만. 돌려받은 값대로 사실만 알림('shared'·'cancel'은 말 없음, 'download'만 알림)
+async function lvSumShare() {
+  if (lvSumShare.busy) { toast('카드를 만드는 중이에요'); return; }
+  if (!live || !live.done) return;
+  const S = lvSumGet(); if (!S || !S.K || S.bad) return;
+  lvSumShare.busy = true;
+  try {
+    let blob = null;
+    let day = '';
+    try { const M = lvSumMeta(), c = document.createElement('canvas'); day = M.date; c.width = 1080; c.height = 1350; lvSumCard(c.getContext('2d'), S, M); blob = await new Promise(r => c.toBlob(r, 'image/png')); } catch (e) { blob = null; }
+    if (!blob) { toast('카드를 만들지 못했어요'); return; }
+    const r = await ccExportFiles([new File([blob], '테니스_경기정리_' + day + '.png', { type: 'image/png' })], '테니스 경기 정리');
+    if (r === 'download') toast('공유 창이 열리지 않아 그림 파일 내려받기를 시작했어요', 3500);
+  } catch (e) { toast('카드를 보내지 못했어요'); } finally { lvSumShare.busy = false; }
+}
+// ===== 입력한 점수로 본 경기 정리 끝 (v192s) =====
 // ===== 날씨 안내 (v0.10, 결정적 데모 예보) =====
 const WEATHERS = [
   { ico: '☀️', desc: '맑음', rain: 0 },
@@ -8637,6 +9432,7 @@ function kdkIdx(ch) { return KDK_NUM.indexOf(ch); }
 function kdkLabel(i) { return KDK_NUM[i]; }
 function renderKdk() {
   try { mgKeepPut('kdk'); } catch (e) {} /* v193k */
+  try { mgAwayKick('kdk'); } catch (e) {} /* v193f */
   const el = $('kdk-area');
   if (!el) return;
   if (!kdk) { boardPublish('kdk'); // 참가자 선택 화면 (진행 중이던 보드는 끝난 것으로)
@@ -8961,6 +9757,7 @@ function kdkStandings() {
 let cw = null; // { stage:'team'|'play', blue:[], white:[], games:[{bp:[n,n], wp:[n,n], sb, sw}] }
 function renderCw() {
   try { mgKeepPut('cw'); } catch (e) {} /* v193k */
+  try { mgAwayKick('cw'); } catch (e) {} /* v193f */
   const el = $('cw-area');
   if (!el) return;
   if (!cw) { boardPublish('cw'); // 참가자 선택
@@ -9143,6 +9940,7 @@ document.addEventListener('DOMContentLoaded', renderCw);
 let ss = null; // { names: [], games: [{p1, p2, s1, s2}] }
 function renderSs() {
   try { mgKeepPut('ss'); } catch (e) {} /* v193k */
+  try { mgAwayKick('ss'); } catch (e) {} /* v193f */
   const el = $('ss-area');
   if (!el) return;
   if (!ss) { boardPublish('ss');
@@ -9469,6 +10267,81 @@ function mgKeepHelp() {
     if (h.hidden !== !on) h.hidden = !on; } catch (e) {}
 }
 // ===== 미니게임 이어 하기 끝 (v193k) =====
+// ===== 미니게임: 로그인한 회원이 바뀔 때·새로 불러올 때 (v193f) =====
+// F2(12/17 남긴 것): 로그인이 말없이 풀리거나 로그아웃한 화면에서 다른 회원이 로그인하면 앞 회원이 하던 판(선수 이름·점수)이 그대로 보였음. 이제 그 판은 화면에서 내려 이 창의 메모리에만 둠
+//   — 같은 회원이 이 창에서 다시 로그인하면(12시간 안) 되돌려 놓음. 이 폰 저장소와 서버에 새로 쓰는 것은 없음. 로그인하지 않고 하던 판은 v193k 그대로 로그인한 회원이 이어 받음.
+// F3: 더보기 '버전' 줄의 확인 글이 이 폰에 남는 판도 '사라져요'라고 했음 → 정말 남아 있는지 보고 사실대로 물음.
+// 12/23 검토에서 고친 것: M1 내려 둔 판이 있으면 '바쁨' — 메모리에만 있어 새로고침하면 사라지므로 자동 업데이트는 띠만 띄우고, [새로 불러오기]·띠를 누르면 먼저 물음(바쁨 줄은 tmBusy, 띠는 tmShowUpdateBar에 한 줄씩)
+//   M2 다른 회원이 로그인하면 앞 회원의 경기 정리(v192s)도 내림 · M3 일부만 이 폰에 남았으면 종목마다 나눠 말함 · M4 돌아온 회원의 판이 같은 종목의 다른 판에 가려 있으면 알리고, 그 판이 끝나면 저절로 다시 보임
+let mgAway = []; /* { uid, kind, S, bid, at } — 메모리에만. 한 회원이 같은 종목을 둘 이상 내려 두었을 수도 있음(덮어쓰지 않음) */
+let mgAcct = (w => (w === MG_KEEP_GUEST ? '' : w))(mgKeepWho()); /* 이 화면에서 마지막으로 로그인해 있던 회원(저장된 로그인 포함) */
+const MG_SWAP_T = { out: '앞 계정으로 하던 미니게임은 화면에서 내렸어요. 이 화면을 새로 열기 전에 그 계정으로 다시 로그인하면 다시 보여요', back: '이 계정으로 하던 미니게임을 다시 보여 드려요. 클럽 탭에 있어요', held: ['이 계정으로 하던 ', '이 하나 더 있어요. 지금 화면의 판을 저장하거나 초기화하면 다시 보여 드려요(이 화면을 새로 열면 사라져요)'] };
+const MG_LOAD_T = {
+  keep: '진행 중인 미니게임이 있어요. 이 폰에 남겨 둬서 새로 불러온 뒤에도 이어서 할 수 있어요. 새로 불러올까요?',
+  lose: '이 화면에서 하던 미니게임은 이 폰에 남겨 두지 않았어요. 새로 불러오면 이 화면의 판은 사라져요. 그래도 새로 불러올까요?',
+  mix: '클럽 미니게임은 이 폰에 남겨 둬서 새로 불러온 뒤에도 이어서 할 수 있어요. 하지만 이 화면에서 하던 다른 것(경기·녹화·하이라이트 등)은 사라져요. 그래도 새로 불러올까요?',
+  part: ['은 이 폰에 남겨 둬서 새로 불러온 뒤에도 이어서 할 수 있어요.', '은 이 폰에 남겨 두지 않아서 새로 불러오면 사라져요.'], away: '앞서 화면에서 내려 둔 미니게임이 있는데, 새로 불러오면 그 판은 사라져요.', rest: '이 화면에서 하던 다른 것(경기·녹화·하이라이트 등)도 사라져요.', ask: '그래도 새로 불러올까요?'
+};
+function mgShow(kind, st, S) { /* 판을 바꿔 끼우고 다시 그림 — st null이면 참가자 고르는 화면 */
+  mgKeepS[kind] = S;
+  if (kind === 'kdk') { kdk = st; renderKdk(); } else if (kind === 'cw') { cw = st; renderCw(); } else { ss = st; renderSs(); }
+}
+function mgBoardId(kind, id) { /* 실시간 공유 판 번호도 그 판을 따라감 — 다른 회원의 화면이 앞 회원의 공유 판을 지우거나 고치려 하지 않게 */
+  const was = boardIds[kind] || null; if (id) boardIds[kind] = id; else delete boardIds[kind];
+  try { localStorage.setItem('tm-board-ids', JSON.stringify(boardIds)); } catch (e) {}
+  return was;
+}
+function mgAwayN() { const now = Date.now(); return mgAway.filter(x => now - x.at >= 0 && now - x.at < MG_KEEP_MS).length; }
+function mgAwayQ() { return mgAwayN() > 0 ? MG_LOAD_T.away + ' ' + MG_LOAD_T.ask : ''; } /* 업데이트 띠를 눌렀을 때 — 내려 둔 판이 없으면 묻지 않음(예전 그대로) */
+function mgAwayKick(kind) { /* renderKdk·renderCw·renderSs가 부름: 판이 끝났고(저장·초기화·다시 선택) 이 회원의 내려 둔 판이 있으면 곧 다시 보여 줌 */
+  if (!mgAway.length || boardStateOf(kind)) return; const who = mgKeepWho(); if (who === MG_KEEP_GUEST || !mgAway.some(x => x.uid === who && x.kind === kind)) return;
+  setTimeout(() => { try { if (!boardStateOf(kind)) mgSwapAcct(); } catch (e) {} }, 0);
+}
+function mgSumSwap() { /* 로그아웃 없이 다른 회원이 로그인함 — 끝난 경기의 정리와 [경기로 돌아가기]는 치움(이름을 지금 회원으로 다시 지어 하지 않은 경기의 카드가 됨). 하던 경기는 그대로 두되 끝나도 정리는 붙이지 않음 */
+  if (!live) return; if (live.done) { lvSumAcct(); return; } const U = lvSumUi(); if (U) U.gone = true;
+}
+function mgSwapAcct() { /* onAuthChange가 로그인마다 부름 */
+  const who = mgKeepWho(), now = Date.now(); if (who === MG_KEEP_GUEST) return;
+  const chg = mgAcct !== who; if (chg && mgAcct) { try { mgSumSwap(); } catch (e) {} } mgAcct = who;
+  mgKeepSweep(who); /* 로그인하지 않고 하던 판은 먼저 이 회원 것으로(v193k) */
+  let out = 0, back = 0; const held = new Set();
+  for (const kind of MG_KEEP_KS) {
+    const S = mgKeepS[kind], st = boardStateOf(kind); if (!S || !st || S.obj !== st || S.own === who || S.own === MG_KEEP_GUEST) continue;
+    mgKeepDel(kind, S.gid); S.had = false; S.last = ''; S.shown = false;
+    mgAway = mgAway.concat([{ uid: S.own, kind, S, bid: mgBoardId(kind, null), at: now }]);
+    mgShow(kind, null, null); out++;
+  }
+  mgAway = mgAway.filter(x => now - x.at >= 0 && now - x.at < MG_KEEP_MS);
+  for (const x of mgAway.filter(y => y.uid === who).reverse()) { /* 나중에 내려 둔 것부터 */
+    if (boardStateOf(x.kind)) { held.add(MG_KEEP_NM[x.kind]); continue; } /* 이미 다른 판이 화면에 있음(로그인하지 않고 하던 판을 이어 받음) — 그 판을 덮지 않고 알림. 그 판이 끝나면 mgAwayKick이 다시 부름 */
+    mgAway = mgAway.filter(y => y !== x); mgBoardId(x.kind, x.bid);
+    const S = x.S; S.p0 = ''; S.dr0 = 0; S.shown = S.sent > 0; /* [결과 저장]을 누른 적이 있으면 그 안내만 다시(v193k mgKeepNote) */
+    const dr = S.dr.slice(); mgShow(x.kind, S.obj, S); back++;
+    const pr = mgKeepPair(x.kind); for (const d of dr) { const a = $(pr[0] + d[0]), b = $(pr[1] + d[0]); if (a && b) { a.value = d[1]; b.value = d[2]; mgMark(a); } } /* 쳐 두고 저장하지 않은 점수 칸 */
+  }
+  const say = [back ? MG_SWAP_T.back : '', out ? MG_SWAP_T.out : '', held.size && (chg || back) ? MG_SWAP_T.held[0] + [...held].join('·') + MG_SWAP_T.held[1] : ''].filter(Boolean); /* 가려진 판은 로그인할 때(또는 하나를 되돌려 놓은 때) 한 번만 — 로그인 갱신마다 말하지 않음 */
+  if (say.length) setTimeout(() => { try { toast(say.join('. '), say.length > 1 ? 8500 : 6500); } catch (e) {} }, 2400); /* 로그인 인사 알림이 지나간 뒤 */
+}
+function mgReloadQ() { /* [새로 불러오기] 확인 글 — 미니게임이 없거나, 다른 것도 있고 미니게임도 남지 않으면 ''(원래 글을 씀) */
+  const on = MG_KEEP_KS.filter(k => { const st = boardStateOf(k); return !!st && (k !== 'cw' || st.stage === 'play'); }), away = mgAwayN() > 0; if (!on.length && !away) return '';
+  let other = true; const a = kdk, b = cw, c = ss, w = mgAway;
+  try { kdk = cw = ss = null; mgAway = []; other = !!(window.__tmBusy && window.__tmBusy()); } catch (e) {} finally { kdk = a; cw = b; ss = c; mgAway = w; } /* 미니게임 말고도 바쁜지 — 잠깐 비우고 같은 검사(__tmBusy는 읽기만 함) */
+  const who = mgKeepWho(), kept = on.filter(k => { try { mgKeepPut(k); const S = mgKeepS[k], r = JSON.parse(localStorage.getItem(MG_KEEP_K[k])); return !!(S && S.had === true && r && r.gid === S.gid && r.uid === who); } catch (e) { return false; } }), lost = on.filter(k => !kept.includes(k));
+  if (!away && !lost.length) return other ? MG_LOAD_T.mix : MG_LOAD_T.keep;
+  if (!away && !kept.length) return other ? '' : MG_LOAD_T.lose;
+  const nm = L => L.map(k => MG_KEEP_NM[k]).join('·'); /* 섞였으면 하나씩 사실대로 */
+  return [kept.length ? nm(kept) + MG_LOAD_T.part[0] : '', lost.length ? nm(lost) + MG_LOAD_T.part[1] : '', away ? MG_LOAD_T.away : '', other ? MG_LOAD_T.rest : '', MG_LOAD_T.ask].filter(Boolean).join(' ');
+}
+// 워치 판정 그림(운영자)만 켠 아이폰: 화면 켜 두기가 전화·잠금으로 풀리면 누를 때 다시 청함 — iOS 16은 탭 안에서만 허락한다고 보고(v1.90i tmIosWake와 같은 까닭), wcWakeOn이 스스로 다시 청하는 두 길(돌아올 때·5초마다)은 탭 밖이라서
+if (TM_IOS) addEventListener('click', () => { try { if (wc.on) wcWakeOn(); } catch (e) {} }, true);
+function chbIosWatch(clip, live) { /* 챌린지 모음 [보기]: 아이폰이 못 여는 영상이면 까닭을 말함(자동 챌린지·[다시 판독]은 aiChallengeRun의 v1.90i 줄이 말함 — 글이 같아야 함). 돌려준 함수는 찾아간 뒤 한 번 더 봄 */
+  if (!TM_IOS) return null;
+  const v = $('vj-video'); if (!v) return null; let told = false;
+  const look = () => { if (told || !live() || !(v.error || !v.videoWidth)) return; told = true; toast(/\.webm$/i.test(clip.path || '') ? '이 아이폰이 안드로이드 캠의 WebM 영상을 열지 못했어요 — 캠 폰의 클럽캠 설정 › 녹화 형식에서 H.264(MP4)를 골라 주세요' : '받은 영상을 열지 못했어요 — 잠시 뒤 다시 눌러 주세요', 7000); };
+  const er = () => { if (v.error) look(); }; v.addEventListener('error', er, { once: true });
+  return () => { v.removeEventListener('error', er); look(); };
+}
+// ===== 미니게임: 로그인한 회원이 바뀔 때·새로 불러올 때 끝 (v193f) =====
 // ── 회원: 보기 ──
 let boardsChan = null, boardsTimer = null, boardsList = [];
 async function boardsInit() { // 로그인·클럽 로드 뒤
@@ -10454,7 +11327,7 @@ async function adminTouch() {
   try {
     if (!serverMode() || !TMAuth.isLoggedIn) return;
     if (Date.now() - adminTouched > 600000) { adminTouched = Date.now(); svClient().rpc('touch_visit', { p_ua: navigator.userAgent.slice(0, 200), p_ver: APP_VERSION + adminAppMark() }).then(() => {}, () => {}); } /* 접속 기록(10분에 한 번만) · v1.81: 플레이 앱이면 ' 앱' */
-    const aUid = (TMAuth.session && TMAuth.session.user && TMAuth.session.user.id) || ''; const { data } = await svClient().rpc('is_admin'); adminIs = data === true; adminTouch.uid = aUid; try { ccAcctLine(); } catch (e) {} /* v1.90 클럽캠 계정 줄 · 1회차 검토: 이 답이 어느 계정 것인지(물을 때의 계정 — 계정 줄의 운영자 말은 같은 계정일 때만) */
+    const aUid = (TMAuth.session && TMAuth.session.user && TMAuth.session.user.id) || ''; const { data } = await svClient().rpc('is_admin'); adminIs = data === true; adminTouch.uid = aUid; try { ccAcctLine(); } catch (e) {} try { wcAdmSet(aUid, data); } catch (e) {} /* v1.91 */ /* v1.90 클럽캠 계정 줄 · 1회차 검토: 이 답이 어느 계정 것인지(물을 때의 계정 — 계정 줄의 운영자 말은 같은 계정일 때만) */
     const row = $('admin-row'); if (row) row.style.display = adminIs ? '' : 'none';
     try { chbAdm(aUid, data); } catch (e) {} /* chbox */
   } catch (e) {}
@@ -11441,7 +12314,7 @@ async function aiChallengeRun(p, who) { // v1.14: 챌린지 클립이 열리면 
     let own = null; try { aiH = null; aiCalRef = null; if (aiAutoCalibCore(v)) own = { s: snap(), n: aiCalRef ? aiCalRef.n || 0 : 0 }; } catch (e) {}
     const rc = aiApplyCamCal(pc, v);
     if (rc) { const camN = rc.refined && aiCalRef ? aiCalRef.n || 0 : 0; if (own && (own.n > camN || (!camN && !own.n && !pc.fresh))) { put(own.s); aiChallengeInfo.cal = false; } else aiChallengeInfo.cal = true; } else if (own) put(own.s); }
-  aiInChallenge = true; try { await aiAnalyzeDeep(false, p.guess ? null : t); } catch (e) {} aiInChallenge = false; // v1.58c 챌린지 안내를 이 판독에만 · v1.55 캠이 잰 바운스 시각을 기준으로(추정이면 없음)
+  const wcN0 = wcFinN; aiInChallenge = true; try { await aiAnalyzeDeep(false, p.guess ? null : t); } catch (e) {} aiInChallenge = false; try { if (wcFinN !== wcN0) wcChDone(aiCardInfo, wcChSlot); } catch (e) {} wcChSlot = null; /* v1.91 */ // v1.58c 챌린지 안내를 이 판독에만 · v1.55 캠이 잰 바운스 시각을 기준으로(추정이면 없음)
   aiChallengeInfo = null; // v1.54c 결과 카드가 못 쓰고 남은 설명이 다음 수동 판독에 붙지 않게
   if (st) st.textContent = '챌린지' + (who ? '(' + who + ')' : '') + ' 결과가 아래 판독 센터에 있어요 (확대 장면 + 미니 코트)';
   const card = $('ai-card'); if (card) { try { card.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {} }
@@ -11813,6 +12686,7 @@ function mhEdRender() {
       + '<label style="display:flex;align-items:center;gap:6px;flex:1 1 160px;cursor:pointer;font-size:13px"><input type="checkbox" ' + (x.keep ? 'checked' : '') + ' onchange="mhEdToggle(' + i + ')"> <b>' + r.no + '</b> <span>' + esc(info) + (r.scOn && x.win ? ' · <span style="white-space:nowrap">' + esc(r.sc1.txt) + '</span>' : '') + '</span></label>'
       + b(false, '보기', 'mhEdPlay(' + i + ')') + b(false, '이 장면만', 'mhGo(' + i + ')') + b(x.win === 'A', '우리', 'mhEdWin(' + i + ',\'A\')', '#1b7a43') + b(x.win === 'B', '상대', 'mhEdWin(' + i + ',\'B\')', '#c0392b') + '</div>';
   }).join('');
+  try { mhTrimRows(el); } catch (e) {} /* v192t */
   try { mhRptShow(); } catch (e) {} /* v1.87 랠리 리포트 */
 }
 function mhScoreCalc() { // 포인트 승자 → 점수(시간 순, 모든 랠리 기준). r.sc0 = 랠리 전, r.sc1 = 랠리 뒤
@@ -11849,6 +12723,256 @@ function mhPvStep(dir) { const v = $('mh-pv'); if (!v || !v.src) return; v.pause
 function mhPvRate(r) { const v = $('mh-pv'); if (!v) return; v.playbackRate = r; if (v.paused) v.play().catch(() => {}); }
 function mhPvReplay() { const v = $('mh-pv'); if (!v) return; try { v.currentTime = mhPvT0; } catch (e) {} v.play().catch(() => {}); }
 function mhPvScrub(val) { const v = $('mh-pv'); if (!v || !(mhPvT1 > mhPvT0)) return; v.pause(); try { v.currentTime = mhPvT0 + (mhPvT1 - mhPvT0) * val / 1000; } catch (e) {} }
+// ===== 랠리 앞뒤 고치기·작은 사진 (v192t) =====
+/* v1.92 내 영상 하이라이트 편집 목록: [보기]로 연 미리 보기 아래에 그 랠리 장면의 시작·끝을 0.5초씩 고치는 판, 목록 줄마다 작은 사진.
+   고친 값은 r.t0·r.t1 등 원래 칸에 넣고 처음 값은 r.tm0에 한 번만 남김(다 되돌리면 지움). 고친 것과 사진은 이 폰 메모리에만 — 저장·전송·결과 영상·리포트 카드에 안 씀.
+   사진은 분석이 공 인식에 넣으려고 이미 그려 둔 캔버스를 묶음을 보내기 바로 앞에 읽기만 해서 작게 — 새 영상 요소·새 프레임·새 인식 호출 없음.
+   보낸 뒤에 읽으면 GPU가 인식을 마칠 때까지 읽기가 기다려 그 기다림이 사진 값으로 잡혔음(PC 2~19ms) — 앞 인식이 끝나 GPU가 쉬는 이 자리에서는 사진 값만 잼. */
+const MH_TRIM_DEF = { step: 0.5, minLen: 2, coreMin: 1, maxOut: 10, tail: 2, scoreGap: 1, serveTol: 0.3, lowDen: 1, addMin: 0.5 };
+const MH_TRIM_WHY = { zero: '영상 맨 처음이라 더 일찍 시작할 수 없어요', end: '영상 맨 끝이라 더 늦게 끝낼 수 없어요', prev: '앞 랠리 장면과 맞닿아 더 일찍 시작할 수 없어요', next: '뒤 랠리 장면과 맞닿아 더 늦게 끝낼 수 없어요', max: '앱이 처음 자른 곳에서 10초까지만 늘릴 수 있어요', min: '장면은 2초보다 짧게 할 수 없어요', core: '랠리가 1초는 남아야 해서 더 줄일 수 없어요', order: '뒤 랠리 장면보다 늦게 시작할 수 없어요', bad: '이 랠리는 고칠 수 없어요' };
+const MH_TRIM_BUSY = '만드는 중이에요 — 끝난 뒤(또는 멈춘 뒤) 눌러 주세요';
+const MH_THUMB_DEF = { step: 2, long: 128, q: 0.7, slowMs: 12, slowN: 3, maxAll: 3600, keep: 12 };
+const mhThumbMap = new WeakMap(); /* 고른 파일(File) → { t: [영상 시각], d: [그림 주소], next, off, slow, w, h, pr } */
+const mhThumbOf = new WeakMap(); /* 분석 한 번의 모델 입력 캔버스 묶음 → 그 분석의 사진 묶음(같은 파일을 다시 분석하면 새로 시작) */
+const mhTrimScanW = new WeakMap(); /* r.rl → 공을 다시 본 창 { t0, t1 } */
+let mhThumbImg = new WeakMap(), mhThumbCv = null, mhTrimUi = null, mhTrimOn = false, mhTrimTap = 0, mhTrimRevTok = 0, mhTrimStopTok = 0;
+function mhTrimLim(rows, i, fdur) {
+  const x = rows[i], r = x.r, o = r.tm0 || r, p = rows[i - 1], n = rows[i + 1];
+  let lo = 0, loW = 'zero', hi = fdur > 0 ? fdur : Infinity, hiW = 'end';
+  if (o.t0 - MH_TRIM_DEF.maxOut > lo) { lo = o.t0 - MH_TRIM_DEF.maxOut; loW = 'max'; }
+  if (p && p.F === x.F && p.r.t1 > lo) { lo = p.r.t1; loW = 'prev'; }
+  if (o.t1 + MH_TRIM_DEF.maxOut < hi) { hi = o.t1 + MH_TRIM_DEF.maxOut; hiW = 'max'; }
+  if (n && n.F === x.F && n.r.t0 < hi) { hi = n.r.t0; hiW = 'next'; }
+  return { lo, hi, loW, hiW, up: n && n.F === x.F ? n.r.t0 : Infinity };
+}
+function mhTrimNext(t0, t1, o, L, e, d) {
+  const D = MH_TRIM_DEF; if (![t0, t1, o.t0, o.t1].every(Number.isFinite) || !(t1 > t0)) return { ok: false, why: 'bad' };
+  const g = (cur, base, dir) => { const k = (cur - base) / D.step, j = dir > 0 ? Math.floor(k + 1e-6) + 1 : Math.ceil(k - 1e-6) - 1; return j === 0 ? base : base + j * D.step; };
+  const core = Number.isFinite(o.a) && Number.isFinite(o.b) && o.b > o.a;
+  if (e === 0 && d < 0) { if (t0 <= L.lo) return { ok: false, why: L.loW }; t0 = Math.max(g(t0, o.t0, -1), L.lo); }
+  else if (e === 0) { const m = t1 - D.minLen, c = core ? o.b - D.coreMin : Infinity; if (t0 >= m) return { ok: false, why: 'min' }; if (t0 >= c) return { ok: false, why: 'core' }; if (t0 >= L.up) return { ok: false, why: 'order' }; t0 = Math.min(g(t0, o.t0, 1), m, c, L.up); }
+  else if (d < 0) { const m = t0 + D.minLen, c = core ? o.a + D.coreMin : -Infinity; if (t1 <= m) return { ok: false, why: 'min' }; if (t1 <= c) return { ok: false, why: 'core' }; t1 = Math.max(g(t1, o.t1, -1), m, c); }
+  else { if (t1 >= L.hi) return { ok: false, why: L.hiW }; t1 = Math.min(g(t1, o.t1, 1), L.hi); }
+  return { ok: true, t0, t1 };
+}
+function mhTrimSet(r, t0, t1) {
+  const p0 = r.t0, p1 = r.t1;
+  if (!r.tm0) r.tm0 = { t0: r.t0, t1: r.t1, a: r.a, b: r.b, dur: r.dur, shots: r.shots, hits: r.hits, serve: r.serve };
+  const o = r.tm0, D = MH_TRIM_DEF; let on = true;
+  if (t0 === o.t0 && t1 === o.t1) { r.t0 = o.t0; r.t1 = o.t1; r.b = o.b; r.dur = o.dur; r.shots = o.shots; r.hits = o.hits; r.serve = o.serve; delete r.tm0; on = false; }
+  else {
+    r.t0 = t0; r.t1 = t1;
+    const core = Number.isFinite(o.a) && Number.isFinite(o.b);
+    r.dur = core && !(t0 <= o.a && t1 >= o.b) ? Math.max(0, Math.min(o.b, t1) - Math.max(o.a, t0)) : o.dur;
+    r.hits = Array.isArray(o.hits) ? o.hits.filter(h => h && h.t >= t0 && h.t <= t1) : o.hits;
+    r.shots = o.shots == null ? o.shots : Array.isArray(r.hits) ? r.hits.length : o.shots;
+    r.serve = o.serve && Number.isFinite(o.serve.t0) ? (o.serve.t0 >= t0 - D.serveTol && o.serve.t0 < t1 ? o.serve : null) : o.serve;
+    r.b = core && t1 < o.t1 ? Math.max(t0, Math.min(o.b, t1 - D.scoreGap)) : o.b;
+  }
+  mhTrimRlFit(r, p0, p1); return on;
+}
+function mhTrimRlFit(r, p0, p1) {
+  const q = r.rl; if (!q || typeof q !== 'object' || !q.samples) return;
+  let W = mhTrimScanW.get(q);
+  if (!W) { if (q.t0 !== p0 || q.t1 !== p1) return; W = { t0: q.t0, t1: q.t1 }; mhTrimScanW.set(q, W); }
+  if (W.t0 <= r.t0 && r.t1 <= W.t1) { q.t0 = r.t0; q.t1 = r.t1; } else { q.t0 = W.t0; q.t1 = W.t1; }
+}
+function mhTrimSec(s) { s = Math.round(Math.max(0, +s || 0) * 10) / 10; const m = Math.floor(s / 60 + 1e-9), x = Math.round((s - m * 60) * 10) / 10, xs = (x % 1 ? x.toFixed(1) : String(x)) + '초'; return m ? m + '분 ' + xs : xs; }
+function mhTrimOff(cur, base) { const d = Math.round((cur - base) * 10) / 10; return !d ? '그대로' : mhTrimSec(Math.abs(d)) + (d < 0 ? ' 일찍' : ' 늦게'); }
+function mhTrimNote(x) {
+  const r = x && x.r, o = r && r.tm0; if (!o) return '';
+  const D = MH_TRIM_DEF, out = [], add = Math.max(0, o.t0 - r.t0) + Math.max(0, r.t1 - o.t1);
+  if (add >= D.addMin) {
+    const q = r.rl, ok = !!(q && q.t0 === r.t0 && q.t1 === r.t1 && q.samples), S = ok ? q.samples : (x.F && x.F.samples) || [];
+    const n = S.filter(s => s && ((s.t >= r.t0 && s.t < o.t0) || (s.t > o.t1 && s.t <= r.t1))).length, thin = n < add * D.lowDen;
+    const rb = $('mh-relook'), again = (!rb || !!rb.checked) && !ok;
+    if (again) out.push(thin ? '늘린 부분은 만들 때 공을 다시 찾아요. 못 찾으면 그 부분은 공 꼬리가 없을 수 있어요.' : '늘린 부분은 만들 때 공을 다시 찾아요.');
+    else if (thin) out.push('늘린 부분은 공 꼬리가 없을 수 있어요.');
+  }
+  if (Number.isFinite(o.a) && Number.isFinite(o.b) && (r.t0 > o.a || r.t1 < o.b)) out.push(o.shots != null ? '랠리 길이와 타수는 고친 장면 안의 것만 셌어요.' : '랠리 길이는 고친 장면 안의 것만 셌어요.');
+  return out.join(' ');
+}
+function mhTrimFdur(x) { let d = x && x.F && x.F.dur > 0 && isFinite(x.F.dur) ? +x.F.dur : Infinity; try { const v = $('mh-pv'), u = mhUrls[x.F.fi]; if (v && u && v.src === u && v.duration > 0 && isFinite(v.duration)) d = Math.min(d, v.duration); } catch (e) {} return d; }
+function mhTrimRowNow() {
+  const v = $('mh-pv'), c = $('mh-pvc'); if (!v || !c || !mhEd || !mhEd.rows || v.style.display === 'none' || c.style.display === 'none' || !v.getAttribute('src')) return -1;
+  const s = v.src, R = mhEd.rows;
+  for (let i = 0; i < R.length; i++) { const x = R[i]; if (x && x.F && x.r && mhUrls[x.F.fi] === s && x.r.t0 === mhPvT0 && x.r.t1 === mhPvT1) return i; }
+  return -1;
+}
+function mhTrimCss() {
+  if ($('mh-trim-css')) return; const st = document.createElement('style'); st.id = 'mh-trim-css';
+  st.textContent = [
+    '#mh-trim { flex: 1 0 100%; margin-top: 8px; padding: 8px; border: 1px solid rgba(0,0,0,.12); border-radius: 10px; font-size: 13px; }',
+    'body.dark #mh-trim { border-color: rgba(255,255,255,.16); }',
+    '#mh-trim .mh-trim-g { display: grid; grid-template-columns: auto minmax(0,1fr) minmax(0,1fr) 5.4em; gap: 6px; align-items: center; margin-top: 6px; }',
+    '#mh-trim .mh-trim-g .btn { width: 100%; min-height: 40px; padding: 4px 2px; font-size: 12px; white-space: normal; }',
+    '#mh-trim .mh-trim-o { font-size: 12px; text-align: right; white-space: nowrap; overflow: hidden; font-variant-numeric: tabular-nums; }',
+    '#mh-trim .mh-trim-f { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-top: 8px; }',
+    '#mh-trim .mh-trim-f .btn { flex: 0 0 auto; min-height: 40px; padding: 4px 12px; font-size: 12px; }',
+    '#mh-trim .mh-trim-len { font-variant-numeric: tabular-nums; }',
+    '#mh-trim .mh-trim-n { font-size: 11px; margin-top: 6px; }',
+    '#mh-trim .mh-trim-n:empty { display: none; }',
+    '#mh-ed-list .mh-thumb { display: block; flex: 0 0 64px; width: 64px; height: 36px; border-radius: 4px; overflow: hidden; background: #e5e7eb; cursor: pointer; }',
+    'body.dark #mh-ed-list .mh-thumb { background: #37423a; }',
+    '#mh-ed-list .mh-thumb img { display: block; width: 100%; height: 100%; object-fit: contain; background: #000; }',
+    '#mh-ed-list .mh-trim-mk { font-style: normal; white-space: nowrap; }'
+  ].join('\n');
+  document.head.appendChild(st);
+}
+function mhTrimInit() {
+  if (mhTrimOn) return; mhTrimOn = true; mhTrimCss();
+  const ed = $('mh-ed'), v = $('mh-pv'), fl = $('mh-file');
+  if (ed) ed.addEventListener('click', ev => {
+    const b = ev.target && ev.target.closest ? ev.target.closest('.mh-thumb') : null;
+    if (b) { ev.preventDefault(); const i = +b.getAttribute('data-i'); if (i >= 0) { try { mhEdPlay(i); } catch (e) {} } }
+    const open = !!(b || (ev.target && ev.target.closest && ev.target.closest('[onclick^="mhEdPlay("]'))), k = ++mhTrimTap;
+    setTimeout(() => { if (k === mhTrimTap) { try { mhTrimSync(open); } catch (e) {} } }, 0);
+  });
+  if (v) ['loadedmetadata', 'emptied'].forEach(n => v.addEventListener(n, () => { try { mhTrimSync(false); } catch (e) {} }));
+  if (fl) fl.addEventListener('change', () => setTimeout(() => { try { if (!mhEd) mhTrimDrop(); } catch (e) {} }, 0));
+}
+function mhTrimPanel() {
+  const c = $('mh-pvc'); if (!c) return null;
+  const mk = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+  const btn = (txt, aria, fn) => { const e = mk('button', 'btn small outline', txt); e.type = 'button'; e.setAttribute('aria-label', aria); e.addEventListener('click', fn); return e; };
+  const p = mk('div'); p.id = 'mh-trim'; p.style.display = 'none';
+  const top = mk('div'), no = mk('b'); top.appendChild(no);
+  const g = mk('div', 'mh-trim-g'), o0 = mk('span', 'mh-trim-o'), o1 = mk('span', 'mh-trim-o');
+  g.append(mk('span', '', '시작'), btn('0.5초 일찍', '시작을 0.5초 일찍', () => mhTrimGo(0, -1)), btn('0.5초 늦게', '시작을 0.5초 늦게', () => mhTrimGo(0, 1)), o0,
+    mk('span', '', '끝'), btn('0.5초 일찍', '끝을 0.5초 일찍', () => mhTrimGo(1, -1)), btn('0.5초 늦게', '끝을 0.5초 늦게', () => mhTrimGo(1, 1)), o1);
+  const f = mk('div', 'mh-trim-f'), len = mk('span', 'mh-trim-len'), undo = btn('원래대로', '이 장면을 앱이 처음 자른 대로', () => mhTrimUndo()); undo.disabled = true; f.append(len, undo);
+  const note = mk('div', 'muted mh-trim-n');
+  p.append(top, g, f, note); c.appendChild(p);
+  mhTrimUi = { p, no, g, o0, o1, len, undo, note }; return mhTrimUi;
+}
+function mhTrimHelp(on) {
+  const list = $('mh-ed-list'); if (!list || !list.parentNode) return; let h = $('mh-trim-help');
+  if (!h) { h = document.createElement('div'); h.id = 'mh-trim-help'; h.className = 'muted'; h.style.fontSize = '11px'; h.style.marginTop = '4px'; list.parentNode.insertBefore(h, list); }
+  const s = '[보기]를 누르면 미리 보기 아래에서 그 장면의 시작과 끝을 0.5초씩 고칠 수 있어요. 고친 길이는 위 리포트와 카드, 만들 영상에 들어가요. 고친 것' + (on ? '과 작은 사진은' : '은') + ' 이 폰 메모리에만 있어서 다른 영상을 고르거나 앱을 닫으면 사라져요.' + (on ? ' 작은 사진은 분석하면서 본 그 랠리 가운데쯤 장면이고, 누르면 미리 보기가 열려요.' : '');
+  if (h.textContent !== s) h.textContent = s;
+}
+function mhTrimRows(el) {
+  mhTrimInit();
+  if (el && mhEd && mhEd.rows) {
+    if (mhEd.an === mhAn) mhThumbPrune(mhEd);
+    const on = mhThumbAny(mhEd); mhTrimHelp(on);
+    el.querySelectorAll('input[type=checkbox]').forEach(cb => {
+      const m = /mhEdToggle\((\d+)\)/.exec(cb.getAttribute('onchange') || ''), i = m ? +m[1] : -1, x = i >= 0 ? mhEd.rows[i] : null, lb = cb.closest('label');
+      if (!x || !lb) return;
+      if (on) { const bx = document.createElement('i'); bx.className = 'mh-thumb'; bx.setAttribute('data-i', String(i)); bx.setAttribute('aria-hidden', 'true'); const im = mhThumbImgFor(x); if (im) bx.appendChild(im); lb.insertBefore(bx, lb.querySelector('b')); }
+      if (x.r.tm0) { const sp = lb.querySelector('span'); if (sp) { const mk = document.createElement('i'); mk.className = 'mh-trim-mk'; mk.textContent = ' · 고침'; sp.appendChild(mk); } }
+    });
+  }
+  mhTrimSync(false);
+}
+function mhTrimSync(open) {
+  const i = mhTrimRowNow(); let U = mhTrimUi;
+  if (i < 0) { if (U && U.p.style.display !== 'none') U.p.style.display = 'none'; return; }
+  if (!U) U = mhTrimPanel(); if (!U) return;
+  const x = mhEd.rows[i], r = x.r, o = r.tm0 || r, set = (e, s) => { if (e.textContent !== s) e.textContent = s; };
+  set(U.no, (mhFiles.length > 1 ? (x.F.fi + 1) + '번 영상 · ' : '') + r.no + '번 랠리 앞뒤 고치기');
+  set(U.o0, mhTrimOff(r.t0, o.t0)); set(U.o1, mhTrimOff(r.t1, o.t1));
+  set(U.len, '장면 길이 ' + mhTrimSec(r.t1 - r.t0) + (r.tm0 ? ' · 처음 ' + mhTrimSec(o.t1 - o.t0) : ''));
+  U.undo.disabled = !r.tm0; let n = ''; try { n = mhTrimNote(x); } catch (e) {} set(U.note, n);
+  if (U.p.style.display === 'none') U.p.style.display = '';
+  if (open) mhTrimReveal();
+}
+function mhTrimReveal() {
+  const k = ++mhTrimRevTok; let last = NaN, same = 0, n = 0;
+  const tick = () => {
+    if (k !== mhTrimRevTok) return; const y = window.scrollY; if (y === last) same++; else same = 0; last = y;
+    if (same < 2 && ++n < 16) { setTimeout(tick, 80); return; }
+    const U = mhTrimUi; if (!U || U.p.style.display === 'none' || !U.p.offsetParent) return;
+    const nav = document.querySelector('nav'), nt = nav ? nav.getBoundingClientRect().top : 0, vis = nt > 0 && nt < innerHeight ? nt : innerHeight;
+    const d = U.g.getBoundingClientRect().bottom + 8 - vis; if (d > 0) window.scrollBy(0, d);
+  };
+  setTimeout(tick, 80);
+}
+function mhTrimGo(e, d) {
+  if (mhBusy) { toast(MH_TRIM_BUSY); return; }
+  const i = mhTrimRowNow(); if (i < 0) return; const x = mhEd.rows[i], r = x.r;
+  const q = mhTrimNext(r.t0, r.t1, r.tm0 || r, mhTrimLim(mhEd.rows, i, mhTrimFdur(x)), e, d);
+  if (!q.ok) { toast(MH_TRIM_WHY[q.why] || MH_TRIM_WHY.bad, 2600); return; }
+  mhTrimSet(r, q.t0, q.t1); mhPvT0 = r.t0; mhPvT1 = r.t1; mhTrimRevTok++; mhTrimHold(); mhTrimSeek(e, x);
+}
+function mhTrimUndo() {
+  if (mhBusy) { toast(MH_TRIM_BUSY); return; }
+  const i = mhTrimRowNow(); if (i < 0) return; const R = mhEd.rows, x = R[i], r = x.r, o = r.tm0; if (!o) return;
+  /* 되돌리는 사이 앞·뒤 랠리 장면이 이 장면이 내준 시간으로 들어왔으면 그 끝·시작까지만(겹치면 완성 영상에 같은 초가 두 번 들어감). 값은 늘 지금 값과 처음 값 사이라 다른 한도도 그대로 */
+  const p = R[i - 1], n = R[i + 1], D = MH_TRIM_DEF, w = []; let t0 = o.t0, t1 = o.t1;
+  /* 처음부터 겹쳐 있던 만큼(분석이 낸 장면끼리)은 되돌려도 됨 — 이웃이 처음 자리거나 비켜났으면 처음 값 그대로 */
+  if (p && p.F === x.F) { const q = p.r.tm0 || p.r; t0 = Math.max(o.t0, Math.min(r.t0, p.r.t1 <= q.t1 ? o.t0 : p.r.t1 - Math.max(0, q.t1 - o.t0))); }
+  if (n && n.F === x.F) { const q = n.r.tm0 || n.r; t1 = Math.min(o.t1, Math.max(r.t1, n.r.t0 >= q.t0 ? o.t1 : n.r.t0 + Math.max(0, o.t1 - q.t0))); }
+  if (t0 !== o.t0) w.push(MH_TRIM_WHY.prev); if (t1 !== o.t1) w.push(MH_TRIM_WHY.next);
+  if (t1 - t0 < D.minLen && (t0 !== o.t0) !== (t1 !== o.t1)) { if (t0 === o.t0) t0 = Math.max(r.t0, t1 - D.minLen); else t1 = Math.min(r.t1, t0 + D.minLen); w.push(MH_TRIM_WHY.min); }
+  if (t0 !== r.t0 || t1 !== r.t1) { mhTrimSet(r, t0, t1); mhPvT0 = r.t0; mhPvT1 = r.t1; mhTrimRevTok++; mhTrimHold(); mhTrimSeek(0, x); }
+  if (w.length) toast(w.join(' · '), 2600);
+}
+function mhTrimHold() { mhEdHold.at = performance.now(); const p = mhTrimUi && mhTrimUi.p, at = () => { try { return p.getBoundingClientRect().top; } catch (e) { return 0; } }, y = at(); mhEdRender(); const dd = at() - y; if (dd) window.scrollBy(0, dd); }
+function mhTrimSeek(e, x) {
+  const v = $('mh-pv'); if (!v || !x) return;
+  try { v.currentTime = e === 1 ? Math.max(x.r.t0, x.r.t1 - MH_TRIM_DEF.tail) : x.r.t0; } catch (er) {}
+  try { const p = v.play(); if (p && p.catch) p.catch(() => {}); } catch (er) {}
+  mhTrimStop(v);
+}
+function mhTrimStop(v) {
+  const k = ++mhTrimStopTok; let mine = false; /* mine = 아래 rVFC가 끝에서 멈춤 — 그때는 끝보다 1~2ms 앞에 서도 끝에 붙임(명세 5-2: 멈춘 자리 = 끝 ±0.001초), 사용자가 앞에서 멈춘 것은 그대로 */
+  v.addEventListener('pause', () => { const d = v.currentTime - mhPvT1; if (k === mhTrimStopTok && mhPvT1 && (d > 0.001 || (mine && d < -0.001)) && d < 0.5 && d > -0.5) { try { v.currentTime = mhPvT1; } catch (e) {} } }, { once: true });
+  if (typeof v.requestVideoFrameCallback !== 'function') return;
+  const f = (now, md) => { if (k !== mhTrimStopTok || v.paused) return; const t = md && isFinite(md.mediaTime) ? md.mediaTime : v.currentTime;
+    if (mhPvT1 && t >= mhPvT1 - 0.001) { mine = true; try { v.pause(); } catch (e) {} return; }
+    v.requestVideoFrameCallback(f); };
+  v.requestVideoFrameCallback(f);
+}
+function mhTrimDrop() {
+  const el = $('mh-ed-list'); if (el) el.querySelectorAll('.mh-thumb, .mh-trim-mk').forEach(n => n.remove());
+  mhThumbImg = new WeakMap(); if (mhTrimUi) mhTrimUi.p.style.display = 'none';
+}
+function mhTrimThumb(v, pool, A, t, vw, vh) {
+  const fi = v ? mhUrls.indexOf(v.src) : -1, f = fi >= 0 ? mhFiles[fi] : null; if (!f || typeof f !== 'object' || !pool) return;
+  let th = mhThumbOf.get(pool);
+  if (!th) { const s = MH_THUMB_DEF.long / Math.max(vw, vh, 1); th = { t: [], d: [], next: 0, off: vw > 0 && vh > 0 ? '' : 'size', slow: 0, w: Math.max(8, Math.round(vw * s)), h: Math.max(8, Math.round(vh * s)), pr: null }; mhThumbOf.set(pool, th); mhThumbMap.set(f, th); }
+  if (th.off || !(t >= th.next)) return;
+  if (mhThumbTotal() >= MH_THUMB_DEF.maxAll) { th.off = 'cap'; return; }
+  const t0 = performance.now(), drop = k => { th.off = k; th.t = []; th.d = []; }; /* 꺼지면 그 파일의 사진을 모두 버림 — 앞쪽 몇 줄만 사진이 있고 나머지는 빈 상자로 남지 않게(명세 §9 '꺼지면 줄에 상자가 없음') */
+  try {
+    const c = mhThumbCv || (mhThumbCv = document.createElement('canvas')); if (c.width !== th.w) c.width = th.w; if (c.height !== th.h) c.height = th.h;
+    const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, th.w, th.h);
+    if (A && A.P && A.slots) { const P = A.P; for (let i = 0; i < A.n; i++) { const sl = A.slots[i]; g.drawImage(sl.cv[2], P.dx, P.dy, P.dw, P.dh, 0, sl.y0 * th.h / P.vh, th.w, P.th * th.h / P.vh); } }
+    else { const p = pool[2]; g.drawImage(p, 0, 0, p.width, p.height, 0, 0, th.w, th.h); }
+    const d = c.toDataURL('image/jpeg', MH_THUMB_DEF.q);
+    if (typeof d !== 'string' || d.indexOf('data:image/jpeg') !== 0) { drop('fmt'); return; }
+    th.t.push(t); th.d.push(d); th.next = (Math.floor(t / MH_THUMB_DEF.step) + 1) * MH_THUMB_DEF.step;
+  } catch (e) { drop('err'); return; }
+  if (performance.now() - t0 > MH_THUMB_DEF.slowMs && ++th.slow >= MH_THUMB_DEF.slowN) drop('slow');
+}
+function mhThumbTotal() { let n = 0; for (const f of mhFiles) { const q = f && typeof f === 'object' ? mhThumbMap.get(f) : null; if (q) n += q.t.length; } return n; }
+function mhThumbAt(th, mid, lo, hi) {
+  const T = th && th.t; if (!T || !T.length) return null; let L = 0, H = T.length - 1;
+  while (L < H) { const m = (L + H) >> 1; if (T[m] < mid) L = m + 1; else H = m; }
+  let best = -1, bd = Infinity; for (const j of [L - 1, L]) if (j >= 0 && j < T.length && T[j] >= lo && T[j] <= hi && Math.abs(T[j] - mid) < bd) { bd = Math.abs(T[j] - mid); best = j; }
+  return best < 0 ? null : th.d[best];
+}
+function mhThumbFor(x) {
+  const r = x && x.r, f = x && x.F ? mhFiles[x.F.fi] : null, th = f && typeof f === 'object' ? mhThumbMap.get(f) : null; if (!r || !th) return null;
+  const o = r.tm0 || r, a = Math.max(o.a, r.t0), b = Math.min(o.b, r.t1);
+  return mhThumbAt(th, Number.isFinite(a) && Number.isFinite(b) && b > a ? (a + b) / 2 : (r.t0 + r.t1) / 2, r.t0, r.t1);
+}
+function mhThumbAny(ed) { return !!(ed && ed.rows && ed.rows.some(x => { const f = x && x.F ? mhFiles[x.F.fi] : null, th = f && typeof f === 'object' ? mhThumbMap.get(f) : null; return !!(th && th.t.length); })); }
+function mhThumbImgFor(x) { const d = mhThumbFor(x); if (!d) return null; let c = mhThumbImg.get(x.r); if (!c || c.d !== d) { const im = new Image(); im.alt = ''; im.decoding = 'async'; im.src = d; c = { d, im }; mhThumbImg.set(x.r, c); } return c.im; }
+function mhThumbPrune(ed) {
+  try {
+    const K = MH_THUMB_DEF.keep, by = new Map();
+    ed.rows.forEach(x => { const f = x && x.F && x.r ? mhFiles[x.F.fi] : null; if (f && typeof f === 'object') { if (!by.has(f)) by.set(f, []); by.get(f).push([x.r.t0 - K, x.r.t1 + K]); } });
+    by.forEach((iv, f) => {
+      const th = mhThumbMap.get(f); if (!th || th.pr === ed) return; th.pr = ed; if (!th.t.length) return;
+      iv.sort((p, q) => p[0] - q[0]); const t = [], d = []; let j = 0;
+      for (let i = 0; i < th.t.length; i++) { const x = th.t[i]; while (j < iv.length && iv[j][1] < x) j++; let k = j, hit = false; while (k < iv.length && iv[k][0] <= x) { if (iv[k][1] >= x) { hit = true; break; } k++; } if (hit) { t.push(x); d.push(th.d[i]); } }
+      th.t = t; th.d = d;
+    });
+  } catch (e) {}
+}
+// ===== 랠리 앞뒤 고치기·작은 사진 끝 (v192t) =====
 // ── v1.42 앱으로 찍기 ──
 let mhRec = null, mhRecOld = [], mhRecCur = null;
 function mhRdb() { return new Promise((res, rej) => { const q = indexedDB.open('tm-mhrec', 1); q.onupgradeneeded = () => { const d = q.result; if (!d.objectStoreNames.contains('chunks')) d.createObjectStore('chunks', { keyPath: ['sess', 'i'] }); if (!d.objectStoreNames.contains('sess')) d.createObjectStore('sess', { keyPath: 'sess' }); }; q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); }
@@ -12118,6 +13242,7 @@ function mhScan(v, dur, band, onProg) { // 소리 없이 배속 재생하며 연
         try { if (A) { mhAspGrab(A, v, k); aspBad = 0; } else pool[k].getContext('2d').drawImage(v, 0, 0, W, Hh); ts[k] = t; k++; } catch (e) { k = 0; if (A && ++aspBad >= 3) A = mhAspOff(A, e); /* v1.83: 조각 그리기가 잇달아 3번 실패 → 이 영상은 예전처럼 통째로 */ }
         if (k === 3) {
           k = 0; busy = true; mhInf++; /* v1.83 */ tri++; const tt = ts.slice();
+          try { mhTrimThumb(v, pool, A, tt[2], vw, vh); } catch (e) {} /* v192t */
           const A1 = A; /* v1.83 */ (A1 ? mhAspRun(A1, aiModelThr()) : WASB.detectFrames(pool, vw, vh, { all: true, topk: 3, thr: aiModelThr() })).then(res => { const s = mhPickBall(res, tt, vw, band); if (s) samples.push(s); if (A1) mhAspPrev(A1, s); else mhPrevDraw(pool[2], s, vw, vh); })
             .catch(e => { if (++errs <= 3) console.warn('mh detect', e); }).finally(() => { busy = false; mhInf--; /* v1.83 */ });
         }
@@ -14015,7 +15140,7 @@ function aiNearLineNote(vd, cy) { /* v1.88: 판독 카드의 '라인 근처는 �
 }
 function aiFinish(t0, t1, anchor) { // v1.55 anchor = 챌린지에서 캠이 잰 바운스 시각(그 밖엔 없음 = 예전처럼 가장 낮은 점)
   aiFinish._last = [t0, t1, anchor]; // v1.58 판정 기준을 바꾸면 다시 판정
-  aiCardInfo = null; // v1.14
+  aiCardInfo = null; wcFinN++; // v1.14 · v1.91
   const res = $('ai-result');
   if (aiTraj.length < 4) {
     aiStatus('공을 못 찾았어요 (' + aiTraj.length + '회) — 이럴 땐 0.25× 슬로우와 ◀▶ 프레임 버튼으로 직접 보는 게 제일 정확해요. 다시 시도하려면 공이 크게 보이는 순간에 멈추고 눌러주세요.');
@@ -15907,6 +17032,7 @@ function ccMakeChan(code) { // v1.57: 캠 채널 만들기 + 처리기(예전 cc
   chan.on('broadcast', { event: 'rtc' }, p => ccRtcHandle(p.payload)); // PC로 영상 전송 신호 (v0.96)
   chan.on('broadcast', { event: 'ping' }, p => { const q = (p && p.payload) || {}; try { chan.send({ type: 'broadcast', event: 'pong', payload: { id: String(q.id || '').slice(0, 20), t0: Number(q.t0) || 0, tc: Date.now() } }); } catch (e) {} }); // v1.27 두 캠 시간 맞춤
   chan.on('broadcast', { event: 'dual' }, p => clDualSet(p && p.payload)); // v1.27 두 캠 짝
+  chan.on('broadcast', { event: 'wc' }, p => wcCamSet(p && p.payload)); /* v1.91 */
   return chan;
 }
 function ccNetUi(gen) { // v1.57: 중계 상태를 캠 화면에
@@ -15944,6 +17070,7 @@ function ccJoinWhy(err) { // v1.57c: 중계가 안 붙은 이유를 한국어로
   return m.slice(0, 40);
 }
 function ccLoginLost() { // v1.57c: 이 폰의 로그인이 사라졌는데(다른 기기에서 로그아웃·계정 정리·갱신 실패) 이 폰에서 끈 건 아님 — 녹화는 계속, 중계·서버 일만 멈춤
+  try { wcCamDrop('login'); } catch (e) {} /* v1.91 */
   if (!ccChan || ccSendMode) return;
   const gen = ccSessGen;
   if (!ccOffline()) { const c = ccChan; ccChan = CC_NOCHAN; rtDropChan(c); }
@@ -16165,7 +17292,7 @@ function ccCutReq(p) { // v1.56: 채널로 온 ✂️·챌린지 요청 빈도 �
   while (q.length && now - q[0] > 600000) q.shift();
   if ((q.length && now - q[q.length - 1] < 1000) || q.length >= 40) {
     try { ccLog('cut-limit', q.length + '번/10분'); } catch (e) {}
-    if (ccChan) { try { ccChan.send({ type: 'broadcast', event: 'camclip', payload: { err: '요청이 너무 잦아요 — 잠시 뒤 다시 눌러 주세요', limited: true, ch: !!(p && p.challenge) } }); } catch (e) {} }
+    if (ccChan) { try { ccChan.send({ type: 'broadcast', event: 'camclip', payload: { err: '요청이 너무 잦아요 — 잠시 뒤 다시 눌러 주세요', limited: true, ch: !!(p && p.challenge), q: ccCutQ(p) } }); } catch (e) {} }
     return;
   }
   q.push(now); return ccOnCut(p);
@@ -16173,6 +17300,7 @@ function ccCutReq(p) { // v1.56: 채널로 온 ✂️·챌린지 요청 빈도 �
 const CC_CUT_MIN = 2000, CC_CUT_WAIT = 25000, CC_CUT_LAG = 4000; /* cut190(12/7): 잘라 올 영상이 그 순간의 창을 적어도 이만큼(ms) 덮어야 보냄(1초 안팎 클립을 '성공'으로 보내지 않음) · 자르기 요청이 캠의 저장·카메라 다시 열기가 끝나길 기다리는 한도(ms) · 기다린 뒤에도 받은 때 뒤로는 이만큼(ms)까지만 담음 */
 const CC_CUT_TS = 1000, CC_CUT_TAGE = 10000; /* cut190b(12/7): 조각이 노리는 순간(T)을 담는지 볼 때 시작 쪽 여유(ms) — cut190c: 시작을 추정으로만 알 때만 씀(첫 덩이가 늦어 '첫 덩이 − 1초'로 잡은 지금 녹화, 이 함수가 끊지 않은 바로 앞 조각). 녹화기를 켠 때를 정확히 알면 여유 없음, 끝 쪽도 여유 없음 · 자동 클립이 쓰는 아슬아슬 바운스(clLast)의 나이 한도(ms) */
 const CC_CUT_K = Symbol('ccCut'); /* cut190: 캠이 요청을 받은 때·저절로 자른 클립인지·캠 세션 — 채널로 온 글(JSON)은 이 칸을 만들 수 없어 본폰이 보낸 값으로 바뀌지 않음 */
+function ccCutQ(p) { const v = p && typeof p === 'object' ? p.q : null; return typeof v === 'string' && /^[a-z0-9]{8}$/.test(v) ? v : ''; } /* q191: 본폰이 붙인 요청 번호(소문자·숫자 8글자)만 — 그 밖의 값·번호 없는 요청·자동 클립은 빈 글자. 답마다 그대로 돌려보냄 */
 let ccCutLast = null, ccCutUpN = 0, ccCutAt = 0, ccCutSeg = null; /* cut190: 마지막으로 올린(올리는 중인) 자르기·자동 클립 {hdr 그 녹화의 머리 덩이, beg 클립 영상의 시작(cut190c), end 끝 덩이 시각, at0 그 요청을 받은 때, g 캠 세션(cut190c), path, at, st 0 올리는 중·1 됨·-1 실패} · 올리는 중인 클립 수 · 마지막 클립 이름 시각(올리기가 겹쳐도 같은 이름이 되지 않게) · cut190c: 이 함수가 마지막으로 끊은 조각 {hdr 머리 덩이, s 그 녹화의 시작} — 그 조각이 바로 앞 조각이 되면 시작을 앎 */
 function ccCutKey(auto) { /* cut190b: 받은 때(at0)와 노리는 순간(T) — 자동 클립은 그 아슬아슬 바운스 시각(clLast, 10초 안), 아니면 받은 때 3초 전(바운스 기록 없는 챌린지가 쓰는 추정과 같음). tb = T가 실제 바운스 시각 */
   const n = Date.now(); let T = n - CC_CH_FALLBACK_SEEK * 1000, tb = false;
@@ -16201,8 +17329,8 @@ function ccCutState() { /* cut190: 이력용 숫자 — 녹화 몇 초째·덩�
   } catch (e) { return ''; }
 }
 async function ccOnCut(p) { // 뷰어의 ✂️ — 직전 ~20초를 잘라 업로드 (전체 구간은 폰에 저장됨). v1.14: p.challenge면 마지막 바운스 앞뒤만
-  if (ccTrialOn && ccChan) { ccChan.send({ type: 'broadcast', event: 'camclip', payload: { err: '캠이 초당 장수 시험 중이에요 (1분)' } }); return; } // v1.48b
-  if (!p || !p[CC_CUT_K]) p = Object.assign({}, p || {}, { [CC_CUT_K]: ccCutKey(!p) }); /* cut190: 받은 때로 고정 — 기다리거나 다시 시도해도 그 순간을 자름(p 없이 부른 것 = 라이브 판정의 자동 클립) */
+  if (ccTrialOn && ccChan) { ccChan.send({ type: 'broadcast', event: 'camclip', payload: { err: '캠이 초당 장수 시험 중이에요 (1분)', q: ccCutQ(p) } }); return; } // v1.48b
+  if (!p || !p[CC_CUT_K]) p = Object.assign({}, p || {}, { [CC_CUT_K]: Object.assign(ccCutKey(!p), { q: ccCutQ(p) }) }); /* cut190: 받은 때로 고정 — 기다리거나 다시 시도해도 그 순간을 자름(p 없이 부른 것 = 라이브 판정의 자동 클립) */
   const K = p[CC_CUT_K];
   if (K.g !== ccSessGen) { try { ccLog('cut-stale', (p.challenge ? '챌린지' : K.auto ? '자동 클립' : '자르기') + ' — 기다리는 사이 클럽캠을 껐다 켬'); } catch (e) {} return; } /* cut190: 새로 켠 캠의 본폰에 옛 요청의 답을 보내지 않음 */
   if (p && p.challenge && !p._pin && clFillBusy && (p._fw | 0) < 25) { setTimeout(() => ccOnCut(Object.assign({}, p, { _fw: (p._fw | 0) + 1 })), 100); return; } /* v1.69b 착지 다시 보기 중(최대 2.5초 기다림)이면 그 콜이 나가 clLast·clServeB가 이번 바운스가 된 뒤에 고정 — 다시 보기는 라인 가까운 바운스(챌린지가 몰리는 바운스)에서만 돌아 앞 바운스·앞 포인트 서브를 판독했음 */
@@ -16212,7 +17340,7 @@ async function ccOnCut(p) { // 뷰어의 ✂️ — 직전 ~20초를 잘라 업�
   if (cutWait && !p.challenge && !K.auto && ccStream && ccChan && !ccOffline() && Date.now() - K.at0 < CC_CUT_WAIT) { setTimeout(() => ccOnCut(p), 500); return; } /* cut190: 본폰이 누른 자르기도 말없이 버리지 않고 기다림(같은 순간을 자름) */
   if (cutWait && ccStream && ccChan && !ccOffline()) { /* cut190: 기다려도 바쁨 — 본폰에 까닭을 보냄(저절로 자르는 클립은 이력만) */
     try { ccLog('cut-busy', (K.auto ? '자동 클립 건너뜀' : (p.challenge ? '챌린지' : '자르기') + ' ' + Math.round((Date.now() - K.at0) / 1000) + '초 기다림') + ' · ' + ccCutState()); } catch (e) {}
-    if (!K.auto) { try { ccChan.send({ type: 'broadcast', event: 'camclip', payload: { err: CC_CUT_WHY.busy, why: 'busy', busy: true, ch: !!p.challenge } }); } catch (e) {} }
+    if (!K.auto) { try { ccChan.send({ type: 'broadcast', event: 'camclip', payload: { err: CC_CUT_WHY.busy, why: 'busy', busy: true, ch: !!p.challenge, q: K.q } }); } catch (e) {} }
     return;
   }
   if (cutWait || !ccStream || !ccChan || ccOffline()) return; // v1.57: 중계가 없으면 올릴 수 없음(자동 클립 포함 — 녹화 조각을 일찍 닫지 않게)
@@ -16299,7 +17427,7 @@ async function ccOnCut(p) { // 뷰어의 ✂️ — 직전 ~20초를 잘라 업�
       if (wasUp) await dup.w;
       if (dup.st === 1) {
         try { ccLog('cut-dup', (K.auto ? '자동 클립' : '자르기') + ' — ' + (wasUp ? '올리던 앞 클립의 답이 이 요청의 답' : '앞 클립을 다시 알림') + ' · ' + st0); } catch (x) {}
-        if (!wasUp && !K.auto && ccChan) ccChan.send({ type: 'broadcast', event: 'camclip', payload: { path: dup.path, at: dup.at, dup: true } });
+        if (!wasUp && !K.auto && ccChan) ccChan.send({ type: 'broadcast', event: 'camclip', payload: { path: dup.path, at: dup.at, dup: true, q: K.q } });
         ccStatus('방금 보낸 클립과 같은 장면이에요 — 녹화+중계 계속');
         return;
       } /* 앞 클립을 못 올렸으면 이 요청이 올림 */
@@ -16315,7 +17443,7 @@ async function ccOnCut(p) { // 뷰어의 ✂️ — 직전 ~20초를 잘라 업�
     ccCutUpN--;
     if (up) { up.st = upErr ? -1 : 1; up.r(); }
     if (upErr) throw upErr;
-    const pay = { path, at };
+    const pay = { path, at, q: K.q };
     if (ch) { // v1.58b 서브 챌린지만 서비스 박스로(듀스/애드는 서브 때 값), 보통 챌린지는 코트 라인(캠이 서브라고 본 바운스면 힌트만)
       const sideSrc = sb || (b && p._bServe ? b : null); // v1.58c 보통 챌린지 힌트도 그 서브 때 쪽
       pay.serve = wantServe; pay.serveB = !!sb; pay.serveHow = sb ? sb.how : null; pay.side = sideSrc && (sideSrc.side === 'deuce' || sideSrc.side === 'ad') ? sideSrc.side : null; pay.sideSet = !!(sideSrc && sideSrc.sideSet); pay.sideFeet = sideSrc && (sideSrc.sideFeet === 'deuce' || sideSrc.sideFeet === 'ad') ? sideSrc.sideFeet : null; pay.srvSeen = sb && typeof sb.srv === 'boolean' ? sb.srv : null; /* v1.75 서버 발 위치 쪽(점수판 쪽이 아님)·서버 자리 확인 */
@@ -16328,7 +17456,7 @@ async function ccOnCut(p) { // 뷰어의 ✂️ — 직전 ~20초를 잘라 업�
   } catch (e) {
     const cw = e && e.cutWhy; /* cut190 */
     if (cw) { try { ccLog('cut-fail', cw + ' · ' + (ch ? '챌린지' : K.auto ? '자동 클립' : '자르기') + ' · ' + e.cutInfo); } catch (x) {} }
-    if (ccChan && !(cw && K.auto)) ccChan.send({ type: 'broadcast', event: 'camclip', payload: cw ? { err: e.message, why: cw, ch } : { err: tmClipErr(e) || '업로드 실패' } }); /* cut190: 잘라 올 영상이 없는 까닭(why) — 저절로 자른 클립이면 본폰에 알리지 않고 이력만 */
+    if (ccChan && !(cw && K.auto)) ccChan.send({ type: 'broadcast', event: 'camclip', payload: cw ? { err: e.message, why: cw, ch, q: K.q } : { err: tmClipErr(e) || '업로드 실패', q: K.q } }); /* cut190: 잘라 올 영상이 없는 까닭(why) — 저절로 자른 클립이면 본폰에 알리지 않고 이력만 */
     ccStatus('클립 처리 실패: ' + tmClipErr(e) + (tmClipRefused(e) ? ' (캠 녹화는 이 폰에 그대로 저장돼요)' : '')); /* v1.88 */
   }
 }
@@ -16503,6 +17631,7 @@ function ccFrame() { // 라이브 썸네일 1장 broadcast (작은 JPEG)
   ccChan.send({ type: 'broadcast', event: 'frame', payload: { d, at: Date.now() } });
 }
 async function ccStop(silent) {
+  try { wcCamDrop('stop'); } catch (e) {} /* v1.91 */
   ccSessGen++; if (ccJoinChan) { rtDropChan(ccJoinChan); ccJoinChan = null; } if (ccJoinWakeFn) { const w = ccJoinWakeFn; ccJoinWakeFn = null; w(); } // v1.57: 이 세션의 중계 다시 연결도 멈춤(잠든 반복은 깨워서 끝냄)
   ccRetryCancel(); if (ccReloadT && !silent) { clearTimeout(ccReloadT); ccReloadT = null; } ccReacqFail = 0; ccHardReopenTried = false; ccRetryLensFree = false; // v1.51c·e
   if (!silent) { try { sessionStorage.removeItem('tm-cc-running'); sessionStorage.removeItem('tm-cc-running-uid'); sessionStorage.removeItem('tm-cc-fpsprobe'); sessionStorage.removeItem('tm-cc-darksaid'); } catch (e) {} ccLandscapeUnlock(); } ccSpaceStopped = false; ccSaveFailN = 0; // v1.36 끄면 공간 멈춤 해제(다시 켤 때 검사) // v1.29: 사용자가 끈 것 — 자동 재시작 안 함 · v1.30 가로 고정 풀기
@@ -16982,12 +18111,14 @@ async function cvWatch() {
   chan.on('broadcast', { event: 'call' }, p => cvCall(p.payload)); // 🤖 라이브 판정 피드
   chan.on('broadcast', { event: 'pong' }, p => cvPong('A', p && p.payload)); // v1.27
   chan.on('broadcast', { event: 'orientlost' }, p => cvOrientLost(p.payload, 'A')); // v1.49c
+  chan.on('broadcast', { event: 'wcok' }, p => wcAck(p && p.payload, 'A')); /* v1.91 */
   chan.on('broadcast', { event: 'camdown' }, p => cvCamDown(p.payload, 'A')); chan.on('broadcast', { event: 'camup' }, p => cvCamUp(p.payload, 'A')); // v1.16
   chan.on('broadcast', { event: 'rtc' }, p => cvPullRtc(p.payload)); // 📥 PC로 받기 응답 (v0.96)
   try {
     await rtJoin(chan); // v1.56
   } catch (e) { rtDropChan(chan); toast(await cvDenyMsg(code, e, '')); return; } // v1.56
   cvChan = chan; cvCode = code;
+  try { wcConnHook('A'); } catch (e) {} /* v1.91 */
   try { localStorage.setItem('tm-cvcode', code); } catch (e) {}
   cvLastFrame = Date.now(); cvHelloN = 0;
   if (cvTimer) clearInterval(cvTimer);
@@ -17016,11 +18147,13 @@ async function cvWatchB() { // 반대편 캠(B) 추가 시청 (v0.65)
   chan.on('broadcast', { event: 'call' }, p => cvCall(p.payload, 'B'));
   chan.on('broadcast', { event: 'pong' }, p => cvPong('B', p && p.payload)); // v1.27
   chan.on('broadcast', { event: 'orientlost' }, p => cvOrientLost(p.payload, 'B')); // v1.49c
+  chan.on('broadcast', { event: 'wcok' }, p => wcAck(p && p.payload, 'B')); /* v1.91 */
   chan.on('broadcast', { event: 'camdown' }, p => cvCamDown(p.payload, 'B')); chan.on('broadcast', { event: 'camup' }, p => cvCamUp(p.payload, 'B')); // v1.16
   try {
     await rtJoin(chan); // v1.56
   } catch (e) { rtDropChan(chan); toast(await cvDenyMsg(code, e, 'B ')); return; } // v1.56
   cvChanB = chan; cvCodeB = code;
+  try { wcConnHook('B'); } catch (e) {} /* v1.91 */
   try { localStorage.setItem('tm-cvcode2', code); } catch (e) {}
   cvLastFrameB = Date.now(); cvHelloNB = 0;
   if (cvTimerB) clearInterval(cvTimerB);
@@ -17037,10 +18170,12 @@ function cvFrameB(p) {
   const img = $('cc-live2'); if (img) img.src = p.d;
 }
 async function cvStopB(silent) {
+  try { wcStopB(); } catch (e) {} /* v1.91 */
   cvGenB++; // v1.54c
   cvSyncStop(); // v1.27
   if (!silent) cvChErr('B'); // v1.54: 사용자가 B만 끊을 때 — B 챌린지 클립을 기다리던 중이면 다시 판단 (cvStop·cvWatchB 다시 연결은 제외)
   if (cvChanB) { try { await cvChanB.unsubscribe(); } catch (e) {} cvChanB = null; }
+  try { wcRender(); } catch (e) {} /* v1.91 B를 놓은 뒤 본폰 글을 바로 고침 */
   if (cvTimerB) { clearInterval(cvTimerB); cvTimerB = null; }
   cvCodeB = null;
   const w = $('cc-live-b-wrap'); if (w) w.style.display = 'none';
@@ -18006,6 +19141,7 @@ function clEmitCall(c) { /* v1.69 clDetect의 콜 내기 부분을 떼어 냄 �
   clDraw();
   clStatus((auto ? (auto === 'OUT' ? '📣 아웃! ' : '📣 폴트! ') : '') + (vd ? (svNet ? '🔴 서브 네트 (네트 근처 ' + netCm + 'cm)' : svNear ? '🟡 네트 근처 ' + netCm + 'cm (확인 필요)' /* v1.74c */ : (vd.call === 'IN' ? '🟢 IN' : '🔴 OUT') + (vd.close ? ' (아슬아슬 ' : ' (') + vd.distCm + 'cm)') : held ? '바운스 감지 (보정 확인 필요 — 판정 쉬는 중)' : '🟡 바운스 감지 (보정 없음)') + (isServe && !svNet ? ' · 서브' : '') + (c.src === 'fill' ? ' · 착지 다시 봄' : '') + (autoHold ? ' · 자동 콜 보류(라인 ' + (lk.why === 'moved' || lk.why === 'far' ? '어긋남' : '안 보임') + ')' : '') + (svNet || svNear ? '' : clShotText(shot)) /* v1.74c 네트(근처) 공은 구질·속도·코스·깊이 없음 */ + ' · 누적 ' + clNCalls + '회');
   if (ccChan) ccChan.send({ type: 'broadcast', event: 'call', payload: { at, call: vd ? vd.call : null, distCm: vd ? vd.distCm : null, close: !!(vd && vd.close), singles: !!(vd && vd.singles), x: px / v.videoWidth, y: py / v.videoHeight, n: clNCalls, auto, serve: isServe, sideFeet: isServe && !sideSc && svSide ? svSide : null /* v1.75 발 위치로 정한 쪽(기록·시험용 — 뷰어는 모르는 칸 무시) */, net: svNet, nz: svNear, netCm: svNet || svNear ? netCm : null, nzw: svNear ? (netSeen === true ? 'stay' : netSeen === false ? 'far' : 'short') : null /* v1.74d 네트 근처의 관문 결과(stay = v1.74c였으면 빨간 서브 네트 · far 멀어짐 · short 자취 모자람) — 기록·시험용 */, trail, bi: trail.findIndex(q => q[0] === trailN[bi][0] && q[1] === trailN[bi][1]), spin: svNet || svNear ? null : shot.spin, kmh: svNet || svNear ? null : shot.kmh, course: svNet || svNear ? null : shot.course, depth: svNet || svNear ? null : shot.depth, /* v1.74c nz = 네트 근처(확인 필요)·netCm = 네트에서 cm·네트(근처) 공은 샷 정보 없음 — 옛 뷰어는 모르는 칸을 무시 */ cy: mC ? Math.round(mC[1] * 100) / 100 : null, cx: mC ? Math.round(mC[0] * 100) / 100 : null, bounceAt: clLast.bounceAt, near: mC ? mC[1] >= AI_COURT_L / 2 : null, dual: clDualOn(), hold: held ? 'cal' : null, src: c.src, fw: c.why || null, lat: Math.round((performance.now() / 1000 - c.t) * 100) / 100, cmpp: cmpp ? Math.round(cmpp * 100) / 100 : null, cmpm: cmpm ? Math.round(cmpm * 100) / 100 : null, lk: lk ? { ok: !!lk.ok, s: lk.px != null ? Math.round(lk.s * 1000) / 10 : null, n: lk.n, c: lk.c, w: lk.why || null } : null, ahold: autoHold || null } }); /* v1.69b lk(라인 확인: s cm = 진짜 라인이 보정보다 바깥쪽으로)·ahold(보류한 자동 콜) 추가만 */ /* v1.69 src(착지: fill 다시 봄 | sparse 성긴 표본 | diff 프레임 차분)·fw(다시 보기 실패 이유)·lat(착지 → 콜 초)·cmpp 추가만 — 뷰어는 모르는 칸을 무시 */ /* v1.67 hold */ // v1.27 cx·bounceAt·near
+  try { if (wcCam) wcCamCall({ vd, mC, isServe, svSide, svNear, auto, autoHold, bounceAt, src: c.src, cmpm }); } catch (e) {} /* v1.91 */
   clSampleUpload(pts, bi, tw, th, v, vd, shot, mC); // 🧪 학습 샘플 (비동기, 실패해도 판정엔 영향 없음)
   if (clAutoCut && vd && vd.close && at - clLastAutoCut > CL_AUTOCUT_GAP) {
     clLastAutoCut = at;
@@ -18200,7 +19336,7 @@ function cvCamUp(p, slot) {
 // 문은 chbGate() 하나: 로그인한 계정 && 스토어 앱이 아님 && (CHB_OPEN || 운영자 걸쇠 chb.adm). 닫혀 있으면 모으지도 읽지도 쓰지도 않고 상자와 단추를 숨김.
 // 호스트 쪽은 줄 넣기만 — 표시가 붙은 줄 열(try 줄 아홉: SPEC 2.3의 H1~H8 + 12/8 시험자가 cvChGiveUp에 더한 H9 · 12/9 4차 H10: aiFinish의 `if (say) aiSay(say);` 바로 앞에서 chbHush()가 참이면 말하지 않는 줄 하나)과 마크업 두 줄. 이 덩이는 v1.91 워치 카드 쪽 이름을 하나도 쓰지 않음(v1.90b 바탕에도 글자까지 같은 덩이가 들어감).
 // 저장: localStorage 'tm-chbox:' + uid = { v: 1, items: [...] } 최신 먼저, 100개·한 줄 4096자. IndexedDB·OPFS·캐시·서버 표·storage.remove()는 쓰지 않음.
-const CHB_OPEN = false; /* true only together with 처리방침 1.2 (stage 4) */
+const CHB_OPEN = false; /* true only together with 처리방침 1.3 (stage 4) */
 const CHB_CAP = 100, CHB_ITEM_MAX = 4096, CHB_CACHE_N = 6, CHB_CACHE_MB = 60, CHB_P_MAX = 2560, CHB_INFO_MAX = 1228, CHB_KEY = 'tm-chbox:', CHB_LATE_S = 600; /* '기다리는 중' 창은 CV_CH_BUSYMAX(180초) — chbOpenItem이 클립을 받는 창과 같게(12/8 2차 고침 C5) · CHB_LATE_S: 그 창이 지나 온 클립을 '늦게 왔거나 다른 폰에서 누른 챌린지 영상'(12/9 리뷰 1차 P1-4 — 처음 글은 '늦게 도착한 챌린지 영상')으로 볼 누름의 나이(12/8 3차 S-2) */
 const CHB_PKEYS = ['path', 'at', 'challenge', 'fromEnd', 'call', 'distCm', 'close', 'guess', 'serve', 'side', 'sideSet', 'sideFeet', 'serveB', 'serveHow', 'serveAlt', 'serveAgo', 'serveHint', 'cal', 'calHold'];
 const CHB_S = {
@@ -18242,6 +19378,7 @@ let chbGhosts = []; /* 12/9 5차 리뷰 1차 R5P1-2: 캠을 아직 기다리던 
 // ── 문 ──
 function chbUid() { try { return (TMAuth.isLoggedIn && TMAuth.session && TMAuth.session.user && TMAuth.session.user.id) || ''; } catch (e) { return ''; } }
 function chbAdm(u, d) { if (d === true && u) chb.adm = u; else if (d === false && chb.adm === u) chb.adm = ''; chbSync(); }
+let chbQNext = null; /* 12/10 round 6 q191: 이 폰이 방금 챌린지 요청에 붙인 번호 — Q1 줄(chbQ)이 적고 같은 누름의 H1 줄(chbAsk)이 바로 가져감 */
 function chbGate() { try { const u = chbUid(); return !!u && !tmStoreOn() && (CHB_OPEN || chb.adm === u); } catch (e) { return false; } }
 function chbOn() { try { if (!chbGate()) return false; const u = chbUid(); if (chb.uid !== u) chbSync(); return chb.uid === u; } catch (e) { return false; } }
 function chbSync() {
@@ -18479,6 +19616,7 @@ function chbItemIn(x) {
   if (x.st === 'fail' && ['send', 'cam', 'dl', 'ai'].indexOf(x.why) < 0) return null;
   const it = { id: x.id, t: x.t, day: typeof x.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x.day) ? x.day : chbDayOf(x.t), src: x.src, serve: x.serve === 1 ? 1 : 0, side: typeof x.side === 'string' && x.side.length <= 8 ? x.side : null, slots: [], dual: x.dual === 1 ? 1 : 0, st: x.st, errs: {}, clips: [] };
   if (x.st === 'fail') it.why = x.why;
+  if (typeof x.q === 'string' && /^[a-z0-9]{8}$/.test(x.q)) it.q = x.q; /* q191: 그 누름의 요청 번호(맞는 꼴만 — 그 밖의 값·이 고침 전에 저장된 줄은 번호 없음) */
   if (Array.isArray(x.slots)) for (const k of ['A', 'B']) if (x.slots.indexOf(k) >= 0) it.slots.push(k);
   if (x.errs && typeof x.errs === 'object' && !Array.isArray(x.errs)) {
     for (const k of ['A', 'B']) {
@@ -18517,6 +19655,7 @@ function chbLoad(u) {
 function chbOut(it) {
   const o = { id: it.id, t: it.t, day: it.day, src: it.src, serve: it.serve ? 1 : 0, side: it.side == null ? null : it.side, slots: it.slots.slice(0, 2), dual: it.dual ? 1 : 0, st: it.st };
   if (it.st === 'fail') o.why = it.why;
+  if (it.q) o.q = it.q; /* q191: 번호가 있는 줄만 — 번호 없는 줄은 이 고침 전과 같은 꼴로 저장 */
   o.errs = {};
   for (const k of ['A', 'B']) { const e = it.errs && it.errs[k]; if (e) o.errs[k] = { txt: e.txt, why: e.why, busy: !!e.busy, limited: !!e.limited }; }
   o.clips = it.clips.map(c => ({ slot: c.slot, path: c.path, at: c.at, size: c.size, rx: c.rx, st: c.st, p: c.p, res: c.res ? { at: c.res.at, txt: c.res.txt, cls: c.res.cls, cm: c.res.cm, info: c.res.info || null } : null, re: c.re ? { at: c.re.at, txt: c.re.txt, cls: c.re.cls, cm: c.re.cm } : null }));
@@ -18548,7 +19687,7 @@ function chbSave() {
 }
 
 // ── 목록 다루기 ──
-function chbNew(t, src) { return { id: 'c' + Math.floor(t).toString(36) + tmRandCode('abcdefghijklmnopqrstuvwxyz0123456789', 4), t, day: todayStr(), src, serve: 0, side: null, slots: [], dual: 0, st: 'ask', errs: {}, clips: [] }; }
+function chbNew(t, src) { return { id: 'c' + Math.floor(t).toString(36) + tmRandCode('abcdefghijklmnopqrstuvwxyz0123456789', 4), t, day: todayStr(), src, serve: 0, side: null, slots: [], dual: 0, st: 'ask', errs: {}, clips: [], q: null }; }
 function chbAdd(it) {
   chb.items.unshift(it);
   let cut = false;
@@ -18566,7 +19705,16 @@ function chbFind(id, slot) {
   return clip ? { it, clip } : null;
 }
 function chbByPath(path) { for (const it of chb.items) for (const clip of it.clips) if (clip.path === path) return { it, clip }; return null; }
-function chbOpenList(slot) {
+function chbQOf(p) { if (!p || typeof p !== 'object' || !Object.prototype.hasOwnProperty.call(p, 'q')) return undefined; const v = p.q; return typeof v === 'string' && /^[a-z0-9]{8}$/.test(v) ? v : ''; } /* 12/10 round 6 q191: 캠 답의 요청 번호 — undefined = 번호 칸 없음(옛 캠: 지금처럼 차례대로) · '' = 번호 없는 요청의 답(저절로 자른 클립·번호 없는 [자르기]·다른 폰) · 8글자 = 그 누름 */
+function chbQ(pl, ch) {
+  /* q191 Q1·Q2 줄(cvChallenge·cvCut이 보내기 직전): 운영자 폰(chbOn)만 요청에 번호 q를 붙임 — 두 캠에 같은 번호, 회원 폰의 요청은 그대로. 챌린지면 같은 누름의 chbAsk가 줄에 적도록 chbQNext에 둠 */
+  chbQNext = null;
+  if (!pl || typeof pl !== 'object' || !chbOn()) return;
+  const q = tmRandCode('abcdefghijklmnopqrstuvwxyz0123456789', 8);
+  if (typeof q !== 'string' || !/^[a-z0-9]{8}$/.test(q)) return;
+  pl.q = q; if (ch) chbQNext = q;
+}
+function chbOpenList(slot, cq) {
   /* 캠 slot의 열린 줄 — 받는 창(CV_CH_BUSYMAX) 안에 누르고, 이 캠에 물었고, 이 캠의 클립이 아직 없는 줄, 최신 먼저(chb.items 차례). 12/9 5차 리뷰 1차 R5P1-2: 목록에서 빠진 누름의 자리(chbGhosts, 같은 창 안)도 누른 때대로 그 사이에 끼움 — 지운 줄 때문에 뒤 누름의 차례가 당겨지지 않게.
      12/9 5차 리뷰 3차 R5P3-1: 단, 지운 뒤 그 캠에 새로 누른 자리(g.old — chbAsk가 적음)는 끼우지 않음. 지운 누름은 캠이 끝내 답하지 않았을 수 있고(캠을 껐다 켬·알림이 사라짐) 운영자는 지우고 다시 눌렀음 — 그 자리가 180초 동안 남으면 다시 누른 챌린지의 클립·실패를 지운 누름이 가져가 목록에서 사라졌음(호스트 화면과도 다름). 지운 누름의 클립이 다시 누른 뒤에 오면 새 줄에 붙음(4차와 같은 FIFO 예외 2) · 지운 누름의 클립이 받을 줄이 없을 때 버리는 일(chbGhostLate)은 그대로 */
   const now = Date.now(), open = [];
@@ -18574,33 +19722,36 @@ function chbOpenList(slot) {
     const a = now - it.t;
     if (a < 0 || a > CV_CH_BUSYMAX * 1000) continue;
     if (it.slots.indexOf(slot) < 0 || it.clips.some(c => c.slot === slot)) continue;
+    if (cq !== undefined && (cq ? it.q !== cq : !!it.q)) continue; /* q191: 번호 답은 그 번호의 줄만 · '' 답은 번호 없는 줄만 · 번호 칸이 없는 답(옛 캠)은 지금처럼 모든 줄 */
     if (it.st === 'ask' || it.st === 'got' || it.st === 'done' || (it.st === 'fail' && (it.why === 'cam' || it.why === 'dl' || it.why === 'ai'))) open.push(it);
   }
   chbGhostGc();
   for (const g of chbGhosts) {
     const a = now - g.t;
     if (g.old || g.slot !== slot || a < 0 || a > CV_CH_BUSYMAX * 1000) continue; /* R5P3-1 */
+    if (cq !== undefined && (cq ? g.q !== cq : !!g.q)) continue; /* q191: 지운 누름의 자리도 번호로 */
     let i = 0; while (i < open.length && open[i].t >= g.t) i++;
     open.splice(i, 0, g);
   }
   return open;
 }
-function chbWaitN(slot) { return chbOpenList(slot).filter(it => !(it.errs && it.errs[slot])).length; } /* 12/9 5차 리뷰 1차 R5P1-1: 캠 slot의 답을 아직 기다리는 열린 줄(지운 누름의 자리 포함 — 그 캠에 다시 누르기 전까지, R5P3-1)의 수 */
-function chbOpenItem(slot, kind) {
+function chbWaitN(slot, cq) { return chbOpenList(slot, cq).filter(it => !(it.errs && it.errs[slot])).length; } /* 12/9 5차 리뷰 1차 R5P1-1: 캠 slot의 답을 아직 기다리는 열린 줄(지운 누름의 자리 포함 — 그 캠에 다시 누르기 전까지, R5P3-1)의 수 */
+function chbOpenItem(slot, kind, p) {
   /* 캠의 답 하나(kind 'clip' 클립 · 'err' 실패 · 'lim' '너무 잦아요' 거절)를 받을 줄(chbOpenList — 지운 누름의 자리 { ghost: true }일 수 있음, 부르는 쪽이 가림).
      12/8 3차 S-1(C4): 캠은 요청을 받은 차례대로 답함 — 요청마다 ccOnCut 하나가 답 하나를 보내고(차례표·요청 번호 없음), 챌린지는 앞 클립의 답을 나눠 쓰지 않음(cut-dup은 !ch만). 그래서 클립과 늦게 오는 실패는 아직 답이 없는 가장 오래된 줄로(FIFO). ch가 없는 실패(올리기 실패·초당 장수 시험)는 이 캠을 기다리는 줄이 둘 이상일 때만 답이 아니라 가장 오래된 줄에 알림만(12/9 5차 D5-1), 하나뿐이면 그 줄의 답(12/9 5차 리뷰 1차 R5P1-1, chbIn). 거절(limited)은 ccCutReq가 받자마자 보내므로 가장 최근의 답 없는 줄로.
      답 없는 줄이 없으면: 클립은 실패로 닫힌 줄 중 가장 최근 것(남의 실패가 잘못 앉았을 수 있음), 그다음 거절된 줄(S1-1 — 다른 뷰어의 거절이 이 폰의 누름에 앉은 뒤 이 폰의 클립이 옴); 실패·거절은 버림(이미 답한 줄의 까닭을 덮지 않음, S1-2) */
-  const open = chbOpenList(slot);
+  const cq = chbQOf(p), open = chbOpenList(slot, cq);
   const ans = it => !!(it.errs && it.errs[slot]), lim = it => !!(it.errs && it.errs[slot] && it.errs[slot].limited);
+  if (cq) return open.length && (kind === 'clip' || !ans(open[0])) ? open[0] : null; /* q191: 번호가 맞는 줄 하나 — 없거나 이 캠이 이미 답했으면 없음(차례로 고르지 않음) */
   if (kind === 'lim') return open.find(it => !ans(it)) || null;
   for (let i = open.length - 1; i >= 0; i--) if (!ans(open[i])) return open[i];
   if (kind !== 'clip') return null;
   return open.find(it => !lim(it)) || open.find(lim) || null;
 }
-function chbLate(slot) {
+function chbLate(slot, p) {
   /* 12/8 3차 S-2(C5): 열린 줄이 없는 클립 — 이 폰에서 누른 줄(폰·워치) 중 CHB_LATE_S 안에 누르고, 이 캠에 물었는데 그 캠의 클립도 답(실패·거절)도 없는 줄이 있으면 그 누름의 클립이 받는 창(180초)이 지나 왔을 수 있음 → '늦게 왔거나 다른 폰에서 누른 챌린지 영상'(12/9 리뷰 1차 P1-4 — 처음 글은 '늦게 도착한 챌린지 영상'). 없으면 '이 폰에서 누르지 않은 챌린지' */
-  const now = Date.now();
-  return chb.items.some(it => (it.src === 'phone' || it.src === 'watch') && now - it.t >= 0 && now - it.t <= CHB_LATE_S * 1000 && it.slots.indexOf(slot) >= 0 && !it.clips.some(c => c.slot === slot) && !(it.errs && it.errs[slot]));
+  const now = Date.now(), cq = chbQOf(p);
+  return chb.items.some(it => (it.src === 'phone' || it.src === 'watch') && now - it.t >= 0 && now - it.t <= CHB_LATE_S * 1000 && it.slots.indexOf(slot) >= 0 && !it.clips.some(c => c.slot === slot) && !(it.errs && it.errs[slot]) && (cq === undefined || (cq ? it.q === cq : !it.q))); /* q191: 번호 클립은 그 번호를 붙인 이 폰의 누름이 있을 때만 'late' */
 }
 function chbFile(path) { chbFiled.add(path); if (chbFiled.size > CHB_CAP * 4) chbFiled.delete(chbFiled.values().next().value); }
 function chbGhost(it) {
@@ -18608,25 +19759,27 @@ function chbGhost(it) {
   if (!it || (it.src !== 'phone' && it.src !== 'watch') || !Array.isArray(it.slots)) return;
   if (!(it.st === 'ask' || it.st === 'got' || it.st === 'done' || (it.st === 'fail' && (it.why === 'cam' || it.why === 'dl' || it.why === 'ai')))) return; /* 캠에 요청을 보내지 못한 줄(fail·send)은 캠이 답하지 않음 — 자리 없음(chbOpenList와 같은 상태만) */
   const a = Date.now() - it.t; if (!(a >= 0 && a <= CHB_LATE_S * 1000)) return;
-  for (const k of ['A', 'B']) if (it.slots.indexOf(k) >= 0 && !it.clips.some(c => c.slot === k) && !(it.errs && it.errs[k])) chbGhosts.push({ ghost: true, slot: k, t: it.t, errs: null });
+  for (const k of ['A', 'B']) if (it.slots.indexOf(k) >= 0 && !it.clips.some(c => c.slot === k) && !(it.errs && it.errs[k])) chbGhosts.push({ ghost: true, slot: k, t: it.t, errs: null, q: it.q || null });
   chbGhostGc();
 }
 function chbGhostGc() { const now = Date.now(); chbGhosts = chbGhosts.filter(g => now - g.t >= 0 && now - g.t <= (g.errs ? CV_CH_BUSYMAX : CHB_LATE_S) * 1000); while (chbGhosts.length > CHB_CAP * 2) chbGhosts.shift(); }
 function chbGhostEnd(g) { const i = chbGhosts.indexOf(g); if (i >= 0) chbGhosts.splice(i, 1); }
-function chbGhostLate(slot) {
+function chbGhostLate(slot, p) {
   /* R5P1-2: 열린 줄이 없는 클립(받는 창이 지나 옴·받을 줄이 없음) — 이 폰의 답 없는 누름(CHB_LATE_S 안) 중 가장 오래된 것이 지운 누름의 자리면(다음 누름이 차례에서 뺀 자리 g.old도 — R5P3-1) 그 자리(그 누름의 늦은 클립으로 봄 — 지운 줄을 되살리지 않음). 남아 있는 답 없는 누름이 더 오래됐으면 없음(그 클립은 chbLate대로 '늦게 왔거나 …' 줄) */
   chbGhostGc();
-  let g = null; for (const x of chbGhosts) if (x.slot === slot && !x.errs && (!g || x.t < g.t)) g = x;
+  const cq = chbQOf(p);
+  if (cq) { for (const x of chbGhosts) if (x.slot === slot && !x.errs && x.q === cq) return x; return null; } /* q191: 번호 클립은 그 번호의 지운 자리만(차례를 보지 않음) */
+  let g = null; for (const x of chbGhosts) if (x.slot === slot && !x.errs && (cq === undefined || !x.q) && (!g || x.t < g.t)) g = x;
   if (!g) return null;
   const now = Date.now();
-  if (chb.items.some(it => (it.src === 'phone' || it.src === 'watch') && it.t < g.t && now - it.t >= 0 && now - it.t <= CHB_LATE_S * 1000 && it.slots.indexOf(slot) >= 0 && !it.clips.some(c => c.slot === slot) && !(it.errs && it.errs[slot]))) return null;
+  if (chb.items.some(it => (it.src === 'phone' || it.src === 'watch') && it.t < g.t && now - it.t >= 0 && now - it.t <= CHB_LATE_S * 1000 && it.slots.indexOf(slot) >= 0 && !it.clips.some(c => c.slot === slot) && !(it.errs && it.errs[slot]) && (cq === undefined || !it.q))) return null;
   return g;
 }
 function chbAttach(slot, p) {
-  let it = chbOpenItem(slot, 'clip');
-  if (!it) it = chbGhostLate(slot);
+  let it = chbOpenItem(slot, 'clip', p);
+  if (!it) it = chbGhostLate(slot, p);
   if (it && it.ghost) { chbGhostEnd(it); chbFile(p.path); return null; } /* R5P1-2: 목록에서 지운 누름의 클립 — 목록에 붙이지 않음(그 자리는 끝남, 호스트는 그대로 판독) */
-  if (!it) { it = chbNew(Date.now(), chbLate(slot) ? 'late' : 'other'); it.serve = p.serve === true ? 1 : 0; it.slots = [slot]; it.dual = cvChan && cvChanB ? 1 : 0; chbAdd(it); }
+  if (!it) { it = chbNew(Date.now(), chbLate(slot, p) ? 'late' : 'other'); it.serve = p.serve === true ? 1 : 0; it.slots = [slot]; it.dual = cvChan && cvChanB ? 1 : 0; chbAdd(it); }
   const at = Number.isFinite(p.at) && p.at > 0 ? p.at : 0, tp = chbTrimP(p); tp.path = p.path; tp.at = at;
   const clip = { slot, path: p.path, at, size: 0, rx: 0, st: 'ptr', p: tp, res: null, re: null };
   it.clips.push(clip);
@@ -18653,6 +19806,7 @@ function chbGone(it, clip) {
 
 // ── 호스트가 부르는 줄(H1~H5) ──
 function chbAsk(r, slots) {
+  const q = chbQNext; chbQNext = null; /* q191: Q1 줄이 이 누름에 붙인 번호 — 문 앞에서 가져가 다음 누름에 남지 않게 */
   if (!chbOn()) return;
   chb.viewTok++;
   const ask = r && r.ask, it = chbNew(r && r.t > 0 ? r.t : Date.now(), chb.srcNext === 'watch' ? 'watch' : 'phone');
@@ -18660,6 +19814,7 @@ function chbAsk(r, slots) {
   it.side = ask && typeof ask.side === 'string' && ask.side.length <= 8 ? ask.side : null;
   if (Array.isArray(slots)) for (const k of ['A', 'B']) if (slots.indexOf(k) >= 0) it.slots.push(k);
   it.dual = cvChan && cvChanB ? 1 : 0;
+  it.q = typeof q === 'string' && /^[a-z0-9]{8}$/.test(q) ? q : null;
   if (!it.slots.length) { it.st = 'fail'; it.why = 'send'; }
   for (const g of chbGhosts) if (it.slots.indexOf(g.slot) >= 0) g.old = true; /* 12/9 5차 리뷰 3차 R5P3-1: 이 캠에 새로 누름 — 그 전에 목록에서 지운 누름의 자리는 이 캠의 차례(chbOpenList)에서 빠짐(받을 줄이 없는 그 누름의 클립을 버리는 데만 남음, chbGhostLate). 지운 뒤 다시 누른 것은 지운 누름을 더 기다리지 않는다는 뜻 — 캠이 그 누름에 끝내 답하지 않았으면 그 자리가 이 누름의 클립·실패를 가져갔음 */
   chbReqGc();
@@ -18671,17 +19826,18 @@ function chbIn(slot, p) {
   if (!p || !chbOn()) return;
   if (slot !== 'A' && slot !== 'B') return;
   if (p.err) {
+    const cq = chbQOf(p); /* q191 */
     if (p.limited && !p.ch) return;
     if (p.ch === false) return; /* S1-4(12/8 3차): 캠이 '챌린지가 아닌 요청([자르기])'이라고 밝힌 실패 — 챌린지 줄의 답이 아님 */
-    if ((p.ch === undefined || p.ch === null) && chbWaitN(slot) > 1) { /* 12/9 5차 D5-1(리뷰 1차 P1-1): ch가 없는 실패(올리기 실패·초당 장수 시험 — 저절로 자른 클립·[자르기]·챌린지 어느 것에서도 옴, 옛 캠)는 어느 줄의 것인지 모름. 이 캠을 기다리는 줄이 둘 이상이면 가장 오래된 줄에 알림(note)으로만 적고 줄은 닫지 않음(errs 없음 — 그 줄은 계속 클립을 기다리고 뒤 클립의 차례(FIFO)도 그대로). 그 줄의 클립이 오면 클립·판정이 알림을 대신함. 저장하지 않음(메모리만).
+    if ((p.ch === undefined || p.ch === null) && !cq && chbWaitN(slot, cq) > 1) { /* 12/9 5차 D5-1(리뷰 1차 P1-1): ch가 없는 실패(올리기 실패·초당 장수 시험 — 저절로 자른 클립·[자르기]·챌린지 어느 것에서도 옴, 옛 캠)는 어느 줄의 것인지 모름. 이 캠을 기다리는 줄이 둘 이상이면 가장 오래된 줄에 알림(note)으로만 적고 줄은 닫지 않음(errs 없음 — 그 줄은 계속 클립을 기다리고 뒤 클립의 차례(FIFO)도 그대로). 그 줄의 클립이 오면 클립·판정이 알림을 대신함. 저장하지 않음(메모리만).
       12/9 5차 리뷰 1차 R5P1-1: 기다리는 줄이 하나뿐이면 여기로 오지 않고 아래에서 그 줄의 답(4차와 같음 — 호스트 v1.90b도 이 실패를 지금 요청의 답으로 보고 '캠 쪽 실패'로 끝냄; 올리기에 실패하거나 시험에 거절된 요청은 나중에 클립을 보내지 않음). 알림으로만 두면 그 줄이 180초 동안 열려 있어 다시 누른 챌린지의 클립·판정이 앞 줄에 붙었음 */
-      const nt = chbOpenItem(slot, 'err'); if (!nt || nt.ghost) return;
+      const nt = chbOpenItem(slot, 'err', p); if (!nt || nt.ghost) return;
       if (!nt.note) nt.note = {};
       nt.note[slot] = String(tmClipErr(p.err)).slice(0, 120);
       chbRender();
       return;
     }
-    const it = chbOpenItem(slot, p.limited ? 'lim' : 'err'); if (!it) return;
+    const it = chbOpenItem(slot, p.limited ? 'lim' : 'err', p); if (!it) return;
     if (it.ghost) { if (!it.errs) it.errs = {}; it.errs[slot] = { limited: p.limited === true }; return; } /* R5P1-2: 목록에서 지운 누름의 답 — 그 자리가 받고(지운 줄이 남아 있었을 때처럼 다음 답·클립의 차례가 그대로), 목록에는 아무것도 쓰지 않음 */
     it.errs[slot] = { txt: String(tmClipErr(p.err)).slice(0, 120), why: typeof p.why === 'string' ? p.why.slice(0, 16) : '', busy: p.busy === true, limited: p.limited === true };
     if (it.note) delete it.note[slot]; /* D5-1: 이 캠의 답이 왔으므로 '모르는 실패' 알림은 내림 */
@@ -18934,8 +20090,10 @@ async function chbView(id, slot) {
   vjLoadBlob(blob, '챌린지 모음 영상을 열었어요');
   const url = vjUrl; chb.cur = { id: it.id, slot: clip.slot }; chb.curUrl = url; chbWatch();
   const live = () => { if (tok !== chb.viewTok || vjUrl !== url) return false; const g = chbByPath(clip.path); return !!g && g.clip === clip; }; /* S1-3: 목록에서 빠진 줄(다른 탭이 지움 — 그 사이 판독이 플레이어를 써서 내리기가 미뤄짐)의 [보기]는 여기서 멈춤 */
+  let ios = null; try { ios = chbIosWatch(clip, live); } catch (e) {} /* v193f */
   await chbSeek(clip, live);
   if (!live()) return;
+  if (ios) try { ios(); } catch (e) {} /* v193f */
   try { const v = $('vj-video'), pr = v.play(); if (pr && pr.catch) pr.catch(() => {}); } catch (e) {}
   try { chbCard(it, clip); } catch (e) {}
   chbRender();
@@ -19028,9 +20186,263 @@ function chbStorage(e) { if (!e || !chb.uid || (e.key !== null && e.key !== CHB_
 addEventListener('storage', e => { try { chbStorage(e); } catch (x) {} });
 addEventListener('pageshow', e => { try { if (e && e.persisted) chbReload(); } catch (x) {} }); /* 뒤로 가기 캐시에서 돌아온 탭은 그동안의 storage 알림을 못 받았음 */
 addEventListener('pageshow', () => { try { chbSync(); } catch (e) {} });
+// ===== 워치 챌린지 (wq191) =====
+// 3단계(12/8): 워치 메뉴의 [챌린지]·[서브 챌린지]가 score:<코드>에 봉인한 요청('chq')을 보내면, 이 폰이 아래 문을 차례로 본 뒤 폰의 [챌린지] 단추와 같은 함수를 부름.
+// 판독이 끝나면 v1.91의 판정 그림(wcChDone)이 그대로 워치로 가고, 이 덩이는 진행 답('cha' — 봉인 없음, 워치의 안내 글만 바꿈)을 보냄.
+// 요청은 v1.91 봉인(TMWC)으로 확인: 열쇠는 리모컨 코드마다 하나(이 폰과 번호로 연결한 워치가 가짐 — 판정 그림을 켠 동안에는 그 경기의 캠 폰과 같은 cam:<코드> 채널을 연 다른 기기(014c: 그 캠 코드를 등록한 계정·운영자)에도, 번호로 연결하는 동안에는 공개 pair:<번호>를 듣던 기기에도 닿음 — 그런 기기도 맞춤 코드로는 요청을 봉인할 수 있고 한도(간격·경기·하루)는 그대로, 6차 리뷰 3차 V191P3-1), 요청의 덧붙임 글은 'q/' + 코드(판정 그림은 코드만 — 서로 열리지 않음).
+// 문: 운영자 계정만 · 스토어 앱 아님 · 기본 끔('tm-wq-on' = 켠 계정 번호). 한도: 8초 간격 · 한 경기 WQ_MATCH번 · 하루 WQ_DAY번(워치 요청만 — 폰의 [챌린지] 단추에는 한도 없음).
+// 기존 함수는 한 글자도 고치지 않음 — lvRCJoin1에 듣는 줄 하나, 설정 줄 하나, 그리고 챌린지 모음(chbox)의 이음매 셋(chb.onEnd·onSync·onReset)에 붙음.
+// 계약: research/results/2026-12-08/chbox/SPEC.md 3.2 — 이 덩이는 생성기가 넣음(고칠 때는 build/w/src/wq_block.js를 고치고 build.mjs를 한 번 돌릴 것).
+const WQ_GAP = 8000, WQ_MATCH = 4, WQ_DAY = 8, WQ_IN_N = 8, WQ_IN_MS = 2000, WQ_NO_MS = 10000, WQ_DOG = 45000, WQ_DOG_MAX = 100000, WQ_REQUEUE = 2, WQ_CARD_MS = 110000;
+const WQ_DUP_MS = 2000, WQ_BUSY_MS = 45000, WQ_ON_KEY = 'tm-wq-on', WQ_DAY_KEY = 'tm-wq-day';
+const WQ_LAG_MS = 5000; /* 3판 고침 W3: 누른 때(봉투 안의 t, 워치 시계)보다 5초 넘게 늦게 처음 본 요청은 하지 않음(no lag) — 캠은 받은 때의 마지막 바운스를 고르므로 늦게 닿은 요청은 누른 뒤의 다른 바운스를 판독할 수 있음. 워치의 3초 다시 보내기는 들어옴 */
+let wq = { st: { k: null, kid: null, code: '', hmid: null, seen: {} }, cur: null, run: null, inAt: [], lastOk: 0, match: { mid: '', n: 0 }, noAt: 0, dog: 0 };
+let wqDayM = null;
+let wqGap = null; /* 7차 측정 돕기(12/10): 워치와 이 폰의 시계 차이 — 운영자 폰의 메모리에만 { u: 계정, last, min, n }(ms). 저장·전송 없음, 로그아웃하면 지움(wqReset) */
+
+// ── 설정·한도 ──
+function wqIsOn() { try { const u = wcUid(); return !!u && localStorage.getItem(WQ_ON_KEY) === u; } catch (e) { return false; } }
+function wqDayGet(u) {
+  /* 오늘 이 계정으로 받은 워치 챌린지 수 — 저장값과 메모리 중 큰 쪽(저장이 안 되는 폰에서도 한도가 지켜지게) */
+  const d = todayStr(); let c = 0;
+  try { const o = JSON.parse(localStorage.getItem(WQ_DAY_KEY) || 'null'); if (o && typeof o === 'object' && o.d === d && o.u === u && Number.isInteger(o.c) && o.c > 0) c = Math.min(o.c, 9999); } catch (e) {}
+  if (wqDayM && wqDayM.d === d && wqDayM.u === u && wqDayM.c > c) c = wqDayM.c;
+  return c;
+}
+function wqDayAdd(u, n) {
+  const d = todayStr(), c = Math.max(0, wqDayGet(u) + n);
+  wqDayM = { d, c, u };
+  try { localStorage.setItem(WQ_DAY_KEY, JSON.stringify({ d, c, u })); } catch (e) {}
+}
+function wqBudTake(rec, mid, u) {
+  /* 한도에 셈(경기·하루) — 누구 것으로 셌는지 요청에 적어 둠 */
+  if (wq.match.mid !== mid) wq.match = { mid, n: 0 };
+  wq.match.n++; wqDayAdd(u, 1);
+  rec.bud = { mid, u, d: todayStr(), on: true };
+}
+function wqBudBack(rec) {
+  /* 센 것을 돌려줌 — 캠에 아무것도 올라가지 않은 요청. 8초 간격과 들어오는 한도는 그대로. 날이 바뀌었으면 오늘 수는 건드리지 않음 */
+  const b = rec.bud; if (!b || !b.on) return; b.on = false;
+  if (wq.match.mid === b.mid && wq.match.n > 0) wq.match.n--;
+  if (b.d === todayStr()) wqDayAdd(b.u, -1);
+}
+function wqBudAgain(rec) {
+  /* 돌려준 뒤에 클립이 결국 와서 판독됨 — 다시 셈 */
+  const b = rec.bud; if (!b || b.on) return; b.on = true;
+  if (wq.match.mid === b.mid) wq.match.n++;
+  if (b.d === todayStr()) wqDayAdd(b.u, 1);
+}
+
+// ── 답('cha') ──
+function wqPost(rec) {
+  /* 그 요청의 답을 (다시) 보냄 — 요청을 받은 코드의 호스트일 때만 */
+  rec.ansAt = Date.now();
+  try { if (rec.ans && lvRC && lvRC.role === 'host' && 'q/' + lvRC.code === wq.st.code) wcSend(lvRC.chan, 'cha', rec.ans); } catch (e) {}
+}
+function wqSay(rec, st, why) {
+  rec.ans = st === 'no' ? { v: 1, sid: rec.sid, seq: rec.seq, st, why } : { v: 1, sid: rec.sid, seq: rec.seq, st };
+  wqPost(rec);
+}
+function wqNoLim(e, why, now) {
+  /* 봉인을 확인하기 전의 거절(key·done·mid) — 코드마다 10초에 한 번, 까닭을 가리지 않고 */
+  if (wq.noAt && now - wq.noAt >= 0 && now - wq.noAt < WQ_NO_MS) return;
+  wq.noAt = now;
+  try { wcSend(lvRC.chan, 'cha', { v: 1, sid: e.sid, seq: e.seq, st: 'no', why }); } catch (x) {}
+}
+
+// ── 들어온 요청('chq') — SPEC 3.2의 1~16단계, 적힌 차례 그대로 ──
+function wqSame(rec, e) { return !!rec && rec.sid === e.sid && rec.seq === e.seq && rec.n === e.n && rec.c === e.c; }
+function wqAgain(rec, now) {
+  /* 4단계: 같은 봉투가 또 옴 — 다시 하지 않고 같은 답을 다시 보냄(2초에 한 번). 끝난 요청이면 판정 그림을 다시 넣어 줌(두 번까지, 판독 뒤 110초 안)
+     그림 다시 넣기는 답을 다시 보낼 때만 — 같은 봉투가 한꺼번에 몰려 와도 두 번을 한 번에 다 쓰지 않게(워치는 3초·6초·끝 4초 뒤에 다시 보냄) */
+  if (!rec.ans) return;
+  if (now - rec.ansAt >= 0 && now - rec.ansAt < WQ_DUP_MS) return;
+  wqPost(rec);
+  const c = rec.card;
+  if (rec.ans.st !== 'end' || !c || rec.requeue >= WQ_REQUEUE) return;
+  if (!(now - c.born >= 0 && now - c.born < WQ_CARD_MS)) return;
+  /* 보낼 수 없는 때(그림이 아직 줄에 있음·스위치 꺼짐)에는 다시 넣기 횟수를 쓰지 않음 */
+  if (wcRate.pend && wcRate.pend.kind === 'ch') return;
+  if (!wcPhoneDst()) return;
+  rec.requeue++;
+  wcQueue('ch', wcPhoneDst, c.o, c.born);
+}
+function wqCap(now) {
+  /* 5단계: 2초에 8개까지만 봉인을 풀어 봄 — 여기서 세므로 남의 열쇠 번호·다시 보낸 것은 세지 않음. 점수 탭의 한도(lvRCGate)와 따로 */
+  wq.inAt = wq.inAt.filter(t => now - t >= 0 && now - t < WQ_IN_MS);
+  if (wq.inAt.length >= WQ_IN_N) return false;
+  wq.inAt.push(now);
+  return true;
+}
+function wqIn(e) {
+  if (!TMWC.shape(e)) return;
+  if (tmStoreOn() || !lvRC || lvRC.role !== 'host') return;
+  const key = wcKeyGet(); if (!key || key.c !== lvRC.code) return;
+  const chan = lvRC.chan, code = 'q/' + lvRC.code, now = Date.now();
+  if (wq.st.code !== code || wq.st.k !== key.k || wq.st.kid !== key.i) {
+    /* 코드나 열쇠가 바뀜 — 옛 코드의 요청은 잊음(한도는 그대로) */
+    wqDogOff(); wq.st = { k: key.k, kid: key.i, code, hmid: null, seen: {} }; wq.cur = null; wq.run = null; wq.noAt = 0;
+    if (wqGap) { wqGap = null; try { wqRender(); } catch (x) {} } /* 7차 리뷰 1차 MEAS-P1-2: 코드나 열쇠가 바뀌면([코드 바꾸기] 뒤) 시계 재기도 새로 — 앞 코드로 잰 값은 버림 */
+  }
+  if (e.kid !== key.i) { wqNoLim(e, 'key', now); return; }
+  const dup = wqSame(wq.run, e) ? wq.run : wqSame(wq.cur, e) ? wq.cur : null;
+  if (dup) { wqAgain(dup, now); return; }
+  if (!wqCap(now)) return;
+  if (!live || live.done) { wqNoLim(e, 'done', now); return; }
+  const st = wq.st;
+  st.hmid = typeof live.mid === 'string' && /^[a-z0-9]{4,16}$/.test(live.mid) ? live.mid : null;
+  return TMWC.open(st, e, now).then(r => wqOnlyCh(st, e, r)).then(r => { try { wqOpened(e, r, chan, st); } catch (x) {} }, () => {});
+}
+function wqOnlyCh(st, e, r) {
+  /* 3판 DEC-6: 'q/' + 코드로 풀린 내용이 챌린지 요청(kind 'ch')이 아니면 봉인이 틀린 것(auth)과 같게 — 조용히 버림(답·기억·한도 없음, 5단계 들어오는 한도에는 이미 셈) */
+  if (!r || (r.r !== 'ok' && r.r !== 'old')) return r;
+  if (r.r === 'ok') return r.card && r.card.kind === 'ch' ? r : { r: 'auth', card: null };
+  return wqKind(st, e).then(k => (k === 'ch' ? r : { r: 'auth', card: null }));
+}
+function wqKind(st, e) {
+  /* 'old'에는 TMWC.open이 내용을 주지 않음 — 같은 열쇠·같은 덧붙임 글로 한 번 더 풀어 종류만 봄(봉인 구간은 고치지 않음). 못 풀거나 틀리면 null */
+  try {
+    const s = crypto.subtle;
+    return s.importKey('raw', TMWC.dec(st.k), { name: 'AES-GCM' }, false, ['decrypt'])
+      .then(key => s.decrypt({ name: 'AES-GCM', iv: TMWC.dec(e.n), additionalData: new TextEncoder().encode(TMWC.aad(st.code, e.mid, e.sid, e.seq)), tagLength: 128 }, key, TMWC.dec(e.c)))
+      .then(b => { try { const c = TMWC.check(JSON.parse(new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(new Uint8Array(b))), e.seq); return c ? c.kind : null; } catch (x) { return null; } }, () => null);
+  } catch (x) { return Promise.resolve(null); }
+}
+function wqOpened(e, r, chan, st) {
+  /* 7단계 뒤: 봉인을 푸는 사이 리모컨·코드·열쇠·계정이 바뀌었으면 버림 */
+  if (!r || wq.st !== st || tmStoreOn() || !lvRC || lvRC.role !== 'host' || lvRC.chan !== chan || 'q/' + lvRC.code !== st.code) return;
+  const now = Date.now();
+  if (r.r === 'mid') { wqNoLim(e, 'mid', now); return; }
+  if (r.r !== 'ok' && r.r !== 'old') return;
+  if (r.r === 'ok' && r.card && Number.isFinite(r.card.t)) { try { wqGapAdd(now - r.card.t); } catch (x) {} } /* 7차 측정 돕기: 아래 5초 규칙(no lag)과 같은 값 — 워치 시계로 누른 때(r.card.t)부터 이 폰이 이 요청을 연 때(now)까지. 운영자 폰만(wqGapAdd), 메모리에만 */
+  /* 여기부터 확인된 요청 — 답을 보내는 모든 경우에 wq.cur로 기억(같은 봉투가 다시 오면 4단계가 같은 답을 다시 보냄). wq.run(받은 요청)은 받을 때만 바뀜 */
+  const rec = { sid: e.sid, seq: e.seq, n: e.n, c: e.c, at: now, srv: r.card && r.card.srv ? 1 : 0, ans: null, ansAt: 0, item: null, card: null, requeue: 0, bud: null };
+  if (r.r === 'old') { wq.cur = rec; wqSay(rec, 'no', 'clock'); return; }
+  const why = wqWhy(now);
+  if (why === null) return;
+  if (why) { wq.cur = rec; wqSay(rec, 'no', why); return; }
+  if (r.card && now - r.card.t > WQ_LAG_MS) { wq.cur = rec; wqSay(rec, 'no', 'lag'); return; } /* 16단계 앞(3판 고침 W3): 받을 요청인데 늦게 처음 봄 — 한도를 쓰지 않고 cvChallenge를 부르지 않음. 같은 봉투가 다시 오면 같은 답(4단계) */
+  wqTake(rec, now);
+}
+function wqWhy(now) {
+  /* 8~15단계 — '' = 받음 · null = 조용히 버림(운영자가 아닌 폰) · 그 밖 = 거절 까닭 */
+  const u = wcUid();
+  if (!(wcGateOk() && chbGate())) { if (!u || chb.adm !== u) return null; wcAdmPoke(); return 'card'; }
+  if (document.visibilityState !== 'visible') return 'hid';
+  if (!wc.on) return cvChan ? 'card' : 'cam';
+  const s = wcStillOk();
+  if (s) return s === 'done' || s === 'match' ? 'done' : s === 'cam' ? 'cam' : s === 'gate' ? 'card' : 'key';
+  if (!wqIsOn()) return 'off';
+  if (cvChRunning || (cvChReq && !cvChReq.run && Array.isArray(cvChReq.slots) && cvChReq.slots.length > 0 && now - cvChReq.t < WQ_BUSY_MS) || (wq.run && wq.run.ans && wq.run.ans.st === 'ok')) return 'busy'; /* 3판 DEC-5: 캠에 하나도 못 보낸 빈 요청(slots 없음·run 없음)은 바쁨이 아님 */
+  if (wq.lastOk && now - wq.lastOk >= 0 && now - wq.lastOk < WQ_GAP) return 'fast';
+  if ((wq.match.mid === live.mid ? wq.match.n : 0) >= WQ_MATCH) return 'max';
+  if (wqDayGet(u) >= WQ_DAY) return 'lim';
+  return '';
+}
+function wqTake(rec, now) {
+  /* 16단계: 받음 — 한도에 세고, 폰의 [챌린지] 단추와 같은 함수를 부르고, 챌린지 모음이 만든 줄(chb.lastAsk)을 이 요청에 묶음 */
+  wqBudTake(rec, live.mid, wcUid());
+  wq.cur = rec;
+  chb.lastAsk = null; chb.srcNext = 'watch';
+  try { cvChallenge(!!rec.srv); } catch (e) {}
+  chb.srcNext = null;
+  const it = chb.lastAsk;
+  if (!it || it.st === 'fail') { wqBudBack(rec); wqSay(rec, 'no', 'cam'); return; }
+  rec.item = it; wq.run = rec; wq.lastOk = now;
+  wqSay(rec, 'ok');
+  try { toast('워치에서 챌린지를 눌렀어요'); } catch (e) {}
+  wqDogOn();
+}
+
+// ── 끝남(챌린지 모음이 chb.onEnd로 알림) · 지킴이 ──
+function wqOnEnd(item, kind, clip) {
+  const r = wq.run; if (!r || !item || item !== r.item || !r.ans) return;
+  /* 이미 끝났다고 답한 요청 — 그 뒤 다른 클립의 일로 답·그림을 바꾸지 않음 */
+  if (r.ans.st === 'end') return;
+  if (kind === 'end') {
+    let o = null, born = 0;
+    try { o = wcChPick(aiCardInfo, clip && clip.slot); born = wcChAt; } catch (e) {}
+    r.card = o && born > 0 ? { o, born } : null;
+    wqBudAgain(r); wqSay(r, 'end');
+    wqDogOff(); return;
+  }
+  const why = kind === 'camf' ? 'camf' : kind === 'dl' ? 'dl' : kind === 'ai' ? 'ai' : kind === 'park' ? 'late' : '';
+  if (!why) return;
+  /* 같은 답을 두 번 보내지 않음(지킴이가 먼저 'late'를 냈는데 모음이 또 'park'을 알림) */
+  if (!(r.ans.st === 'no' && r.ans.why === why)) {
+    if (why === 'camf') wqBudBack(r);
+    wqSay(r, 'no', why);
+  }
+  wqDogOff();
+}
+function wqDogOn() { wqDogOff(); wq.dog = setInterval(wqDog, 1000); }
+function wqDogOff() { if (wq.dog) { clearInterval(wq.dog); wq.dog = 0; } }
+function wqDog() {
+  /* 답이 'ok'인 동안 1초마다: 고른 캠 영상이 안 와 버튼으로만 남았으면 바로 · 45초가 지났고 판독 중인 것이 없으면 · 100초면 무조건 → 'no late' */
+  try {
+    const r = wq.run;
+    if (!r || !r.ans || r.ans.st !== 'ok') { wqDogOff(); return; }
+    let age = Date.now() - r.at;
+    if (age < 0) { r.at = Date.now(); age = 0; }
+    if (chbParked(r.item) || (age >= WQ_DOG && cvChRunning === 0) || age >= WQ_DOG_MAX) { wqSay(r, 'no', 'late'); wqDogOff(); }
+  } catch (e) {}
+}
+
+// ── 설정 줄(#cv-wc-row 안) ──
+function wqHelp() { return '워치 메뉴의 [챌린지]를 누르면 이 폰이 캠에 챌린지를 보내고, 판독이 끝나면 판정 그림이 워치에 떠요. 이 폰에서 이 앱 화면이 켜져 있고 캠에 연결돼 있어야 해요. 한 경기 ' + WQ_MATCH + '번 · 하루 ' + WQ_DAY + '번까지. 이 폰에 번호로 연결한 워치는 어디서든 누를 수 있어요 — 모르는 누름이 보이면 [코드 바꾸기]를 눌러 주세요.'; }
+function wqGapAdd(d) {
+  /* 7차 측정 돕기: 운영자 걸쇠가 이 계정에 참일 때만 셈 — 마지막 값·가장 작은 값·잰 수. 다른 계정이 남긴 값은 버리고 새로 셈 */
+  if (!wcAdminOk()) return;
+  const u = wcUid(); if (!u) return;
+  const g = wqGap && wqGap.u === u ? wqGap : { u, last: 0, min: 0, n: 0 };
+  g.min = g.n ? Math.min(g.min, d) : d; g.last = d; g.n++; wqGap = g;
+  wqRender();
+}
+function wqGapNote() {
+  /* 7차 측정 돕기: #cv-wq-help 끝에 붙는 글 — 운영자이고 지금 계정이 잰 값이 있을 때만 [요약 한 줄, 설명], 아니면 null(도움말 그대로).
+     7차 리뷰 2차(MEAS-P2-1): 처음 잰 값이 아래 단추([챌린지] 등)를 한 줄보다 많이 밀지 않게 — 요약 한 줄만 보이고 설명은 닫힌 접기 안(wqRender가 만듦) */
+  try {
+    const g = wqGap;
+    if (!g || !(g.n > 0) || g.u !== wcUid() || !wcGateOk() || !wcAdminOk()) return null;
+    const s = v => (Math.round(v / 100) / 10).toFixed(1) + '초';
+    return [' 워치 시계 재기: 최소 ' + s(g.min) + ' · 마지막 ' + s(g.last) + ' · ' + g.n + '번 잼.', ' 운영자에게만 보이고 이 폰 메모리에만 있어요(로그아웃하면 지움). 워치에서 누른 때부터 이 폰이 요청을 연 때까지 잰 값이에요. 두 시계의 차이에 전달·여는 시간을 더한 값이고, 음수면 워치 시계가 앞서요. ' + (WQ_LAG_MS / 1000) + '초가 넘은 요청은 받지 않아요. 첫 전송을 놓쳐 3초·6초 뒤에 다시 보낸 것으로 연 요청도 있으니 큰 값 하나만으로는 시계 차이라고 할 수 없어요. 이 값은 이 앱을 연 뒤 이 폰이 연 모든 워치의 요청을 합친 것이고, [코드 바꾸기] 뒤에는 새 코드로 온 첫 요청부터 다시 재요. 워치 한 대만 재려면 이 앱을 다시 연 뒤 그 워치에서만 누르거나, [코드 바꾸기]를 누르고 그 워치만 번호로 다시 연결해 주세요.'];
+  } catch (x) { return null; }
+}
+function wqRender() {
+  const gate = wcGateOk();
+  const row = $('cv-wq-row'); if (row) row.hidden = !gate;
+  const cb = $('cv-wq'); if (cb) cb.checked = gate && wqIsOn();
+  const h = $('cv-wq-help');
+  if (h) {
+    const g = (wqGap ? wqGapNote() : null), t = wqHelp() + (g ? g[0] + g[1] : '');
+    if (h.textContent !== t) {
+      /* 7차 리뷰 2차(MEAS-P2-1): 잰 값은 닫힌 접기 하나로 — 요약 한 줄만 보이고 설명은 눌러야 보임. 열어 둔 접기는 값이 바뀌어도 열린 채. 글은 textContent로만, 만들지 못하면 예전처럼 글 한 덩이 */
+      let op = false;
+      try { const d0 = h.querySelector('details'); op = !!(d0 && d0.open); } catch (x) {}
+      h.textContent = wqHelp();
+      if (g) { try { const d = document.createElement('details'), sm = document.createElement('summary'), b = document.createElement('div'); sm.textContent = g[0]; b.textContent = g[1]; d.appendChild(sm); d.appendChild(b); d.open = op; h.appendChild(d); } catch (x) { h.textContent = t; } }
+    }
+  }
+}
+function wqToggle(on) {
+  if (tmStoreBlocked()) { wqRender(); return; }
+  const u = wcUid();
+  if (!u || !wcGateOk()) { wqRender(); return; }
+  try { if (on) localStorage.setItem(WQ_ON_KEY, u); else if (localStorage.getItem(WQ_ON_KEY) === u) localStorage.removeItem(WQ_ON_KEY); } catch (e) {}
+  wqRender();
+}
+function wqReset() {
+  /* 이 폰 로그아웃(chbReset이 부름) — 기억한 요청·봉투 번호를 비움. 한도(경기 수·마지막으로 받은 때·오늘 수)는 그대로 — 'tm-wq-on'·'tm-wq-day'는 계정 번호로 묶여 있음 */
+  wqDogOff();
+  wq.st = { k: null, kid: null, code: '', hmid: null, seen: {} }; wq.cur = null; wq.run = null; wq.inAt = []; wq.noAt = 0;
+  wqGap = null; /* 7차 측정 돕기: 잰 시계 차이도 지움 */
+  wqRender();
+}
+chb.onEnd = wqOnEnd; chb.onSync = wqRender; chb.onReset = wqReset;
 function cvChallenge(serve) { // v1.14: 캠에 마지막 바운스 앞뒤 짧은 클립을 요청 → 도착하면 aiChallengeRun이 자동 판독 · v1.58 serve = 서브 챌린지(캠이 마지막 서브의 첫 바운스를 보내고 서비스 박스로 판독)
   if (!cvChan && !cvChanB) { toast('먼저 캠에 연결해 주세요'); return; }
   const m = { type: 'broadcast', event: 'cut', payload: { at: Date.now(), challenge: true, serve: !!serve } }; cvClipIn._ask = Date.now(); /* v1.88 */
+  try { chbQ(m.payload, true); } catch (e) {} /* chbox */
   const dual = !!(cvChan && cvChanB);
   const pick = dual ? (serve ? cvServeSlot() : cvChallengeSlot()) : null; // v1.27: 두 캠이면 마지막 바운스를 본 캠에만 · v1.58b 서브 챌린지는 서브 바운스를 가까이서 본 캠
   const slots = [];
@@ -19128,10 +20540,10 @@ function cvChRun(slot, blob, p, r) { // 챌린지 클립 하나를 판독 센터
       if (genGone()) return;
       if (aiBusy) { cvLaterSet('ch', slot, blob, p, r, '다른 판독이 아직 끝나지 않아 ' + cvChName(slot) + ' 챌린지 영상은 아래 버튼으로 뒀어요'); return; }
       vjLoadBlob(blob, cvChName(slot) + ' 챌린지 영상 도착 — 자동으로 판독해요');
-      await aiChallengeRun(r && r.ask ? Object.assign({}, p, { serveAsk: !!r.ask.serve, sideAsk: r.ask.side || null }) : p, cvChName(slot)); // v1.58b 옛 캠(서브 표시 없음)도 본폰 요청대로
+      wcChSlot = slot; wcChAt = Date.now(); /* v1.91 */ await aiChallengeRun(r && r.ask ? Object.assign({}, p, { serveAsk: !!r.ask.serve, sideAsk: r.ask.side || null }) : p, cvChName(slot)); // v1.58b 옛 캠(서브 표시 없음)도 본폰 요청대로
       try { chbDone(slot, p, r); } catch (e) {} /* chbox */
       if (r && cvLater && cvLater.req === r) { const st = $('cc-view-status'); if (st) st.textContent += ' · ' + cvChName(cvLater.slot) + ' 영상은 아래 버튼으로'; }
-    } finally { cvChRunning = Math.max(0, cvChRunning - 1); }
+    } finally { wcChSlot = null; cvChRunning = Math.max(0, cvChRunning - 1); } /* v1.91 */
   };
   cvChChain = cvChChain.then(job).catch(() => {});
   return cvChChain;
@@ -19165,6 +20577,7 @@ function cvLaterOpen(kind) {
 function cvCut() {
   if (!cvChan && !cvChanB) { toast('먼저 캠에 연결해 주세요'); return; }
   const cutMsg = { type: 'broadcast', event: 'cut', payload: { at: Date.now() } }; cvClipIn._ask = Date.now(); /* v1.88 */
+  try { chbQ(cutMsg.payload, false); } catch (e) {} /* chbox */
   if (cvChan) cvChan.send(cutMsg);
   if (cvChanB) { try { cvChanB.send(cutMsg); } catch (e) {} }
   const st = $('cc-view-status');
@@ -19200,6 +20613,7 @@ async function cvClipIn(slot, p) { // v1.54: A·B 캠 클립 공통 — 챌린�
   if (st) st.textContent = B ? '⚖️ B 캠 클립이 아래 판독 센터에 열렸어요' : '⚖️ 클립이 아래 판독 센터에 열렸어요';
 }
 async function cvStop(silent) {
+  try { wcOff('cam'); } catch (e) {} /* v1.91 */
   cvGen++; cvGenB++; // v1.54c
   if (cvChReq && cvChReq.timer) clearTimeout(cvChReq.timer); cvChReq = null; cvLaterClear(); // v1.54: B를 끊기 전에 — 끊는 사람에게 판독을 시작하지 않게
   if (cvChanB) await cvStopB(true);
