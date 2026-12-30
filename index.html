@@ -57,6 +57,7 @@ if (window.caches) addEventListener('load', async () => { try { if (!await cache
     try { if (typeof mhRec !== 'undefined' && mhRec) return true; } catch (e) {} try { if (typeof mhRecKeep === 'function' && mhRecKeep()) return true; } catch (e) {} /* v1.93b */ // v1.87 앱으로 찍기(내 영상 하이라이트) 녹화 중 — 새로고침하면 녹화가 거기서 끊김
     try { if (typeof ccStream !== 'undefined' && ccStream) return true; } catch (e) {}
     try { if (typeof ccSendMode !== 'undefined' && ccSendMode) return true; } catch (e) {}
+    try { if (TM_IOS && ccIosD.held.length) return true; } catch (e) {} /* v1.94e 못 저장한 영상을 들고 있음 */
     try { if (typeof lvCam !== 'undefined' && lvCam) return true; } catch (e) {}
     try { if (typeof live !== 'undefined' && live && !live.done) return true; } catch (e) {}
     try { if (typeof live !== 'undefined' && live && live.done && document.getElementById('lv-sum')) return true; } catch (e) {} /* v192s */
@@ -2818,7 +2819,7 @@ window.TMAuth = TMAuth;
 </script>
 <script>
 // ===== 데이터 (메모리 내 데모 데이터, 추후 서버 연동 예정) =====
-const APP_VERSION = 'v1.94';
+const APP_VERSION = 'v1.94e';
 const ME = { name: '나', ntrp: 3.5, region: '', style: '올라운더', cal: 3.5, calDelta: 0 }; /* v1.71: 데모 기본 이름은 가상('나') — 공개 코드에 회원 실명을 두지 않음. 로그인하면 서버 닉네임으로 바뀜(applyServerProfile) */
 
 /* 전국 지역(행정구역 2026-12-23 — 시·도 16, 시·군·구 227 + 제주 읍·면·동 14구역). 저장 글자: '서울 중구'·'경기 성남시 분당구'·'세종', 제주는 예전 그대로 '제주시'·'한경면' */
@@ -3498,7 +3499,7 @@ async function ccShareAllIos(segs, files) { /* 사파리는 한 번 누를 때 �
   let n = 10; try { n = parseInt(localStorage.getItem('tm-cc-batch') || '10', 10); } catch (e) {} if (!(n > 0)) n = files.length;
   const left = segs.map((s, i) => ({ at: s.at, f: files[i] })).filter(x => !ccIosSent.includes(x.at)), part = left.slice(0, n);
   if (part.length) {
-    if (await ccExportFiles(part.map(x => x.f), '클럽캠 영상') !== 'shared') return;
+    if (await ccExportFiles(part.map(x => x.f), '클럽캠 영상') !== 'shared') { ccIosKept(); return; } /* v1.94e */
     ccIosSent = ccIosSent.concat(part.map(x => x.at));
     if (left.length > part.length) { toast(part.length + '개를 넘겼어요 — [캠 영상 내보내기]를 한 번 더 누르면 다음 묶음을 보내요 (남은 ' + (left.length - part.length) + '개)', 7000); return; }
   }
@@ -5165,7 +5166,7 @@ function acctIdbDelete(name) {
   return new Promise(res => {
     let done = false; const fin = v => { if (!done) { done = true; res(v); } };
     try {
-      const rq = indexedDB.deleteDatabase(name);
+      const rq = (TM_IOS ? ccIosIdb() : indexedDB).deleteDatabase(name); /* v1.94e */
       rq.onsuccess = () => fin('ok'); rq.onerror = () => fin('error'); rq.onblocked = () => setTimeout(() => fin('blocked'), 3000);
     } catch (e) { fin('error'); }
     setTimeout(() => fin('timeout'), 8000);
@@ -5185,6 +5186,7 @@ async function acctLocalWipe(o) {
   if (o.videos) {
     if (acctDelCamOn()) { out.videosLeft = true; return out; }
     try { if (ccDb) { ccDb.close(); ccDb = null; } } catch (e) {}
+    if (TM_IOS) await ccIosWipe(); /* v1.94e */
     for (const name of ['tm-clubcam', 'tm-mhrec']) {
       const r = await acctIdbDelete(name);
       out.videos.push(name + ':' + r);
@@ -14629,7 +14631,7 @@ let mhStopB = null; /* 멈춤 화면 {at 안 찍히기 시작한 때, txt 찍은
 const mhRecMem = {}; /* 녹화 번호 → 이 화면에서 찍은 녹화의 기록. 자리가 없으면 저장소의 기록(길이·저장했는지)을 고쳐 적지 못하므로 목록은 이것을 먼저 봄 */
 const mhHoldSec = s => Math.max(1, Math.round((mhHold[s] || []).reduce((a, c) => a + c.s, 0)));
 async function mhHoldPut(s, tries) { /* 들고 있는 조각을 앞에서부터 저장. 하나가 안 되면 거기서 그침 → 그 오류(모두 들어가면 null) */
-  const a = mhHold[s] || [];
+  if (TM_IOS) await ccIosTrim(s); /* v1.94e */ const a = mhHold[s] || [];
   while (a.length) { const c = a[0]; for (let k = 1; ; k++) { try { await mhRput('chunks', c); break; } catch (e) { if (k >= tries) return e || new Error('저장 실패'); await new Promise(r => setTimeout(r, 1000)); } } if (a[0] === c) a.shift(); }
   delete mhHold[s]; return null;
 }
@@ -14691,9 +14693,9 @@ async function mhStageBack(e, files) { /* 복사가 자리 때문에 실패(또�
   try { await (await navigator.storage.getDirectory()).removeEntry('mh-src', { recursive: true }); } catch (x) {}
   mhStatus('폰 공간이 모자라 원본에서 바로 분석해요 — 사진 백업이 돌면 중간에 안 열릴 수 있어요', null); return files;
 }
-function mhRdb() { return new Promise((res, rej) => { const q = indexedDB.open('tm-mhrec', 1); q.onupgradeneeded = () => { const d = q.result; if (!d.objectStoreNames.contains('chunks')) d.createObjectStore('chunks', { keyPath: ['sess', 'i'] }); if (!d.objectStoreNames.contains('sess')) d.createObjectStore('sess', { keyPath: 'sess' }); }; q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); }
-async function mhRtx(store, mode, fn) { const d = await mhRdb(); try { return await new Promise((res, rej) => { const tx = d.transaction(store, mode), st = tx.objectStore(store); let out; const r = fn(st); if (r) r.onsuccess = () => { out = r.result; }; tx.oncomplete = () => res(out); tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error); }); } finally { d.close(); } }
-const mhRput = (store, v) => mhRtx(store, 'readwrite', st => st.put(v));
+function mhRdb(raw) { if (TM_IOS && raw !== 1) return ccIosOpen(() => mhRdb(1)); /* v1.94e */ return new Promise((res, rej) => { const q = (TM_IOS ? ccIosIdb() : indexedDB).open('tm-mhrec', 1); q.onupgradeneeded = () => { const d = q.result; if (!d.objectStoreNames.contains('chunks')) d.createObjectStore('chunks', { keyPath: ['sess', 'i'] }); if (!d.objectStoreNames.contains('sess')) d.createObjectStore('sess', { keyPath: 'sess' }); }; q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); }
+async function mhRtx(store, mode, fn, go) { if (TM_IOS && go !== 1) return ccIosTwice(() => mhRtx(store, mode, fn, 1)); /* v1.94e */ const d = await mhRdb(); try { return await new Promise((res, rej) => { const tx = d.transaction(store, mode), st = tx.objectStore(store); let out; const r = fn(st); if (r) r.onsuccess = () => { out = r.result; }; tx.oncomplete = () => res(out); tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error); }); } finally { d.close(); } }
+const mhRput = (store, v) => TM_IOS && v && v.blob ? ccIosRput(store, v) /* v1.94e */ : mhRtx(store, 'readwrite', st => st.put(v));
 const mhRsessAll = () => mhRtx('sess', 'readonly', st => st.getAll()).then(a => a || []);
 const mhRchunks = sess => mhRtx('chunks', 'readonly', st => st.getAll(IDBKeyRange.bound([sess, 0], [sess, Infinity]))).then(a => (a || []).sort((p, q) => p.i - q.i));
 async function mhRdel(sess) { await mhRtx('chunks', 'readwrite', st => st.delete(IDBKeyRange.bound([sess, 0], [sess, Infinity]))); await mhRtx('sess', 'readwrite', st => st.delete(sess)); }
@@ -14704,7 +14706,8 @@ async function mhRecCheck() { // 지난 녹화 목록(앱이 꺼졌어도 남은
   el.style.display = 'block';
   el.innerHTML = '앱으로 찍은 녹화: ' + mhRecOld.map(m => '<span style="display:inline-flex;gap:4px;align-items:center;margin:2px 6px 2px 0">' + esc(mhRecLabel(m)) + ' <button type="button" class="btn small outline" style="padding:2px 6px;font-size:11px" onclick="mhRecOpenSess(' + m.sess + ')">열기</button><button type="button" class="btn small outline" style="padding:2px 6px;font-size:11px" onclick="mhRecSaveSess(' + m.sess + ')">저장</button><button type="button" class="btn small outline" style="padding:2px 6px;font-size:11px;color:#c0392b;border-color:#c0392b" onclick="mhRecDelSess(' + m.sess + ')">지우기</button></span>').join('') + (TM_IOS_KEEP ? '<div style="line-height:1.5">' + TM_IOS_KEEP + '</div>' : '') + mhHoldSay() /* v1.93b */;
 }
-async function mhRecFile(m) { // 조각 → 한 파일(MP4면 보통 MP4로)
+async function mhRecFile(m, go) { // 조각 → 한 파일(MP4면 보통 MP4로)
+  if (TM_IOS && go !== 1) return ccIosTwice(() => mhRecFile(m, 1)); /* v1.94e */
   const ch = await mhRecParts /* v1.93b */(m.sess); if (!ch.length) throw new Error('저장된 조각이 없어요');
   let blob = new Blob(ch.map(c => c.blob), { type: m.type }); if (m.type === 'video/mp4') blob = await mp4Defrag(blob, true); /* v1.87 공 표본·랠리 시각이 벽시계 → 파일도 벽시계대로 */
   const d = new Date(m.t), nm = '테니스_녹화_' + d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0') + '_' + String(d.getHours()).padStart(2, '0') + String(d.getMinutes()).padStart(2, '0') + '.' + m.ext;
@@ -14721,8 +14724,8 @@ async function mhRecOpen(m, file) { // 찍으면서 모은 표본으로 바로 �
   await mhGo(); // 분석은 이미 됨 → 편집 화면만
 }
 async function mhRecOpenSess(sess) { if (mhBusy) { toast('만드는 중이에요 — 멈춘 뒤 다시 열어 주세요'); return; } /* v1.83 */ const m = mhRecOld.find(x => x.sess === sess); if (!m) return; mhStatus('지난 녹화 여는 중…', null); try { await mhRecOpen(m, await mhRecFile(m)); } catch (e) { mhStatus('열지 못했어요: ' + ((e && e.message) || e), null); } }
-async function mhRecSaveSess(sess) { const m = mhRecOld.find(x => x.sess === sess); if (!m) return; try { const c0 = TM_IOS && mhRecSaveSess.c, fl = c0 && c0.sess === sess ? c0.fl : await mhRecFile(m); if (TM_IOS) mhRecSaveSess.c = { sess, fl }; const r = await ccExportFiles([fl], '테니스 녹화'); if (r === 'shared') mhRecSaveSess.c = null; if (r !== 'cancel' && r !== 'none') { m.saved = r === 'shared' ? true : 'dl'; await mhRecPutSaved /* v1.93b */(m); await mhRecCheck(); } } catch (e) { toast('저장하지 못했어요: ' + ((e && e.message) || e)); } }
-async function mhRecSaveCur() { if (!mhRecCur) return; const r = await ccExportFiles([mhRecCur.file], '테니스 녹화'); if (r !== 'cancel' && r !== 'none') { mhRecCur.m.saved = r === 'shared' ? true : 'dl'; try { await mhRecPutSaved /* v1.93b */(mhRecCur.m); } catch (e) {} await mhRecCheck(); } }
+async function mhRecSaveSess(sess) { const m = mhRecOld.find(x => x.sess === sess); if (!m) return; try { const c0 = TM_IOS && mhRecSaveSess.c, fl = c0 && c0.sess === sess ? c0.fl : await mhRecFile(m); if (TM_IOS) mhRecSaveSess.c = { sess, fl }; const r = await ccExportFiles([fl], '테니스 녹화'); if (r === 'shared') mhRecSaveSess.c = null; else if (TM_IOS) ccIosFiles().catch(() => {}); /* v1.94e */ if (r !== 'cancel' && r !== 'none') { m.saved = r === 'shared' ? true : 'dl'; await mhRecPutSaved /* v1.93b */(m); await mhRecCheck(); } } catch (e) { toast('저장하지 못했어요: ' + ((e && e.message) || e)); } }
+async function mhRecSaveCur() { if (!mhRecCur) return; const r = await ccExportFiles([mhRecCur.file], '테니스 녹화'); if (TM_IOS && r !== 'shared') ccIosFiles().catch(() => {}); /* v1.94e */ if (r !== 'cancel' && r !== 'none') { mhRecCur.m.saved = r === 'shared' ? true : 'dl'; try { await mhRecPutSaved /* v1.93b */(mhRecCur.m); } catch (e) {} await mhRecCheck(); } }
 async function mhRecDelSess(sess) { const m = mhRecOld.find(x => x.sess === sess); if (!m) return; if (!confirm(mhRecLabel(m) + ' 녹화를 폰의 앱 저장 공간에서 지울까요?' + (m.saved === 'dl' ? ' 다운로드 폴더(내 파일 › 다운로드)에 파일이 있는지 먼저 확인해 주세요 — 지우면 되돌릴 수 없어요.' : m.saved ? '' : ' 아직 사진첩에 저장하지 않았어요 — 지우면 되돌릴 수 없어요.'))) return; try { await mhRdel(sess); } catch (e) {} delete mhHold[sess]; /* v1.93b */ await mhRecCheck(); }
 function mhRecInfo(t) { const el = $('mh-rinfo'); if (el) el.textContent = t; }
 function mhRecVideoC() { let big = /Android/i.test(navigator.userAgent) && !/iP(hone|ad|od)/.test(navigator.userAgent); try { if (big && !(window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported('video/mp4'))) big = false; if (big && typeof ccResPref === 'function' && ccResPref() === '720') big = false; } catch (e) { big = false; } /* v1.73b: MP4 녹화를 지원(크롬 126+)하고 클럽캠 화질이 720p(설정·자동 낮춤)가 아닐 때만 */ return { facingMode: { ideal: 'environment' }, width: { ideal: big ? 1920 : 1280 }, height: { ideal: big ? 1080 : 720 }, frameRate: { ideal: 60 } }; } // v1.73: 안드로이드는 1080p(720p는 세로 하이라이트에 실제 화소가 405px뿐), 아이폰은 그대로
@@ -14752,7 +14755,7 @@ async function mhRecGo(camP, au) {
   const R = mhRec = { stream, rec, m, i: 0, q: Promise.resolve(), t0p: performance.now(), busy: false, k: 0, lastMt: 0, ts: [0, 0, 0], band: null, ready: false, failN: 0, stopping: false, wake: null, timer: null };
   R.pool = [0, 1, 2].map(() => { const c = document.createElement('canvas'); c.width = 512; c.height = 288; return c; });
   try { await mhRput('sess', m); } catch (e) { mhStatus(!TM_IOS && ccNoRoomErr(e) ? '저장할 자리가 없어서 녹화를 시작하지 못했어요. 앱 안의 지난 녹화를 저장한 뒤 지우거나, 폰 저장 공간을 비워 주세요' : /* v1.93b */ '앱 저장 공간을 열지 못해 녹화할 수 없어요: ' + ((e && e.message) || e), null); mhRecCleanup(); return; }
-  rec.ondataavailable = e => { if (!e.data || !e.data.size) return; if (!TM_IOS) return mhRecPut(R, e.data); /* v1.93b */ const i = R.i++, blob = e.data; R.q = R.q.then(() => mhRput('chunks', { sess, i, blob })).catch(err => { R.failN++; mhRecInfo('영상 조각 저장 실패 — 폰 저장 공간을 확인해 주세요 (' + ((err && err.message) || err) + ')'); toast('녹화 저장이 안 되고 있어요 — 저장 공간을 확인해 주세요'); }); };
+  rec.ondataavailable = e => { if (TM_IOS && e.data && !e.data.size) ccIosNil(rec); /* v1.94e */ if (!e.data || !e.data.size) return; if (!TM_IOS) return mhRecPut(R, e.data); /* v1.93b */ if (TM_IOS) ccIosRec(R, e.data); /* v1.94e */ };
   rec.addEventListener('start', () => { R.started = true; }); rec.addEventListener('stop', () => { R.recEnded = true; }); /* v1.74e: 브라우저 첫 녹화는 'start'가 1.6~4초 늦고 그 전 장면은 브라우저가 버림(그 전에 멈추면 조각 0바이트) — 줄은 시작 전엔 '녹화 준비 중', 끝까지 조각이 없으면 mhRecStop2가 'empty' */
   stream.getVideoTracks().forEach(t => t.addEventListener('ended', () => { if (mhRec === R && !R.stopping) { mhRecStop('카메라가 끊겨서 여기까지 저장해요…').then(r => toastVis(r === 'empty' ? '카메라가 끊겨서 녹화가 저장되지 않았어요 — 녹화가 시작되기 전이었어요' : '카메라가 끊겨서 여기까지 저장했어요', 8000)); /* v1.73: 이유는 녹화 화면 줄에, 알림은 화면이 닫히고 폰을 다시 볼 때 */ } }));
   rec.start(TM_IOS ? 1000 : 5000);
@@ -14789,7 +14792,7 @@ async function mhRecStop(why) { // v1.73: 멈춘 이유를 녹화 화면 줄에(
 }
 async function mhRecStop2(R) {
   await new Promise(res => { if (R.rec.state === 'inactive') return res(); R.rec.onstop = () => setTimeout(res, 50); try { R.rec.stop(); } catch (e) { res(); } setTimeout(res, 4000); });
-  try { await R.q; } catch (e) {}
+  try { await R.q; } catch (e) {} if (TM_IOS) await ccIosRecEnd(R); /* v1.94e */
   const m = R.m; m.dur = (performance.now() - R.t0p) / 1000;
   let empty = false; if (R.recEnded && !R.i) { try { empty = !(await mhRchunks(m.sess)).length; } catch (e) {} } /* v1.74e: 녹화기가 끝까지(stop 이벤트) 비지 않은 조각을 하나도 안 냄 = 영상 없음 → 빈 기록은 지우고 사실대로. stop을 못 본 4초 시한 경로는 늦은 조각이 올 수 있어 예전 그대로 */
   if (empty) { try { await mhRdel(m.sess); } catch (e) {} } else { try { await mhRput('sess', m); } catch (e) {} }
@@ -18170,7 +18173,7 @@ function ccSessionRecord(sent) { // v1.89 sent: 로그인 없이(또는 인터�
 document.addEventListener('DOMContentLoaded', () => { ccSessionSync(); setInterval(ccSessionSync, 60000); }); // v1.52 오늘 확인한 것만 체크된 채로 · v1.52c 1분마다·화면 복귀 때도
 document.addEventListener('visibilitychange', () => { if (!document.hidden) ccSessionSync(); });
 window.addEventListener('pageshow', () => ccSessionSync());
-function ccStatus(t) { const el = $('cc-cam-status'); if (el) el.textContent = t; const f = $('cc-full-sub'); if (f) f.textContent = t; const s2 = $('cc-send-status'); if (s2) s2.textContent = ccSendMode ? t : ''; }
+function ccStatus(t) { if (TM_IOS) t = ccIosStat(t); /* v1.94e */ const el = $('cc-cam-status'); if (el) el.textContent = t; const f = $('cc-full-sub'); if (f) f.textContent = t; const s2 = $('cc-send-status'); if (s2) s2.textContent = ccSendMode ? t : ''; }
 let ccVoiceOn = true; try { ccVoiceOn = localStorage.getItem('tm-cc-voice') !== '0'; } catch (e) {}
 function ccBatchSet(v) { try { localStorage.setItem('tm-cc-batch', String(parseInt(v, 10) || 0)); } catch (e) {} }
 document.addEventListener('DOMContentLoaded', () => { const b = $('cc-batch'); if (b) { try { const v = localStorage.getItem('tm-cc-batch'); if (v != null) b.value = v; } catch (e) {} } });
@@ -18292,7 +18295,7 @@ function ccEcoBtns() {
   const f = $('cc-full-eco'); if (f) { f.textContent = ccEco ? '절전 끄기' : '절전'; f.classList.toggle('hot', !!ccEco); }
 }
 function ccEcoInfo() {
-  { const t = $('cc-eco-t'), bad = ccSpaceStopped ? '녹화가 멈춰 있어요' : ccSaveFailN && ccStream ? '영상이 저장되지 않고 있어요' : ''; if (t) { t.textContent = bad || '절전 녹화 중'; t.style.color = bad ? '#ff6b5e' : '#d4e94e'; } } /* v1.93b */
+  { const t = $('cc-eco-t'), bad = ccSpaceStopped ? '녹화가 멈춰 있어요' : TM_IOS && ccIosBand() ? ccIosBand().t /* v1.94e */ : ccSaveFailN && ccStream ? '영상이 저장되지 않고 있어요' : ''; if (t) { t.textContent = bad || '절전 녹화 중'; t.style.color = bad ? '#ff6b5e' : '#d4e94e'; } } /* v1.93b */
   const el = $('cc-eco-info'); if (!el) return;
   const m = ccEcoSince ? Math.round((Date.now() - ccEcoSince) / 60000) : 0;
   el.textContent = '캠 코드 ' + (ccCode || '—') + ' · 영상 ' + ccSegN + '개 · 절전 ' + m + '분' + (ccRec && ccRec.state === 'recording' ? ' · 녹화 중' : ' · 녹화 아님');
@@ -18315,7 +18318,7 @@ function ccFullSync() {
 window.addEventListener('resize', () => { if (ccFull) setTimeout(() => { try { clDraw(); } catch (e) {} }, 120); });
 // ── iOS 대응: 백그라운드 다녀오면 카메라 트랙이 ended/muted 되어 검은 화면 → 자동 재획득 (v0.51) ──
 let ccReacq = false, ccReacqFail = 0;
-function ccHardReload() { // iOS는 카메라가 한 번 죽으면 페이지를 새로 열어야 살아나는 경우가 많음. 보정·코드·세그먼트는 저장돼 있음
+function ccHardReload(auto) { if (TM_IOS && auto !== 2 && ccIosLeft()) return ccIosReload(auto); /* v1.94e 들고 있는 영상부터 저장해 보고, 남으면 물어봄 */ // iOS는 카메라가 한 번 죽으면 페이지를 새로 열어야 살아나는 경우가 많음. 보정·코드·세그먼트는 저장돼 있음
   try { sessionStorage.setItem('tm-cc-autostart', '1'); } catch (e) {}
   location.reload();
 }
@@ -18353,7 +18356,7 @@ function ccMaybeAutoReload(reason) {
   if (ccReloadT) return; // v1.51e 이미 예약됨
   try { sessionStorage.setItem('tm-cc-reloads', String(n + 1)); } catch (e) {}
   ccStatus('🔄 카메라가 안 살아나서 3초 뒤 새로고침해요 (' + reason + ') — 자동으로 다시 켜집니다');
-  ccRetryCancel(); ccReloadT = setTimeout(() => { ccReloadT = null; ccHardReload(); }, 3000);
+  ccRetryCancel(); ccReloadT = setTimeout(() => { ccReloadT = null; if (TM_IOS) ccHardReload(1); /* v1.94e */ else ccHardReload(); }, 3000);
 }
 function ccTrackDead() {
   if (!ccStream) return false;
@@ -18499,9 +18502,10 @@ function ccRenderSegInfo() {
 }
 
 // --- 폰 내부 저장(IndexedDB) — 서버로는 ✂️ 클립만 올라감 ---
-function ccOpenDb() {
+function ccOpenDb(raw) {
+  if (TM_IOS && raw !== 1) return ccIosOpen(() => ccOpenDb(1)); /* v1.94e 끊겼으면 새 틀에서 */
   return new Promise((res, rej) => {
-    const rq = indexedDB.open('tm-clubcam', 2);
+    const rq = (TM_IOS ? ccIosIdb() : indexedDB).open('tm-clubcam', 2);
     rq.onupgradeneeded = () => { const db = rq.result; if (!db.objectStoreNames.contains('segs')) db.createObjectStore('segs', { keyPath: 'at' }); if (!db.objectStoreNames.contains('hl')) db.createObjectStore('hl', { keyPath: 'at' }); };
     rq.onsuccess = () => res(rq.result);
     rq.onerror = () => rej(rq.error);
@@ -18510,8 +18514,8 @@ function ccOpenDb() {
 function ccPutSeg(at, blob) {
   return new Promise((res, rej) => {
     const tx = ccDb.transaction('segs', 'readwrite');
-    tx.objectStore('segs').put({ at, blob });
-    tx.oncomplete = res; tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error || new Error('저장이 중단됨')); if (TM_IOS) setTimeout(() => rej(new Error('저장이 30초 넘게 끝나지 않음')), 30000); /* v1.90i 끝나지 않는 저장은 녹화를 멈춘 채 알림도 없었음 */
+    const rq = tx.objectStore('segs').put({ at, blob }); if (TM_IOS) rq.onerror = () => rej(rq.error || tx.error || new Error('글 없는 오류')); /* v1.94e 사파리는 이때 tx.error가 비어 있을 수 있어 까닭을 잃었음 */
+    tx.oncomplete = res; tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error || new Error('저장이 중단됨')); if (TM_IOS) setTimeout(() => rej(new Error('저장이 30초 넘게 끝나지 않음')), 30000); /* v1.90i 끝나지 않는 저장은 녹화를 멈춘 채 알림도 없었음 */ if (TM_IOS) ccIosD.rej = rej; /* v1.94e */
   });
 }
 let ccQuota = null; // {used, quota} MB (v0.76)
@@ -18537,7 +18541,7 @@ function ccShowLog() { // 설정 › 저장 이력 보기
   const el = $('cc-log'); if (!el) return;
   if (!el.hidden) { el.hidden = true; return; }
   let arr = []; try { arr = JSON.parse(localStorage.getItem('tm-cclog') || '[]'); } catch (e) {}
-  const name = { boot: '앱 시작', start: '캠 시작', stop: '캠 종료', save: '구간 저장', 'save-fail': '저장 실패', prune: '자동 정리(오래된 구간 삭제)', 'clear-all': '전부 지우기(버튼)', 'clear-export': '내보내기 후 지우기', persist: '영구 보관 요청', 'send-wait': 'PC 전송 대기(카메라 없이)', 'clear-pc': 'PC로 보낸 뒤 지우기', fps: '카메라 장수', 'fps-low': '720p로 낮춤', 'fps-dark': '카메라가 느림(어두움)', 'fps-res': '720p 기억', 'fps-same': '720p도 같음', 'fps-migrate': '720p 표시 지움', recfps: '녹화 장수', 'recfps-note': '녹화 장수 메모', 'codec-switch': '녹화 형식 H.264로', 'codec-revert': '녹화 형식 되돌림', 'seg-bad': '영상 파일 이상', 'res-live': '해상도 바꿈', 'res-live-fail': '해상도 바꾸기 실패', 'cal-rescale': '보정 크기 맞춤', fs: '전체 화면', 'orient-lock': '가로 고정', 'orient-lock-fail': '가로 고정 실패', 'orient-lost': '가로 고정 풀림', 'orient-back': '가로 다시 고정', 'orient-change': '화면 방향 바뀜', 'orient-warn': '영상이 세로', 'zoom-on': '줌 걸림', fpstest: '초당 장수 시험', 'lens-pin': '렌즈 고정(이번 세션)', 'reopen-hard': '카메라 멈추고 다시 열기', reacq: '카메라 다시 열기', 'reacq-fail': '카메라 다시 열기 실패', 'orient-mismatch': '화면은 가로인데 영상이 세로', 'consent-missing': '동의 확인 없이 이어서 촬영', 'consent-session': '그날 촬영 동의 확인 기록', 'codec-hw': '인코더 종류', 'lens-wait': '렌즈 바꾸기 미룸', 'rec-resize': '영상 크기 바뀜 → 새 조각', 'rec-error': '녹화기 오류', 'reacq-retry': '카메라 다시 열기(자동)', 'auto-restart-retry': '자동 재시작 다시', 'cam-down': '알림(사람 필요)', 'cam-up': '알림 해제', 'reopen': '카메라 멈추고 다시 열기', 'lens-changed': '다른 렌즈로 열림', 'reload-cancel': '새로고침 취소', 'auto-restart-fail': '자동 재시작 실패', 'space-warn': '자리 얼마 안 남음', 'space-ok': '자리가 생겨 계속 찍음', 'space-stop': '녹화 멈춤', 'save-again': '저장 다시 해 보기', 'keep-soon': '보관 상한이 다 됨', wall: '저장이 막힘', 'wall-here': '정말로 막힌 자리', 'wall-over': '막혔던 자리를 넘김', 'wall-past': '보이는 한도를 넘겨 저장됨', spare: '비상용 자리 만듦', 'spare-fail': '비상용 자리 못 만듦', junk: '쓰다 만 비상용 자리 지움', 'segs-gone': '앞 영상이 없어짐', 'save-retry': '저장 다시 함', room: '찍을 수 있는 시간', 'room-real': '앱이 직접 잰 자리', 'hl-fail': '하이라이트 저장 실패', 'alert-test': '알림 시험', 'mhsrc-clear': '하이라이트용 복사본 지우기', 'mhrec-stop': '앱으로 찍기 멈춤', 'mhrec-save': '앱으로 찍기 저장' };
+  const name = { boot: '앱 시작', ...(TM_IOS ? CC_IOS_LOG : null) /* v1.94e */, start: '캠 시작', stop: '캠 종료', save: '구간 저장', 'save-fail': '저장 실패', prune: '자동 정리(오래된 구간 삭제)', 'clear-all': '전부 지우기(버튼)', 'clear-export': '내보내기 후 지우기', persist: '영구 보관 요청', 'send-wait': 'PC 전송 대기(카메라 없이)', 'clear-pc': 'PC로 보낸 뒤 지우기', fps: '카메라 장수', 'fps-low': '720p로 낮춤', 'fps-dark': '카메라가 느림(어두움)', 'fps-res': '720p 기억', 'fps-same': '720p도 같음', 'fps-migrate': '720p 표시 지움', recfps: '녹화 장수', 'recfps-note': '녹화 장수 메모', 'codec-switch': '녹화 형식 H.264로', 'codec-revert': '녹화 형식 되돌림', 'seg-bad': '영상 파일 이상', 'res-live': '해상도 바꿈', 'res-live-fail': '해상도 바꾸기 실패', 'cal-rescale': '보정 크기 맞춤', fs: '전체 화면', 'orient-lock': '가로 고정', 'orient-lock-fail': '가로 고정 실패', 'orient-lost': '가로 고정 풀림', 'orient-back': '가로 다시 고정', 'orient-change': '화면 방향 바뀜', 'orient-warn': '영상이 세로', 'zoom-on': '줌 걸림', fpstest: '초당 장수 시험', 'lens-pin': '렌즈 고정(이번 세션)', 'reopen-hard': '카메라 멈추고 다시 열기', reacq: '카메라 다시 열기', 'reacq-fail': '카메라 다시 열기 실패', 'orient-mismatch': '화면은 가로인데 영상이 세로', 'consent-missing': '동의 확인 없이 이어서 촬영', 'consent-session': '그날 촬영 동의 확인 기록', 'codec-hw': '인코더 종류', 'lens-wait': '렌즈 바꾸기 미룸', 'rec-resize': '영상 크기 바뀜 → 새 조각', 'rec-error': '녹화기 오류', 'reacq-retry': '카메라 다시 열기(자동)', 'auto-restart-retry': '자동 재시작 다시', 'cam-down': '알림(사람 필요)', 'cam-up': '알림 해제', 'reopen': '카메라 멈추고 다시 열기', 'lens-changed': '다른 렌즈로 열림', 'reload-cancel': '새로고침 취소', 'auto-restart-fail': '자동 재시작 실패', 'space-warn': '자리 얼마 안 남음', 'space-ok': '자리가 생겨 계속 찍음', 'space-stop': '녹화 멈춤', 'save-again': '저장 다시 해 보기', 'keep-soon': '보관 상한이 다 됨', wall: '저장이 막힘', 'wall-here': '정말로 막힌 자리', 'wall-over': '막혔던 자리를 넘김', 'wall-past': '보이는 한도를 넘겨 저장됨', spare: '비상용 자리 만듦', 'spare-fail': '비상용 자리 못 만듦', junk: '쓰다 만 비상용 자리 지움', 'segs-gone': '앞 영상이 없어짐', 'save-retry': '저장 다시 함', room: '찍을 수 있는 시간', 'room-real': '앱이 직접 잰 자리', 'hl-fail': '하이라이트 저장 실패', 'alert-test': '알림 시험', 'mhsrc-clear': '하이라이트용 복사본 지우기', 'mhrec-stop': '앱으로 찍기 멈춤', 'mhrec-save': '앱으로 찍기 저장' };
   const pad = x => String(x).padStart(2, '0');
   el.textContent = (ccQuota ? '저장 공간 ' + ccQuota.used + ' / ' + ccQuota.quota + 'MB\n' : '') + (arr.length ? arr.slice().reverse().map(x => { const d = new Date(x.t); return pad(d.getMonth() + 1) + '/' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ' ' + (name[x.k] || x.k) + (x.d ? ' — ' + x.d : ''); }).join('\n') : '이력이 없어요 (v0.76부터 기록)');
   el.hidden = false;
@@ -18569,7 +18573,7 @@ async function ccStoreCheck() { // v1.35 저장소 확인: 0개가 진짜 없음
   const L = []; const mb = x => Math.round(x / 1048576);
   try { if (navigator.storage && navigator.storage.estimate) { const e = await navigator.storage.estimate(); L.push('브라우저 저장 공간: ' + mb(e.usage || 0) + 'MB 사용 / 한도 ' + mb(e.quota || 0) + 'MB' + (e.usageDetails && e.usageDetails.indexedDB != null ? ' (영상 저장소 ' + mb(e.usageDetails.indexedDB) + 'MB)' : '')); } } catch (e) { L.push('저장 공간 확인 실패: ' + e.message); }
   try { if (navigator.storage && navigator.storage.persisted) L.push('영구 보관: ' + ((await navigator.storage.persisted()) ? '예' : '아니오')); } catch (e) {}
-  let db = ccDb;
+  let db = TM_IOS ? await ccIosLive() /* v1.94e 끊겼으면 다시 이어서 봄 */ : ccDb;
   try { if (!db) db = ccDb = await ccOpenDb(); L.push('영상 저장소 열기: 성공'); } catch (e) { L.push('영상 저장소 열기 실패: ' + (e && (e.name + ' ' + e.message))); }
   if (db) {
     try {
@@ -18581,7 +18585,8 @@ async function ccStoreCheck() { // v1.35 저장소 확인: 0개가 진짜 없음
   }
   if (!TM_IOS) el.textContent = L.join('\n') + '\n자리를 재는 중이에요(길어야 10초)…'; await ccStoreRoom(L); /* v1.93b */
   if (ccDbErr) L.push('앱 시작 때 오류: ' + ccDbErr);
-  L.push('앱 ' + APP_VERSION + ' · ' + (!TM_IOS ? ccBrowser() : /* v1.93b */ /SamsungBrowser/.test(navigator.userAgent) ? '삼성 인터넷' : /Chrome\//.test(navigator.userAgent) ? '크롬' : '기타 브라우저') + (matchMedia('(display-mode: standalone)').matches ? ' (홈 화면 앱)' : ''));
+  if (TM_IOS) ccIosLines(L); /* v1.94e */
+  L.push('앱 ' + APP_VERSION + ' · ' + (!TM_IOS ? ccBrowser() : /* v1.93b */ ccIosVer() /* v1.94e */) + (matchMedia('(display-mode: standalone)').matches ? ' (홈 화면 앱)' : ''));
   let arr = []; try { arr = JSON.parse(localStorage.getItem('tm-cclog') || '[]'); } catch (e) {}
   const pad = x => String(x).padStart(2, '0');
   L.push('— 최근 이력 —'); arr.slice(-30).reverse().forEach(x => { const t = new Date(x.t); L.push(pad(t.getMonth() + 1) + '/' + pad(t.getDate()) + ' ' + pad(t.getHours()) + ':' + pad(t.getMinutes()) + ' ' + x.k + (x.d ? ' — ' + x.d : '')); });
@@ -18633,7 +18638,7 @@ async function ccRtcSend(dc) { // 캠: 세그먼트 전부를 순서대로 (meta
   for (let i = 0; i < segs.length; i++) {
     const seg = segs[i]; if (!seg || !seg.blob) continue;
     dc.send(JSON.stringify({ t: 'meta', name: ccSegName(seg), at: seg.at, size: seg.blob.size, type: seg.blob.type || 'video/mp4', i, n: segs.length })); // v1.73: at = 조각 키(PC가 이걸로 답함)
-    const buf = await seg.blob.arrayBuffer();
+    const buf = await (TM_IOS ? ccIosBytes(seg) /* v1.94e */ : seg.blob.arrayBuffer());
     for (let o = 0; o < buf.byteLength; o += CH) { if (dc.readyState !== 'open') return; await waitLow(); dc.send(buf.slice(o, o + CH)); }
     dc.send(JSON.stringify({ t: 'end', i }));
     ccStatus('📥 PC로 보내는 중 ' + (i + 1) + '/' + segs.length + ' · ' + Math.round(seg.blob.size / 1048576) + 'MB');
@@ -18737,7 +18742,7 @@ function cvPullMsg(data) {
   }).catch(() => { if (cur) cur.bad = true; }); // v1.73: 쓰기 실패는 그 파일만 표시
   else P.chunks.push(data);
 }
-function ccAllSegs() { return ccAllSegs1().catch(() => ccOpenDb().then(d => { try { ccDb.close(); } catch (e) {} ccDb = d; return ccAllSegs1(); })); } /* v1.90i 사파리가 연결을 끊으면(WebKit 273827) 영상이 있는데도 '없어요'라고 했음 */
+function ccAllSegs() { if (TM_IOS) return ccIosDo(ccAllSegs1, 1); /* v1.94e */ return ccAllSegs1().catch(() => ccOpenDb().then(d => { try { ccDb.close(); } catch (e) {} ccDb = d; return ccAllSegs1(); })); } /* v1.90i 사파리가 연결을 끊으면(WebKit 273827) 영상이 있는데도 '없어요'라고 했음 */
 function ccAllSegs1() {
   return new Promise((res, rej) => {
     const rq = ccDb.transaction('segs', 'readonly').objectStore('segs').getAll();
@@ -18747,7 +18752,7 @@ function ccAllSegs1() {
 }
 async function ccDelSegs(keys) { // v1.73: 내보낸 조각만 지움(그사이 새로 녹화된 조각은 남김) — 키 = at
   ccFreeU0 = await ccFreeMark(); ccSegBase = -1; /* v1.93b 지우기 전 쓴 것 */
-  await new Promise((res, rej) => {
+  if (TM_IOS) await ccIosDel(keys || []); else /* v1.94e */ await new Promise((res, rej) => {
     const tx = ccDb.transaction('segs', 'readwrite'), st = tx.objectStore('segs');
     (keys || []).forEach(k => { if (k != null) st.delete(k); });
     tx.oncomplete = res; tx.onerror = () => rej(tx.error);
@@ -18757,7 +18762,7 @@ async function ccDelSegs(keys) { // v1.73: 내보낸 조각만 지움(그사이 
 async function ccSegCount() { const b0 = ccSegBytes; try { const segs = await ccAllSegs(); ccSegN = segs.length; ccSegBytes = segs.reduce((a, x) => a + ((x.blob && x.blob.size) || 0), 0); ccSegBase = ccSegN; ccFreeDone(b0 - ccSegBytes); } catch (e) {} ccRenderSegInfo(); ccRoomShow().catch(() => {}); /* v1.93b */ } // v1.73: 지운 뒤 개수만 다시(앱 시작 기록·persist 요청 없이)
 async function ccClearSegs() {
   ccFreeU0 = await ccFreeMark(); ccSegBase = -1; /* v1.93b */
-  await new Promise((res, rej) => {
+  if (TM_IOS) await ccIosDel(null); else /* v1.94e */ await new Promise((res, rej) => {
     const tx = ccDb.transaction('segs', 'readwrite');
     tx.objectStore('segs').clear();
     tx.oncomplete = res; tx.onerror = () => rej(tx.error);
@@ -18945,7 +18950,7 @@ function ccToggle() { // v1.56: 켜는 중에 또 부르면(두 번 탭·자동 
   if (!ccChan && tmStoreBlocked(ccAutoRestarting)) return Promise.resolve(); /* v1.71: 스토어 앱에서는 클럽캠을 켜지 않음(끄기는 됨). await 전 동기 검사 — 카메라 요청은 여전히 탭 직후 첫 요청 */
   if (ccStartP) return ccStartP;
   const sb = $('cc-start-btn'), was = sb ? sb.textContent : '', stopping = !!ccChan && !ccSendMode;
-  const p = ccToggleRun(); ccStartP = p;
+  const p = ccToggleRun(); ccStartP = p; if (TM_IOS && !stopping) ccIosArm(); /* v1.94e 저장 지킴이 — 카메라 요청은 이미 나갔음 */
   if (sb && !stopping) sb.textContent = '클럽캠 켜는 중…';
   const done = () => { if (ccStartP === p) ccStartP = null; if (sb && sb.textContent === '클럽캠 켜는 중…') sb.textContent = was; };
   p.then(done, done);
@@ -18960,7 +18965,7 @@ async function ccToggleRun() {
   const camReq = navigator.mediaDevices.getUserMedia(ccCamConstraints()); // iOS: 탭 직후(어떤 await보다 먼저) 요청해야 허용됨 (v0.58)
   ccTtsUnlock(); // v1.13: 같은 탭 안에서 음성 합성도 열어 둠(안 하면 본폰 콜이 채널로 와도 iOS가 말하지 않음)
   ccLandscapeLock(); // v1.30: 안드로이드 가로 고정(탭 안에서)
-  camReq.catch(() => {}); try { ccProbeHalt(); } catch (e) {} /* v1.93b 자리를 재던 중이면 그만둠(카메라 요청 뒤) */
+  camReq.catch(() => {}); try { ccProbeHalt(); } catch (e) {} /* v1.93b 자리를 재던 중이면 그만둠(카메라 요청 뒤) */ if (TM_IOS) ccIosCam(camReq); /* v1.94e 기다리지 않음 */
   const claimP = ccClaimCode(); // v1.56: 카메라가 열리는 동안 코드 등록(5초 제한)
   if (cvChan) await cvStop(true); // 한 폰에서 캠+뷰어 동시 방지
   try {
@@ -18978,7 +18983,7 @@ async function ccToggleRun() {
   ccRoomReset(); /* v1.93b */
   { let ru = ''; try { ru = sessionStorage.getItem('tm-cc-running-uid') || ''; } catch (e) {} ccSessUid = startUid || ccUid() || ru || ''; try { if (ccSessUid) sessionStorage.setItem('tm-cc-running-uid', ccSessUid); } catch (e) {} } // v1.57c: 이 세션을 켠 계정
   ccChan = CC_NOCHAN; ccCode = ccMyCode(); try { ccRenderGate(); } catch (e) {} // v1.57e 캠 화면 표시 다시 판단 · v1.57: 녹화를 먼저 — 중계 채널은 아래 ccJoinLoop가 따로(안 되면 녹화는 그대로 두고 다시)
-  try { sessionStorage.setItem('tm-cc-running', '1'); sessionStorage.setItem('tm-cc-alive', String(Date.now())); } catch (e) {} try { ccDownAlert(false); } catch (e) {} // v1.29: 전화 중 크롬이 페이지를 꺼도 새로 열리면 자동 재시작
+  try { sessionStorage.setItem('tm-cc-running', '1'); sessionStorage.setItem('tm-cc-alive', String(Date.now())); } catch (e) {} try { ccDownAlert(false); } catch (e) {} if (TM_IOS) ccIosOn(); /* v1.94e */ // v1.29: 전화 중 크롬이 페이지를 꺼도 새로 열리면 자동 재시작
   $('cc-cam-wrap').style.display = 'block'; $('cc-view-wrap').style.display = 'none'; // 보이는 상태에서 붙여야 iOS가 로드함 (v0.59)
   const v = $('cc-cam'); ccBindVideo(ccStream);
   ccPreviewStart(true); // 항상 캔버스로 표시 (v0.62)
@@ -19033,7 +19038,7 @@ function ccStartRec() {
   const mime = ccFmt.mime;
   let rec; try { rec = ccRec = new MediaRecorder(ccStream, mime ? { mimeType: mime, videoBitsPerSecond: ccBitrate(), videoKeyFrameIntervalDuration: 1000 } : undefined); } catch (e) { ccRec = null; ccLog('rec-error', 'new ' + ((e && e.name) || '') + ' ' + (mime || '')); if (ccFmt.type === 'video/mp4' && ccCodecPref() === 'auto' && !ccRecRetry) { try { localStorage.setItem('tm-cc-codec-auto', 'vp8'); } catch (x) {} ccLog('codec-revert', 'H.264 녹화기를 못 열어 VP8로'); ccRecRetry = true; try { ccStartRec(); } finally { ccRecRetry = false; } } return; } // v1.50b // v1.32 화질 설정에 따른 비트레이트 // v1.26: 1초마다 키프레임(조각을 빼고 이어 붙여도 바로 복원 — 폴드3 기본은 3.4초)
   if (ccRec.mimeType) ccFmt.type = ccRec.mimeType.startsWith('video/mp4') ? 'video/mp4' : 'video/webm', ccFmt.ext = ccFmt.type === 'video/mp4' ? 'mp4' : 'webm';
-  ccRec.ondataavailable = e => { if (rec !== ccRec) return; /* v1.48b 다른 녹화기 조각은 버림 */ if (e.data && e.data.size) { const at = Date.now(); if (!ccChunks.length) ccRecT0 = at - ccRecAt > 1500 ? at - 1000 : ccRecAt; ccChunks.push({ blob: e.data, at }); ccLastChunkAt = at; } };
+  ccRec.ondataavailable = e => { if (rec !== ccRec) return; /* v1.48b 다른 녹화기 조각은 버림 */ if (e.data && e.data.size) { const at = Date.now(); if (!ccChunks.length) ccRecT0 = at - ccRecAt > 1500 ? at - 1000 : ccRecAt; ccChunks.push({ blob: e.data, at }); ccLastChunkAt = at; if (TM_IOS) ccIosKeep(ccChunks[ccChunks.length - 1]); /* v1.94e */ } else if (TM_IOS) ccIosNil(rec); /* v1.94e 빈 덩이 */ };
   ccRec.onerror = e => { if (rec !== ccRec) return; try { ccLog('rec-error', String((e && e.error && e.error.name) || 'error')); } catch (x) {} }; // v1.29: 지킴이가 다시 시작
   try { ccRec.start(1000); } catch (e) { ccLog('rec-error', 'start ' + ((e && e.name) || '') + ' ' + (mime || '')); if (ccFmt.type === 'video/mp4' && ccCodecPref() === 'auto' && !ccRecRetry) { try { localStorage.setItem('tm-cc-codec-auto', 'vp8'); } catch (x) {} ccLog('codec-revert', 'H.264 녹화를 시작 못 해 VP8로'); ccRec = null; ccRecRetry = true; try { ccStartRec(); } finally { ccRecRetry = false; } } return; } // 1초 단위 청크 · v1.50b 못 열면 VP8로 한 번
   try { ccFpsSchedule(); } catch (e) {} // v1.46 초당 장수 점검
@@ -19060,23 +19065,25 @@ async function ccSealSeg() { // 녹화를 멈추고 현재 구간을 통째로 �
   const chunks = ccChunks; ccChunks = []; // v1.30: 저장한 조각은 비움(녹화 재시작 전에 또 저장해도 중복 없음)
   if (chunks.length > 1) { const lastAt = chunks[chunks.length - 1].at, ty = (segMeta && segMeta.codec) || (ccFmt && ccFmt.type) || 'video/webm'; ccPrevChunks = { c: [chunks[0]].concat(chunks.slice(1).filter(c => c.at >= lastAt - 62000)), type: ty, ext: ty.indexOf('mp4') >= 0 ? 'mp4' : 'webm' }; } // v1.58b 챌린지가 바로 앞 구간을 볼 수 있게(머리 + 끝) · v1.58c 30초, 그 구간의 형식
   const segT0 = chunks.length ? chunks[0].at - 1000 : 0; let gone = null, hit = '', fin = false; /* v1.93b 이 조각의 시작(첫 덩이는 1초쯤 뒤에 옴) · 저장소를 다시 열었더니 앞 영상이 없어졌음 · 자리 때문에 막혔음 · 이 조각이 마지막 */
-  if (chunks.length > 1 && !ccDb) { try { await ccSpareFree(); /* v1.93b */ await ccReopen(ccSaveFailN ? 3000 : 10000); /* 이미 실패를 말한 뒤에는 짧게만 기다림(녹화기가 멈춰 있는 시간) */ gone = await ccGoneCheck(); } catch (e) { ccLog('save-fail', '저장소를 열지 못함 ' + String((e && (e.name + ' ' + e.message)) || e).slice(0, 60)); ccStatus('영상이 저장되지 않고 있어요 — 이 폰의 저장소를 열 수 없어요'); ccSaveFailed(chunks, segT0, '영상 저장소를 열 수 없어요', '영상이 저장되지 않고 있어요. 폰을 확인해 주세요'); } } /* v1.90i 예전엔 1분마다 조용히 버렸음 */
+  if (chunks.length > 1 && !ccDb) { try { await ccSpareFree(); /* v1.93b */ await ccReopen(ccSaveFailN ? 3000 : 10000); /* 이미 실패를 말한 뒤에는 짧게만 기다림(녹화기가 멈춰 있는 시간) */ gone = await ccGoneCheck(); } catch (e) { if (TM_IOS) ccIosFail(e, chunks, segT0, 1); else { /* v1.94e */ ccLog('save-fail', '저장소를 열지 못함 ' + String((e && (e.name + ' ' + e.message)) || e).slice(0, 60)); ccStatus('영상이 저장되지 않고 있어요 — 이 폰의 저장소를 열 수 없어요'); ccSaveFailed(chunks, segT0, '영상 저장소를 열 수 없어요', '영상이 저장되지 않고 있어요. 폰을 확인해 주세요'); } } } /* v1.90i 예전엔 1분마다 조용히 버렸음 */
   if (chunks.length > 1 && ccDb) {
     try {
-      const blob = new Blob(chunks.map(c => c.blob), { type: ccFmt.type });
+      let blob = new Blob(chunks.map(c => c.blob), { type: ccFmt.type }); if (TM_IOS) { chunks.ty = ccFmt.type; await ccIosRead(chunks); if (chunks.some(c => c.g !== ccIosD.gen)) blob = await ccIosBlob(chunks, chunks.ty, blob); } /* v1.94e 방금 온 마지막 덩이까지 읽은 뒤(보통 0.02초, 길어도 1.5초) 저장. 끊기기 앞의 덩이가 섞였으면 읽어 둔 바이트로 */
       const okSp = await ccSpaceOk(blob.size); if (!okSp) { ccLostNote(chunks, segT0); ccSpaceHalt({ why: 'space' }); if (gone) ccGoneTell(); return chunks; } // v1.36: 한도를 넘길 저장은 하지 않고 녹화를 멈춤(DB 전체 소실 방지) · v1.93b 이제 아이폰만
       fin = !TM_IOS && okSp === 'last'; /* v1.93b */
-      const segAt = Date.now(); /* v1.90i 늦게 끝난 저장과 다시 한 저장이 한 칸에 */
-      try { await ccPutSeg(segAt, blob); }
+      const segAt = Date.now(); /* v1.90i 늦게 끝난 저장과 다시 한 저장이 한 칸에 */ if (TM_IOS) chunks.sa = segAt; /* v1.94e */
+      try { await (TM_IOS ? ccIosFirst(chunks, segAt, blob) /* v1.94e */ : ccPutSeg(segAt, blob)); }
       catch (e1) { // v1.36: 연결이 닫혔으면 다시 열어 한 번 더 · v1.93b 자리가 없어서면 비상용 자리를 지우고 한 번 더(다시 열지 않음)
         ccLog('save-retry', (((e1 && e1.name) || '') + ' ' + String((e1 && e1.message) || e1)).slice(0, 80));
+        if (TM_IOS) { if (e1 && e1.ccSlow) throw e1; ccIosW.e1 = e1; try { ccIosMk('save', e1, 1); } catch (x) {} } /* v1.94e 끝나지 않을 뿐이면 녹화를 더 세워 두지 않고 들고 있다가 뒤에서 이어 저장 */
         if (!TM_IOS) { hit = ccNoRoomErr(e1); await ccSpareHit(hit, e1); }
         if (hit) await ccProbeWait();
-        else { try { ccDb.close(); } catch (x) {} await ccReopen(ccSaveFailN && !TM_IOS ? 3000 : 30000); /* 앞 조각도 실패했으면 짧게만 */ gone = gone || await ccGoneCheck(); }
+        else { try { ccDb.close(); } catch (x) {} await ccReopen(TM_IOS ? ccIosMs(e1) /* v1.94e */ : ccSaveFailN && !TM_IOS ? 3000 : 30000); /* 앞 조각도 실패했으면 짧게만 */ gone = gone || await ccGoneCheck(); }
+        if (TM_IOS) blob = await ccIosPut(chunks, segAt, chunks.ty, blob); /* v1.94e 읽어 둔 바이트로 새로 만들어 저장 */ else
         await ccPutSeg(segAt, blob);
       }
-      const segEnd = chunks[chunks.length - 1].at; ccSaved(segEnd, blob.size); // v1.51 저장이 다시 되면 저장 알림 해제
-      { const bb = blob, mm = segMeta; setTimeout(async () => { try { const h = new Uint8Array(await bb.slice(0, 8).arrayBuffer()); const ok = (h[0] === 0x1A && h[1] === 0x45 && h[2] === 0xDF && h[3] === 0xA3) || (h[4] === 0x66 && h[5] === 0x74 && h[6] === 0x79 && h[7] === 0x70); if (!ok) { ccLog('seg-bad', '저장한 영상 머리가 이상함 ' + Array.from(h.slice(0, 8)).join(',')); ccStatus('⚠️ 방금 저장한 영상 파일이 이상해요 — 클럽캠을 껐다 켜 주세요'); try { if (window.speechSynthesis && window.SpeechSynthesisUtterance) { const u = new SpeechSynthesisUtterance('녹화 파일이 이상해요. 클럽캠을 껐다 켜 주세요'); u.lang = 'ko-KR'; u.volume = 1; speechSynthesis.speak(u); } } catch (x) {} return; } } catch (e) {} ccRecFpsCheck(bb, mm); }, 50); } // v1.48 실제 녹화 장수 · v1.48b 파일 머리 검사
+      const segEnd = chunks[chunks.length - 1].at; ccSaved(segEnd, blob.size); if (TM_IOS) ccIosIn(chunks, segAt); /* v1.94e 바이트를 놓음 */ // v1.51 저장이 다시 되면 저장 알림 해제
+      { const bb = blob, mm = segMeta; setTimeout(async () => { try { const h = new Uint8Array(await bb.slice(0, 8).arrayBuffer()); const ok = (h[0] === 0x1A && h[1] === 0x45 && h[2] === 0xDF && h[3] === 0xA3) || (h[4] === 0x66 && h[5] === 0x74 && h[6] === 0x79 && h[7] === 0x70); if (!ok && TM_IOS && chunks.hx) { ccLog('seg-bad', '저장 연결이 끊길 때 맨 앞 덩이를 잃은 조각 — 재생이 안 될 수 있음'); return; } /* v1.94e 녹화기는 이미 새로 켰으니 껐다 켜라고 하지 않음 */ if (!ok) { ccLog('seg-bad', '저장한 영상 머리가 이상함 ' + Array.from(h.slice(0, 8)).join(',')); ccStatus('⚠️ 방금 저장한 영상 파일이 이상해요 — 클럽캠을 껐다 켜 주세요'); try { if (window.speechSynthesis && window.SpeechSynthesisUtterance) { const u = new SpeechSynthesisUtterance('녹화 파일이 이상해요. 클럽캠을 껐다 켜 주세요'); u.lang = 'ko-KR'; u.volume = 1; speechSynthesis.speak(u); } } catch (x) {} return; } } catch (e) {} ccRecFpsCheck(bb, mm); }, 50); } // v1.48 실제 녹화 장수 · v1.48b 파일 머리 검사
       ccSegN++; ccSegBytes += blob.size; if (ccSegBase >= 0) ccSegBase++; ccRenderSegInfo(); try { sessionStorage.setItem('tm-cc-alive', String(Date.now())); } catch (x) {} /* v1.52c 이어 가는 세션 판단 */
       ccMbNote(blob.size, (segEnd - segT0) / 1000, segMeta);
       if (ccSegN % 5 === 1) ccLog('save', ccSegN + '개째 ' + Math.round(blob.size / 1048576) + 'MB/구간, 누적 ' + Math.round(ccSegBytes / 1048576) + 'MB');
@@ -19089,12 +19096,353 @@ async function ccSealSeg() { // 녹화를 멈추고 현재 구간을 통째로 �
       if (gone) ccGoneTell();
     } catch (e) {
       if (fin && hit && !(await ccSpareLast())) { ccLostNote(chunks, segT0); ccSpaceHalt({ why: 'space' }); }
+      else if (TM_IOS) ccIosFail(e, chunks, segT0); /* v1.94e */
       else { ccStatus('⚠️ 영상 저장 실패 — 이 구간은 저장되지 않았어요 (' + ((e && e.message) || e) + ')'); ccLog('save-fail', String((e && e.message) || e)); ccSaveFailed(chunks, segT0, '영상 저장이 안 되고 있어요', '영상 저장이 안 되고 있어요. 폰 저장 공간을 확인해 주세요', hit === 'quota' ? 'space' : ''); } // v1.36: 조용히 실패하지 않게
       if (gone) ccGoneTell();
     }
   }
   return chunks;
   } finally { ccSealP = null; ccSealT = 0; sealDone(); }
+}
+/* ── v1.94e 아이폰만: 저장이 안 되는 까닭을 나눠 말하기 · 켜자마자 작은 시험 저장 · 저장 지킴이 · 끊긴 저장 연결을 스스로 다시 잇기(아래쪽 묶음).
+   부르는 곳은 모두 TM_IOS 안. 녹화와 저장은 이것을 기다리지 않고, 여기서 난 오류는 삼켜서 녹화가 그대로 감. 영상은 지우지 않음 ── */
+const CC_IOS_MS = { first: 100000, next: 150000, late: 70000, seal: 45000, probe: 20000, wait: 1500, early: 6000, tick: 2000, reopen: 5000, hang: 4000, read: 1500, old: 15000, held: 5000, del: 20000, quick: 10000 }; /* first 켠 뒤 첫 영상, next 그다음 영상까지, late 1분 저장이 안 왔으면 지킴이가 대신 저장, seal 지금 저장 중이면 이만큼은 더 기다림, probe 시험 저장의 끝, early 켜는 중이어도 이만큼 지나면 알림, reopen 끊긴 뒤 다시 여는 한도(그냥 닫힌 것은 두 배), hang 여는 데 답이 없으면 새 틀에서도 열어 봄, read 덩이를 바이트로 읽기를 기다리는 한도, old 물러난 틀을 치우기까지, held 못 저장한 조각을 다시 저장해 보는 사이, del 누른 지우기를 다시 해 봐도 되는 동안, quick 1분 조각의 첫 저장을 기다리는 한도(그동안 녹화기가 멈춰 있음) */
+const CC_IOS_ROOM = ['설정 › 일반 › iPhone 저장 공간에서 비워 주세요. Safari 데이터는 지우지 마세요(캠 영상이 그 안에 있어요)', '아이폰 설정에서 저장 공간을 비워 주세요. 사파리 데이터는 지우지 마세요']; /* 사파리의 웹사이트 데이터를 지우면 찍은 영상·로그인·이력이 같이 사라짐 */
+const CC_IOS_T = { /* 까닭 → [까닭 글, 할 일, 할 일(소리), 1 = 자리가 넉넉할 때는 새로고침]. 할 일이 비면 새로고침 */
+  tab: ['개인정보 보호 탭에서는 영상을 저장할 수 없어요', '개인정보 보호가 아닌 탭에서 다시 열어 주세요'],
+  room: ['영상을 저장할 자리가 모자라요', ...CC_IOS_ROOM],
+  prep: ['저장할 자리가 없을 때 가장 흔한 오류예요', ...CC_IOS_ROOM, 1],
+  conn: ['영상 저장소 연결이 끊겼어요'], open: ['영상 저장소가 열리지 않아요'],
+  slow: ['저장이 끝나지 않고 있어요. 까닭은 아직 몰라요', '허용을 묻는 창이 있으면 허용하고, 없으면 새로고침해 주세요'],
+  cam: ['카메라가 아직 안 열렸어요', '허용을 묻는 창이 있으면 허용하고, 없으면 클럽캠을 껐다 켜 주세요'],
+  unk: ['까닭은 아직 몰라요'], start: ['켜는 중에 멈춘 것 같아요'],
+  rec: ['녹화기에서 영상이 제대로 나오지 않아요', '클럽캠을 껐다 켜 주세요'], none: ['까닭은 아직 몰라요', '클럽캠을 껐다 켜 주세요'] };
+const CC_IOS_RANK = ['unk', 'slow', 'open', 'conn', 'prep', 'room', 'tab']; /* 두 번 실패했을 때 더 분명한 까닭을 말함 */
+const CC_IOS_PREP = '보낼 영상을 준비하는 중이에요';
+const ccIosW = { id: 0, on: 0, ses: 0, cam: 0, t: null, t1: 0, run: 0, got: 0, hid: 0, n: 0, n0: 0, now: null, top: -2, bad: null, e1: null, lost: 0, fl: 0, s0: 0, hs: [], hv: 0, lj: false }; /* on 지켜보는 중 · ses 켜기가 끝남 · cam 카메라가 열린 때 · run 마지막 저장 뒤 지난 시간(화면이 보일 때만 셈) · got 마지막 저장 뒤 한꺼번에 모인 덩이의 가장 큰 수(녹화기는 10초마다 다시 켜질 수 있어 '마지막 덩이'만으로는 모름) · n 이번에 저장된 조각 · now 지금 알리고 있는 것 · top 이번 알림에서 말한 가장 분명한 까닭(CC_IOS_RANK 자리) · bad 시험 저장이 안 된 까닭 · e1 첫 번째 실패 · fl 지킴이가 대신 저장한 횟수 · s0 [클럽캠 켜기]를 누른 때 · hs 화면이 가려진 때들 · hv 마지막으로 돌아온 때 · lj 끌 때 라이브 판정이 켜져 있었나 */
+function ccIosWhy(e, open) { /* 오류 → {k 까닭, en 원래 오류 글(짧게)} */
+  const nm = String((e && e.name) || ''), en = ((nm && nm !== 'Error' ? nm + ' ' : '') + String((e && e.message) || (e == null ? '글 없는 오류' : nm ? '' : e))).replace(/\s+/g, ' ').replace(/Failed to [^:]{0,60}: /, '').trim().slice(0, 90); /* 사파리가 붙이는 긴 앞머리는 뗌 */
+  const k = /BlobURLs are not yet supported/i.test(en) ? 'tab' : /quota|not enough space|full disk|disk is full/i.test(en) ? 'room' : /Error preparing (Blob|File)/i.test(en) ? 'prep'
+    : /server lost|Indexed Database server|connection|InvalidState|reading 'transaction'|ccDb\.transaction/i.test(en) ? 'conn' : /넘게 안 열림|establish IDB|open(ing)? (the )?(database|backing)/i.test(en) || open ? 'open' : /넘게 끝나지 않음/.test(en) ? 'slow' : 'unk';
+  return { k, en, lost: /server lost/i.test(en) };
+}
+function ccIosLost(e) { try { return ccIosWhy(e).lost; } catch (x) { return false; } } /* 이 화면에서는 다시 열리지 않는 끊김(server lost)만 — 새 틀에서는 바로 열리거나 아예 안 열림 */
+function ccIosText(k, en, o) { /* 알림 한 벌. o.t 첫 문장, o.src 'probe'·'watch', o.d·o.d2 상태 글에만 붙일 것(오류 글 앞·뒤), o.x 까닭 뒤에 붙일 것 */
+  const T = CC_IOS_T[k] || CC_IOS_T.unk, w = $('cc-cam-wrap'), in1 = !!w && w.style.display !== 'none' && !!ccStream && k !== 'start', o1 = o || {}, t = o1.t || '영상이 저장되지 않고 있어요', y = T[0] + (o1.x || '');
+  const re = in1 ? '클럽캠의 [새로고침]을 눌러 주세요' : '이 페이지를 새로고침한 뒤 다시 켜 주세요', x = T[3] ? '. 자리가 넉넉하면 ' + re : '', todo = T[1] ? T[1] + x : re, say = ((T[2] || T[1] || re) + (T[1] ? x : '')).replace(/[[\]]/g, ''), where = (!T[1] || x) && in1 ? ' (전체 화면 아래쪽이나 클럽캠 설정 안에 있어요)' : '', d = [o1.d, en ? '오류 글: ' + en : '', o1.d2].filter(Boolean).join(' · ');
+  return { k, en, src: o1.src || '', t, why: y, hold: o1.h || '', todo, todo1: T[1] || re, st: t + ' — ' + y + '. ' + todo + where + (d ? ' (' + d + ')' : ''), msg: t + ' — ' + y, say: t + '. ' + y + '. ' + say };
+}
+function ccIosStat(t) { /* 상태 글: 저장이 안 되는 동안은 그 까닭이 다른 글에 덮이지 않게 */
+  try { const N = ccIosW.now; return !N ? t : N.st + (t && !/^(🔴 )?녹화|저장/.test(t) ? ' · ' + t : ''); } catch (e) { return t; }
+}
+function ccIosBand() { try { return ccIosW.now && ccStream ? ccIosW.now : null; } catch (e) { return null; } }
+function ccIosShow(T, tell) { /* 화면·소리·본폰에 알림. 알리는 길은 전과 같은 것(ccDownAlert 'save', 빨간 띠, 상태 글, camst). 이미 알리는 중이면 글만 바뀌고 되풀이 횟수는 이어 감 — 더 분명한 까닭이 처음 나올 때만 바로 다시 말함 */
+  const W = ccIosW, was = W.now, r = CC_IOS_RANK.indexOf(T.k), up = !!was && r > W.top; W.now = T; W.top = was ? Math.max(W.top, r) : r; try { ccStatus(''); } catch (e) {}
+  if (tell || up) try { ccDownAlert(true, T.msg, { say: T.say, kind: 'save', fresh: true }); } catch (e) {}
+  try { ccStopBigDraw(); ccEcoInfo(); } catch (e) {} try { ccStPush(true); } catch (e) {}
+}
+function ccIosSt(m) { /* 본폰에 보내는 상태 소식(camst): 저장이 안 된다고 알린 뒤에는 '녹화 중'이라고 하지 않음 → 본폰의 빨간 띠가 풀릴 때까지 남고, 나중에 붙은 본폰도 봄. 시험 저장만 안 된 때와 카메라를 다시 여는 때는 전과 같음 */
+  try { const W = ccIosW, N = W.now; if (!N || N.src === 'probe' || N.k === 'cam' || ccSpaceStopped || ccTrialOn) return null; ccSt.bad = 0; return Object.assign(m, { rec: 0, why: 'save', since: ccLostFrom || ccSavedEnd || W.cam, lost: Math.round(ccLostSec) }); } catch (e) { return null; }
+}
+function ccIosClear(k) { /* 저장이 됨(또는 늦게라도 시험 저장이 됨) → 알림을 거둠. k 이번 촬영의 저장이 아님 — 지난 시간은 그대로 셈 */
+  const W = ccIosW, was = W.now; W.bad = null; if (!k) W.run = W.got = 0; if (!was) return; W.now = null; W.top = -2;
+  if (ccDownKind === 'save') ccDownAlert(false, '', { kinds: ['save'] }); ccStopBigDraw(); ccEcoInfo(); if (ccStream && !ccSpaceStopped) { ccStatus('녹화 중'); ccNetUi(ccSessGen); } ccStPush(true);
+}
+function ccIosFail(e, chunks, t0, open, h0) { /* 한 조각을 끝내 못 저장함(다시 잇기까지 해 본 뒤). 멈추지 않고 알리기만 하는 것은 그대로(ccSaveFailed). 조각은 버리지 않고 들고 있다가 다시 저장해 봄(h0 = 들고 있던 것이 또 안 됨) */
+  if (ccIosD.mk) setTimeout(ccIosMkEnd, 0); /* 못 이은 채 새로고침될 수 있어 미리 적어 둠 */
+  let T = null, h = h0 || null; const quiet = !!(e && e.ccSlow) && !h0 && !ccIosW.now && !ccSaveFailN; /* 첫 저장이 10초 안에 안 끝났을 뿐 — 이미 알리는 중이 아니면 뒤에서 한 번 더 해 본 뒤에 말함 */
+  try { const W = ccIosW, r = x => CC_IOS_RANK.indexOf(x.k); let x = ccIosWhy(e, open), y = W.e1 ? ccIosWhy(W.e1) : null; W.e1 = null; if (y && r(y) > r(x)) [x, y] = [y, x]; if (x.k === 'prep' && y && y.k === 'conn' && chunks.miss === chunks.length) [x, y] = [y, x]; /* 끊기면서 덩이가 모두 죽어서 난 오류 — 자리 탓이라고 하지 않음 */ if (x.k === 'conn' || (y && y.k === 'conn')) W.lost = 1; else if (x.k === 'open' && W.lost) x.k = 'conn';
+    if (!h && x.k !== 'tab') h = ccIosHold(chunks, t0); if (h && quiet && !h.q) h.q = 2; if (h && h.q) { ccLog('save-hold', (h.q > 1 ? '저장이 오래 걸려서 들고 있다가 뒤에서 이어 저장함' : '화면이 가려져 있을 때 저장이 안 돼서 들고 있음') + ' — ' + x.en); if (!ccStream) ccLostTail = '클럽캠을 껐어요. 마지막 ' + ccSecSay((h.end - h.t0) / 1000) + ' 아직 저장되지 않았어요. 이 화면을 열어 두면 다시 저장해 볼게요'; return; } /* 돌아오면(또는 5초 뒤) 다시 저장. 그때도 안 되면 알림 */
+    const n = ccIosD.held.length; T = ccIosText(x.k, x.en, { x: ccIosDropSay('. '), h: h && n ? '못 저장한 영상 ' + n + '개는 새로고침할 때 한 번 더 저장해 보고, 안 되면 사라져요' : '', d2: [y && y.k !== x.k && y.en ? '함께 난 오류: ' + y.en : '', h && n ? '못 저장한 영상 ' + n + '개는 들고 있다가 다시 저장해 볼게요. 그 전에 새로고침하면 사라질 수 있어요' : ''].filter(Boolean).join(' · ') }); ccLog('save-fail', T.why + (T.en ? ' — ' + T.en : '')); } catch (x) { ccLog('save-fail', String((e && e.message) || e)); }
+  if (!T) { ccStatus('영상이 저장되지 않고 있어요 (' + ((e && e.message) || e) + ')'); ccSaveFailed(chunks, t0, '영상이 저장되지 않고 있어요', '영상이 저장되지 않고 있어요. 폰을 확인해 주세요'); return; }
+  ccSaveFailed(chunks, t0, T.msg, T.say); /* 센 뒤 ccDownAlert까지 여기서 */
+  try { if (ccStream) ccIosShow(T); else if (ccLostTail) ccLostTail += '. ' + T.why + (T.k === 'room' || T.k === 'prep' || T.k === 'tab' ? '. ' + T.todo1 : '') + (h ? '. 이 화면을 열어 두면 다시 저장해 볼게요' : ''); if (!ccStream && h0) toast(ccLostTail.replace('클럽캠을 껐어요. ', '').replace('저장하지 못했어요', '아직 저장되지 않았어요'), 8000); } catch (x) {} /* 끄는 중이면 끄기 안내에. 끈 뒤에 들고 있던 것이 또 안 된 것이면 여기서 말함(끄기 안내는 이미 지나갔음) */
+}
+function ccIosOk() { try { const W = ccIosW; W.n++; W.e1 = null; W.lost = 0; ccIosClear(); if (ccStartP && ccStream) ccStatus('켜기가 아직 안 끝났어요. 영상은 이 폰에 저장되고 있어요'); ccIosHeldGo(); if (ccIosD.mk || ccIosD.cw) setTimeout(ccIosMkOk, 0); } catch (e) {} } /* 한 조각이 저장됨 → 들고 있던 것도 */
+function ccIosArm() { /* [클럽캠 켜기]를 누른 순간(카메라 요청 바로 뒤): 켜는 중에 멈춰도 지켜보게 */
+  try { const W = ccIosW; clearInterval(W.t); Object.assign(W, { id: W.id + 1, on: 1, ses: 0, cam: 0, t1: Date.now(), run: 0, got: 0, n: 0, n0: ccSegN, now: null, top: -2, bad: null, e1: null, lost: 0, fl: 0, s0: Date.now() }); ccIosD.drop = 0; ccSaveFailN = 0; /* 앞 촬영을 끄면서 센 실패가 남아 있으면 이번 알림이 막힘 */ W.t = setInterval(ccIosTick, CC_IOS_MS.tick); } catch (e) {}
+}
+function ccIosCam(p) { /* 카메라가 열림 → 시계가 가기 시작 + 뒤에서 시험 저장. 허용 창을 기다리는 동안은 안 셈. 앞 촬영에서 남은 '탭해서 카메라 다시 켜기' 단추는 숨김(새 카메라가 열렸음) */
+  try { p.then(() => { ccIosW.cam = ccIosW.t1 = Date.now(); try { const b = $('cc-tap'); if (b && b.style.display === 'flex') ccShowTap(false); } catch (e) {} ccIosProbe().catch(() => {}); }, () => {}); } catch (e) {}
+}
+function ccIosOn() { /* 켜기가 끝나 가고 앞 알림이 지워진 바로 뒤 */
+  try { const W = ccIosW, T = W.now; W.ses = 1; W.n0 = ccSegN; W.run = W.got = 0; /* 1분 저장은 이제부터라 다시 셈 */ if (T && T.src === 'watch') { ccIosClear(); return; } if (T) ccIosShow(T, true); } catch (e) {}
+}
+function ccIosOff() { /* 끔(또는 못 켬) */
+  try { if (ccIosW.on) ccIosW.lj = clOn; } catch (e) {}
+  try { const W = ccIosW, was = W.now; if (!W.on) W.ses = 0; W.on = 0; clearInterval(W.t); W.t = null; W.now = W.bad = null; W.id++; if (was) { ccDownQuit(); ccStatus(''); ccStopBigDraw(); } } catch (e) {}
+}
+function ccIosOffSay() { const n = ccIosD.held.length; return n ? '클럽캠을 껐어요. 못 저장한 영상 ' + n + '개는 이 화면을 열어 두면 다시 저장해 볼게요' : ccIosEmpty() ? '클럽캠을 껐어요. 이번에는 저장된 영상이 없어요' : ''; } /* 끄기 안내(마지막 조각을 못 저장했다는 말이 따로 없을 때) */
+function ccIosEmpty() { try { const W = ccIosW; return !!W.ses && !W.n && ccSegN <= W.n0; } catch (e) { return false; } } /* 켰다 껐는데 저장된 것이 하나도 없음 */
+function ccIosTick() { /* 저장 지킴이: 화면이 보이고 찍고 있어야 하는 시간만 셈 */
+  try {
+    const W = ccIosW, now = Date.now(), dt = Math.min(Math.max(0, now - W.t1), CC_IOS_MS.tick * 3); W.t1 = now; if (!W.on) return;
+    if (!ccStartP && (!ccChan || ccSendMode)) { ccIosOff(); return; }
+    ccIosPulse(); if (!W.cam) return; const tap = $('cc-tap'), c0 = ccChunks[0]; if (W.now && W.now.k === 'cam' && !ccReacq) ccIosClear(); /* 카메라가 다시 열렸음(또는 거절됨 — 그때는 큰 단추가 알림) */
+    if (document.hidden || ccSpaceStopped || ccTrialOn || (tap && tap.style.display === 'flex' && ccTrackDead())) { W.run = W.got = 0; return; } /* 가려짐 · 이미 멈춤을 알림 · 장수 시험(따로 저장함) · 카메라가 끊겨 눌러 달라고 이미 알림 */
+    W.run += dt; W.got = Math.max(W.got, ccChunks.length);
+    if (W.run >= CC_IOS_MS.late && ccChunks.length > 1 && now - c0.at >= CC_IOS_MS.late && !ccSealT && !ccBusy && !ccReacq && ccStream && ccRec && ccRec.state === 'recording') { if (!(W.fl++ % 10)) ccLog('flush-late', '1분 저장이 안 와서 지킴이가 저장함 · 덩이 ' + ccChunks.length + (ccStartP ? ' · 켜는 중' : '')); ccFlush(); return; } /* 켜기가 '화면 켜 두기' 답을 기다리다 멈추면 1분 저장 시계가 없음 — 새로고침하라고 하기 전에 찍은 것부터 저장. 실패하면 거기서 까닭대로 알림 */
+    const N = W.now; if (ccSaveFailN > 0 || (N && N.src !== 'probe')) return;
+    if (W.bad && !N) { if (ccChan || now - W.bad.at > CC_IOS_MS.early) { ccLog('save-fail', (W.bad.re ? '저장 연결을 다시 잇지 못함 — ' : '시험 저장이 안 됨 — ') + W.bad.why + (W.bad.en ? ' — ' + W.bad.en : '')); ccIosShow(W.bad, true); } return; }
+    const hq = ccIosD.held.find(x => x.q > 1); /* 오래 걸려서 들고 있다가 뒤에서 저장하는 중인 것 */
+    if (W.run < (W.n ? CC_IOS_MS.next : CC_IOS_MS.first) || (ccSealT > 0 && now - ccSealT < CC_IOS_MS.seal) || (hq && now - hq.ht < CC_IOS_MS.seal)) return;
+    const st = ccRec ? ccRec.state : '없음', k = ccSealT > 0 || hq ? 'slow' : ccStartP ? 'start' : ccReacq ? 'cam' : st !== 'recording' || W.got < 2 ? 'rec' : 'none'; /* 덩이가 둘은 있어야 조각이 됨(ccSealSeg) */
+    const d = Math.round(W.run / 1000) + '초 동안 저장된 영상 0개 · 녹화기 ' + st + ' · 모인 덩이 ' + W.got + ' · 저장소 ' + (ccDb ? '열림' : '안 열림');
+    const T = N ? ccIosText(N.k, N.en, { src: 'watch', d }) : ccIosText(k, '', { src: 'watch', d }); ccLog('save-fail', T.why + ' — ' + d); ccIosShow(T, !N);
+    if (N) ccDownAlert(true, T.msg, { say: T.say, kind: 'save' }); /* 시험 저장이 안 됐던 그대로 100초가 지남 → '안 될 것 같아요'를 '않고 있어요'로(되풀이 횟수는 이어 감) */
+  } catch (e) {}
+}
+if (TM_IOS) document.addEventListener('visibilitychange', () => { ccIosW.hid++; ccIosW.run = ccIosW.got = 0; try { ccIosHid(); } catch (x) {} });
+async function ccIosProbe() { /* 켠 뒤 뒤에서: 아주 작은 영상 덩이 하나를 따로 만든 저장소에 넣고 읽고 지워 봄. 되면 아무 말도 안 함(작은 것은 되는데 큰 것은 안 될 수 있음) */
+  const W = ccIosW, id = W.id, live = () => W.id === id && W.on && !W.n, nap = ms => new Promise(r => setTimeout(r, ms));
+  for (let i = 0; i < 2;) {
+    await nap(CC_IOS_MS.wait); if (!live()) return; if (document.hidden) continue; /* 가려진 동안에는 안 함 */
+    const h = W.hid, r = ccIosTry(); let e = await Promise.race([r.p, nap(CC_IOS_MS.probe).then(() => r.late())]); if (!live()) return; if (!e) return;
+    if (W.hid !== h) continue; /* 그새 가려졌으면 믿지 않고 다시 */
+    const x = ccIosWhy(e), late = e.ccLate; if (++i < 2 && !late && x.k !== 'tab') continue; /* 한 번 삐끗한 것일 수 있어 한 번 더 */
+    W.bad = Object.assign(ccIosText(x.k, x.en, { t: '영상 저장이 안 될 것 같아요', src: 'probe', d: '작은 시험 저장이 안 됐어요' }), { at: Date.now() }); ccIosTick();
+    if (late) r.p.then(z => { if (!z && live()) { W.bad = null; if (W.now && W.now.src === 'probe') ccIosClear(); } }).catch(() => {}); /* 늦게라도 됐으면 거둠 */
+    return;
+  }
+}
+function ccIosTry() { /* → {p 끝나면 null(됨)·오류, late 시간이 다 됐을 때의 오류}. 저장소는 끝나면 통째로 지움 */
+  const NAME = 'tm-ios-probe'; let db = null, step = 0;
+  const ask = q => new Promise((res, rej) => { q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error || new Error('글 없는 오류')); });
+  const end = tx => new Promise((res, rej) => { tx.oncomplete = () => res(); tx.onabort = () => rej(tx.error || new Error('시험 저장이 중단됨')); });
+  const put = (f) => { const tx = db.transaction('t', 'readwrite'), e = end(tx), q = ask(f(tx.objectStore('t'))); e.catch(() => {}); return q.then(() => e); };
+  const p = (async () => {
+    try {
+      db = await ccIosOpen(() => { const o = ccIosIdb().open(NAME, 1); o.onupgradeneeded = () => { const d = o.result; if (!d.objectStoreNames.contains('t')) d.createObjectStore('t'); }; return ask(o); }); step = 1; await put(s => s.put(new Blob([new Uint8Array(2048)], { type: 'video/mp4' }), 1));
+      const b = await ask(db.transaction('t', 'readonly').objectStore('t').get(1)); if (!b || b.size !== 2048) throw new Error('시험 저장을 다시 읽지 못함'); if (b.arrayBuffer) await b.arrayBuffer();
+      await put(s => s.delete(1)); return null;
+    } catch (e) { return e || new Error('글 없는 오류'); } finally { try { if (db) db.close(); } catch (e) {} try { ccIosIdb().deleteDatabase(NAME); } catch (e) {} }
+  })();
+  return { p, late: () => Object.assign(new Error(step ? '시험 저장이 ' + CC_IOS_MS.probe / 1000 + '초 넘게 끝나지 않음' : '시험 저장소가 ' + CC_IOS_MS.probe / 1000 + '초 넘게 안 열림'), { ccLate: 1 }) };
+}
+/* ── v1.94e 저장 연결이 끊기면 스스로 다시 잇기(아이폰만). 사파리는 다른 앱에 다녀오거나 하면 저장을 맡은 프로세스가 사라질 때가 있음 → 이 화면이 연 연결과 그때까지의 Blob(덩이)이 모두 죽고, 이 화면에서는 새로고침 전까지 다시 열리지 않음('server lost').
+   새로 만든 숨은 틀(주소 없는 iframe)은 새 연결을 받으므로 그 틀의 indexedDB로 다시 염. 덩이는 오는 대로 바이트로도 읽어 두었다가 끊긴 뒤에는 그 바이트로 새 Blob을 만들어 저장. 저장된 조각의 바이트는 바로 놓음 ── */
+const CC_IOS_NIL = 10000; /* 빈 덩이를 끊김 탓으로 보는 앞뒤 시간 */
+const CC_IOS_HOLD = [3, 125829120]; /* 못 저장해 들고 있을 조각: 3개, 120MB까지 */
+const CC_IOS_LOG = { 'db-relink': '저장 연결', 'save-hold': '못 저장한 영상을 들고 있음', 'save-held': '들고 있던 영상을 저장함', 'hold-drop': '들고 있던 영상을 버림' };
+const ccIosD = { f: null, old: [], dbs: [], had: 0, gen: 0, done: 0, n: 0, from: 0, ts: [], p: null, wait: 0, bad: 0, rej: null, held: [], drop: 0, hp: null, t: null, tn: 0, of: new WeakMap(), nf: 0, nt: 0, nil: 0, nilT: 0, cutT: 0, hard: 0, mk: null, c1: [], cw: 0 }; /* f 지금 쓰는 틀(없으면 이 화면) · old 물러난 틀 · dbs 틀로 연 연결 · had 한 번이라도 열렸음 · gen 끊긴 횟수(그 앞의 Blob은 못 믿음) · done 뒤처리를 마친 gen · n 다시 이은 횟수 · from 끊긴 것을 안 때 · p 잇는 중 · wait 이때까지는 살피지 않음 · bad 이어서 못 이은 횟수 · rej 지금 저장을 그만 기다리게 하는 것 · held 못 저장한 조각 · drop 버린 조각 수 · hp 다시 저장하는 중 · t·tn 다시 해 볼 시계·횟수 · of 연결 → 열 때의 gen(한 번 끊긴 것을 두 번 세지 않게) · nf·nt 마지막으로 열린 뒤 새로 만든 틀의 수·그때 · nil·nilT 녹화 중에 온 빈 덩이의 수·그때 · cutT 마지막으로 다시 이은 때 · hard 저장이 끝나지 않아 다음에는 연결을 새로 열고 해 봄 · mk 아직 안 적은 끊긴 순간의 형편 · c1·cw 첫 끊김 칸에 있어야 할 것·다시 볼 횟수 */
+const ccIosNap = (p, ms) => Promise.race([p, new Promise(r => setTimeout(r, ms))]);
+function ccIosMs(e) { return ccIosLost(e) ? CC_IOS_MS.reopen : CC_IOS_MS.reopen * 2; } /* 저장하다 실패해 다시 여는 동안 녹화기가 멈춰 있음 → 짧게만. 그 조각은 들고 있다가 늦게 열려도 저장함 */
+function ccIosIdb() { try { if (ccIosD.f) return ccIosD.f.contentWindow.indexedDB || indexedDB; } catch (e) {} return indexedDB; }
+function ccIosAlive(db) { try { db.transaction(db.objectStoreNames[0], 'readonly'); return true; } catch (e) { return !!db && !!e && e.name !== 'InvalidStateError'; } } /* 죽은 연결은 여기서 바로 InvalidStateError. 빈 읽기는 저절로 끝남 */
+function ccIosCut(e) { return e == null || /Indexed Database server|connection|InvalidState|ccDb\.transaction|of null|null is not/i.test((e.name || '') + ' ' + (e.message || e)); } /* 끊긴 것으로 볼 오류(글 없는 오류는 끊긴 뒤의 옛 Blob을 넣을 때도 남) */
+/* 끊긴 것을 안 그 순간의 형편 한 줄 — 까닭(폰 메모리·화면 가려짐·사파리)을 [저장소 확인] 사진 한 장으로 좁히려고. 그 자리에서 글로 만들어 들고 있다가(D.mk) 다시 이은 뒤에 적음: 끊긴 채 적은 것은 같이 사라질 수 있음. 모두 try 안이고 아무것도 기다리게 하지 않음. 폰 밖으로 안 나감 */
+const CC_IOS_C1 = 'tm-cc-cut1'; /* 촬영마다 맨 처음 끊김 하나씩, 최근 두 촬영 + 클럽캠이 꺼져 있을 때의 마지막 하나. 이력 80줄에서 밀려도 남게 따로 */
+const CC_IOS_HOW = { save: '저장하다가 앎', pulse: '살피다가 앎', psave: '저장하는 중에 살피다가 앎', back: '화면이 돌아와서 앎', open: '저장소를 열다가 앎', use: '저장소를 쓰다가 앎' };
+function ccIosHid() { try { const W = ccIosW; if (document.hidden) { W.hs.push(Date.now()); if (W.hs.length > 99) W.hs.shift(); } else W.hv = Date.now(); } catch (e) {} } /* 화면이 가려진 때들 · 마지막으로 돌아온 때 */
+function ccIosDur(ms) { const s = Math.max(0, Math.round(ms / 1000)), m = Math.floor(s / 60); return m > 59 ? Math.floor(m / 60) + '시간 ' + m % 60 + '분' : (m ? m + '분 ' : '') + s % 60 + '초'; }
+function ccIosMkSay(how, e, now) { /* → {s 촬영(0 = 찍는 중이 아님), x 글}. 값 하나를 못 읽어도 나머지는 적음 */
+  const W = ccIosW, q = (f, z) => { try { return f(); } catch (x) { return z; } }, R = q(() => mhRec), end = !W.on && !!q(() => ccSealP), on = !R && (!!W.on || end), go = on && !!(W.ses || W.n), t0 = R ? q(() => R.m.sess, 0) : W.cam || W.s0; /* end 끄면서 마지막 조각을 저장하는 중 · go 켜기가 끝나고 찍는 중 */
+  const x = [q(() => R ? '앱으로 찍기 ' + ccIosDur(now - t0) : go ? '캠 켠 지 ' + ccIosDur(now - t0) + (end ? '(끄는 중)' : '') : on ? '클럽캠 켜는 중' : '클럽캠 꺼짐', '캠 켠 지 모름'), go ? '저장 ' + W.n + '개' : '',
+    q(() => { const h = R || on ? W.hs.filter(t => t >= t0) : W.hs, l = h.length ? ccIosDur(now - h[h.length - 1]) + ' 전' : ''; return R || on ? (l ? '가려짐 ' + (h.length > 98 ? '99번 이상' : h.length + '번') + '(마지막 ' + l + ')' : '가려진 적 없음') : l ? '마지막 가려짐 ' + l : ''; }, '가려짐 모름'), q(() => document.hidden ? '화면 가려져 있음' : '화면 보임', ''),
+    go ? q(() => '판정 ' + ((end ? W.lj : clOn) ? '켬' : '끔'), '판정 모름') : '', go ? q(() => '절전 ' + (ccEco ? '켬' : '끔'), '절전 모름') : '', CC_IOS_HOW[how !== 'save' && now - (W.hv || 0) < CC_IOS_MS.read * 2 ? 'back' : how === 'pulse' && q(() => ccSealP) ? 'psave' : how], q(() => (e.name && e.name !== 'Error' ? String(e.name).slice(0, 30) : ''), '') || '오류 이름 없음'].filter(Boolean).join(' · ');
+  return { s: R ? t0 : go ? W.s0 : 0, x };
+}
+function ccIosMk(how, e, late) { /* 끊긴 것을 안 곳마다 부름. 같은 끊김은 맨 처음 것만 남음. late 다시 이은 바로 뒤에 늦게 온 앞 끊김의 오류일 수 있음 */
+  try {
+    const D = ccIosD, now = Date.now(), m = D.mk, c = e != null && ccIosCut(e); if (m && (m.g !== D.gen || now - m.t <= CC_IOS_MS.seal)) { if (c) m.c = 1; return; } if (late && now - D.cutT < CC_IOS_MS.read) return;
+    D.mk = Object.assign(ccIosMkSay(how, e, now), { t: now, g: D.gen, c: c ? 1 : 0 }); /* c 끊김이 확실함(아니면 새 틀을 만들어야 했을 때 확실해짐) */
+  } catch (x) {}
+}
+function ccIosMkEnd(ok) { /* ok 다시 이었음 → 이력 줄에 붙일 글을 돌려주고 칸에는 뒤에서 적음. 아니면 '못 이음'으로 바로 적어 둠(이으면 고쳐짐) */
+  try {
+    const D = ccIosD, m = D.mk; if (!m || (!ok && !m.c && m.g === D.gen)) { D.mk = null; return ''; } /* 저장이 끝내 안 됐는데 끊김은 아니었음 → 버림(안 버리면 곧 정말 끊겼을 때 앞 실패의 때와 오류가 '첫 끊김'이 됨) */ const r = { s: m.s, t: m.t, x: m.x, w: ok ? 0 : 1 }; if (!ok) { ccIosC1(r); return ''; }
+    D.mk = null; D.cw = 3; D.c1 = D.c1.concat(r); setTimeout(ccIosC1, 0); setTimeout(ccIosC1, CC_IOS_MS.read * 2); return ' · ' + m.x; /* 적자마자 또 끊기면 사라질 수 있어 두 번 + 다음 저장 세 번까지 다시 봄 */
+  } catch (e) { return ''; }
+}
+function ccIosMkOk() { /* 한 조각이 저장된 뒤(와 보여 주거나 닫히기 앞): 틀을 새로 만들지 않고 다시 열린 끊김도 적음. 끊김이 아니었던 실패는 버림 */
+  try { const D = ccIosD, m = D.mk; if (m && m.g === D.gen && !D.p) { if (!m.c) D.mk = null; else if (ccDb && ccIosAlive(ccDb)) ccLog('db-relink', '저장 연결이 닫혀 다시 열었어요' + ccIosMkEnd(1)); } if (D.cw > 0) { D.cw--; ccIosC1(); } } catch (e) {}
+}
+function ccIosC1(r, ro) { /* 첫 끊김 칸: 적힌 것 + 들고 있는 것(+ r)을 합쳐 적고 돌려줌. ro 읽기만 */
+  const D = ccIosD; try {
+    let j0 = '', a = []; try { j0 = localStorage.getItem(CC_IOS_C1) || ''; a = JSON.parse(j0 || '[]'); } catch (e) {} const by = {};
+    for (const x of (Array.isArray(a) ? a.slice(0, 9) : []).concat(D.c1, r || [])) { if (!x || !(x.t > 0) || typeof x.x !== 'string') continue; const k = +x.s || 0, y = by[k]; if (!y || (k ? x.t < y.t : x.t > y.t) || (x.t === y.t && !x.w)) by[k] = { s: k, t: x.t, x: x.x.slice(0, 220), w: x.w ? 1 : 0 }; }
+    const L = Object.values(by).filter(x => x.s).sort((p, z) => z.t - p.t).slice(0, 2).concat(by[0] || []), j = JSON.stringify(L); if (ro) return L; D.c1 = L; if (L.length && j !== j0) localStorage.setItem(CC_IOS_C1, j);
+  } catch (e) {} return D.c1;
+}
+function ccIosVer(u) { /* 'iOS 16.7.10 사파리' — [저장소 확인]에만. 새 사파리는 OS 번호를 얼려 놓으므로(OS 18_6인데 Version/26) 그때는 Version 번호 */
+  try { const U = u || navigator.userAgent, o = (U.match(/OS (\d+(?:_\d+)*) like Mac/) || ['', ''])[1].replace(/_/g, '.'), v = (U.match(/Version\/(\d+(?:\.\d+)*)/) || ['', ''])[1], n = !o || (parseInt(v, 10) > 25 && parseInt(v, 10) > parseInt(o, 10)) ? v || o : o; return (/iPad|Macintosh/.test(U) ? 'iPadOS ' : 'iOS ') + (n || '번호 모름') + ' ' + (/CriOS/.test(U) ? '크롬' : /FxiOS/.test(U) ? '파이어폭스' : v && /Safari\//.test(U) ? '사파리' : '기타 브라우저'); } catch (e) { return 'iOS 번호 모름'; }
+}
+function ccIosFrame(cut, e) { /* 새 숨은 틀. 화면·초점·읽기 도구에 안 보이고, 주소가 없어 아무것도 내려받지 않음 */
+  const D = ccIosD, f = document.createElement('iframe'), now = Date.now(); f.hidden = true; f.tabIndex = -1; f.setAttribute('aria-hidden', 'true'); f.style.display = 'none'; (document.body || document.documentElement).appendChild(f);
+  if (cut) { try { ccIosMk('open', e); } catch (x) {} D.gen++; if (!D.from) D.from = now; D.old.forEach(o => { o.cut = 1; }); } if (D.f) D.old.push({ f: D.f, at: now, cut }); D.f = f; D.nf++; D.nt = now; ccIosSweep(); setTimeout(ccIosSweep, CC_IOS_MS.old + 100);
+}
+function ccIosSweep() { /* 물러난 틀 치우기: 살아 있는 연결이 없고 조금 지난 것 가운데, 끊긴 것이 확실하거나 한 번도 열린 적이 없는 것만(틀을 치우면 그 틀로 꺼낸 영상도 못 읽게 됨) */
+  try { const D = ccIosD, now = Date.now(); D.dbs = D.dbs.filter(x => ccIosAlive(x.db)); D.old = D.old.filter(o => { const a = now - o.at; if (a < CC_IOS_MS.old || (!o.cut && (o.f.ok || a < CC_IOS_MS.old * 4)) || D.dbs.some(x => x.f === o.f)) return true; o.f.remove(); return false; }); } catch (e) {}
+}
+function ccIosMay() { /* 새 틀을 또 만들어도 되나: 새로 만든 틀에서도 네 번 이어서 안 열렸으면 5초에 하나씩만, 물러난 틀은 여섯까지 */
+  const D = ccIosD; if (D.nf > 3 && Date.now() - D.nt < CC_IOS_MS.reopen) return false; if (D.old.length > 5) { D.old.forEach(o => { o.cut = 1; }); ccIosSweep(); } return D.old.length < 6;
+}
+function ccIosOpen(go) { /* 저장소를 여는 하나뿐인 길. go() = 지금 자리(ccIosIdb)에서 한 번 열기. 끊긴 오류면 새 틀에서 다시(세 번까지), 답이 없으면 새 틀에서도 같이 열어 보고 먼저 열린 것을 씀 */
+  const D = ccIosD; return new Promise((res, rej) => {
+    let n = 0, live = 0, fin = false; const one = () => {
+      const g = D.gen, f = D.f; n++; live++; let p; try { p = go(); } catch (e) { p = Promise.reject(e); }
+      const t = D.had && n < 3 ? setTimeout(() => { if (fin || n > 2) return; try { if (f === D.f) { if (!ccIosMay()) return; ccIosFrame(0); } one(); } catch (e) {} }, CC_IOS_MS.hang) : 0;
+      p.then(db => { live--; clearTimeout(t); if (fin) { try { db.close(); } catch (e) {} return; } fin = true; D.had = 1; D.nf = 0; D.of.set(db, D.gen); if (f) { f.ok = 1; D.dbs = D.dbs.filter(x => ccIosAlive(x.db)); D.dbs.push({ db, f }); } res(db); ccIosAfter(); },
+        e => { live--; clearTimeout(t); if (fin) return; try { if (n < 3 && ccIosCut(e) && (g !== D.gen || ccIosMay())) { if (g === D.gen) ccIosFrame(1, e); one(); return; } } catch (x) {} if (!live) { fin = true; rej(e); } });
+    }; one();
+  });
+}
+function ccIosAfter() { /* 끊겼다가 이어진 바로 뒤: 이력 + 죽은 덩이 살리기 + 들고 있던 조각 저장. 소리·띠는 없음 */
+  const D = ccIosD, W = ccIosW, now = Date.now(); if (D.bad) D.bad = D.wait = 0; if ((W.bad && W.bad.re) || (W.now && W.now.re)) { W.bad = null; if (W.now && W.now.re) ccIosClear(); } /* 어느 길로 이어졌든 못 이은 횟수와 '다시 잇지 못했어요' 띠를 거둠 */
+  if (D.done === D.gen) { if (!D.p) D.from = 0; return; } D.done = D.gen; D.cutT = now; D.n++; D.ts = D.ts.filter(t => now - t < 60000).concat(now); if (D.ts.length > 3) D.wait = now + CC_IOS_MS.held * 2; /* 1분에 네 번 넘게 끊기면 쉬엄쉬엄 */
+  const s = D.from ? Math.round((now - D.from) / 1000) : 0; D.from = 0; let mk = ''; try { mk = ccIosMkEnd(1); } catch (x) {} ccLog('db-relink', '저장 연결이 끊겨 다시 이었어요 (' + D.n + '번째' + (s ? ' · ' + s + '초 걸림' : '') + ')' + mk); ccIosNilSay();
+  setTimeout(() => { ccIosRevive(ccChunks).catch(() => {}).then(() => ccIosHead(0)).then(() => ccIosRevive(ccPrevChunks && ccPrevChunks.c)).catch(() => {}); ccIosHeldGo(); }, 0);
+}
+const ccIosHeadOk = b => { const h = new Uint8Array(b, 0, Math.min(8, b.byteLength)); return (h[4] === 0x66 && h[5] === 0x74 && h[6] === 0x79 && h[7] === 0x70) || (h[0] === 0x1A && h[1] === 0x45 && h[2] === 0xDF && h[3] === 0xA3); }; /* 영상 파일의 머리인가(1분 저장 뒤의 검사와 같은 것) */
+async function ccIosHead(k) { /* 이은 바로 뒤: 지금 녹화의 맨 앞 덩이(영상 머리)를 잃었으면 1분을 채우지 않고 여기서 끊어 녹화기를 새로 켬(카메라는 그대로) — 머리가 없으면 그 조각 전체가 안 열림 */
+  try {
+    const cs = ccChunks, c = cs[0]; if (!ccStream || !ccRec || ccRec.state !== 'recording') return; if (!c) { if (k < 8) setTimeout(() => ccIosHead(k + 1), CC_IOS_MS.read); return; } /* 첫 덩이가 빈 채로 왔을 수 있어 다음 덩이를 봄 */
+    await ccIosRead([c]); if (cs !== ccChunks || c.sg || (c.buf ? ccIosHeadOk(c.buf) : !c.bad && c.g === ccIosD.gen)) return; cs.hx = 1; if (ccBusy || ccSealP || ccReacq || ccTrialOn) return; /* 다른 쪽이 이미 닫는 중 */
+    ccLog('db-relink', '끊길 때 영상의 맨 앞 덩이를 잃어서 녹화를 새로 시작함 — 바로 앞 몇 초는 재생이 안 될 수 있음'); const pv = ccPrevChunks; await ccFlush(); if (pv && ccPrevChunks && ccPrevChunks.c[0] === c) ccPrevChunks = pv; /* 챌린지·자르기는 온전한 앞 조각에서 */
+  } catch (e) {}
+}
+function ccIosNil(rec) { /* 녹화 중에 빈 덩이가 옴. 켜거나 멈출 때는 흔한 일이고, 저장 연결이 끊긴 바로 앞뒤면 그 1초가 빠진 것 → 이력에만 */
+  try { const D = ccIosD, now = Date.now(); if (!rec || rec.state !== 'recording') return; if (now - D.nilT > CC_IOS_NIL) D.nil = 0; D.nil++; D.nilT = now;
+    if (now - D.cutT < CC_IOS_NIL) setTimeout(() => ccIosNilSay(3000), 3000); } catch (e) {} /* 바로 적지 않음: 끊긴 채 적은 이력은 같이 사라질 수 있음(이력도 그 프로세스가 맡음, 12/30 시험). 다시 이은 뒤에는 ccIosAfter가 적음 */
+}
+function ccIosNilSay(w) { const D = ccIosD, now = Date.now() - (w || 0); if (D.nil && now - D.nilT < CC_IOS_NIL) ccLog('db-relink', '끊길 때 빈 덩이 ' + D.nil + '개가 와서 약 ' + D.nil + '초가 빠짐'); D.nil = 0; }
+function ccIosRelink(force) { /* 죽은 ccDb를 새 연결로. 여러 곳이 같이 불러도 한 번만, 늦게 온 연결도 버리지 않음 */
+  const D = ccIosD, was = ccDb; if (D.p) return D.p; const dead = !!was && !ccIosAlive(was); if (was && !dead && !force) return Promise.resolve(); const g = D.gen; if (dead && !D.from) D.from = Date.now(); if (dead) try { ccIosMk('use', { name: 'InvalidStateError' }); } catch (x) {} /* ccIosAlive가 죽었다고 하는 것은 이 오류뿐 */
+  const take = db => { if (ccDb && ccDb !== was && ccIosAlive(ccDb)) { try { db.close(); } catch (e) {} } else { try { if (was) was.close(); } catch (e) {} ccDb = db; } if (dead && D.gen === g && !(D.of.get(was) < g)) { D.gen++; D.of.set(db, D.gen); ccIosAfter(); } D.from = 0; };
+  return D.p = Promise.race([ccOpenDb().then(take), new Promise((_, no) => setTimeout(() => no(new Error('저장소가 ' + CC_IOS_MS.reopen * 2 / 1000 + '초 넘게 안 열림')), CC_IOS_MS.reopen * 2))]).then(() => { D.p = null; }, e => { D.p = null; throw e; });
+}
+async function ccIosLive() { try { if (!ccDb || !ccIosAlive(ccDb)) await ccIosRelink(); } catch (e) {} return ccDb && ccIosAlive(ccDb) ? ccDb : null; }
+async function ccIosDo(fn, any, ms) { /* 저장소 일 하나. 끊겨 있으면 다시 잇고 한 번 더. any 읽기라서 어떤 오류든 다시, ms 사람이 누른 지 이만큼 지났으면 하지 않음 */
+  const t0 = Date.now(), db = ccDb; let force = 0; if (db && ccIosAlive(db)) { try { return await fn(); } catch (e) { if (!any && !ccIosCut(e)) throw e; if (ccDb === db && ccIosCut(e)) try { ccIosMk('use', e, 1); } catch (x) {} force = ccDb === db && (any || /Indexed Database server/i.test(String(e && e.message))) ? 1 : 0; } }
+  await ccIosRelink(force); if (ms && Date.now() - t0 > ms) throw new Error('다시 잇는 데 오래 걸려서 하지 않음'); return fn();
+}
+function ccIosPulse() { /* 연결이 살아 있는지 가볍게 보고(기다림 없음) 끊겼으면 바로 다시 이음 — 1분 뒤 저장까지 기다리지 않게. 저장하는 중이면 그 저장만 그만 기다리게 함(저장하는 쪽이 다시 이음) */
+  try {
+    const D = ccIosD, W = ccIosW, now = Date.now(); if (document.hidden || D.p || now < D.wait) return;
+    if (ccSealP) { if (D.rej && ccDb && !ccIosAlive(ccDb)) { try { ccIosMk('pulse', { name: 'InvalidStateError' }); } catch (x) {} D.rej(Object.assign(new Error('The database connection is closing.'), { name: 'InvalidStateError' })); } return; }
+    if (ccBusy || (ccDb ? ccIosAlive(ccDb) : !(W.on && W.ses && ccStream))) return; if (ccDb) try { ccIosMk('pulse', { name: 'InvalidStateError' }); } catch (x) {}
+    ccIosRelink().then(async () => { const g = await ccGoneCheck(); if (g) ccGoneTell(); }).catch(e => { try { ccIosMkEnd(); } catch (x) {}
+      D.wait = Date.now() + CC_IOS_MS.held * 2 * Math.min(6, ++D.bad); if (D.bad < 2 || !W.on || W.now || W.bad) return; const x = ccIosWhy(e, 1);
+      W.bad = Object.assign(ccIosText(x.k, x.en, { t: '영상 저장이 안 될 것 같아요', src: 'probe', d: '끊긴 저장 연결을 다시 잇지 못했어요' }), { at: 0, re: 1 }); /* 두 번 이어서 못 이음 → 지킴이가 알림 */ });
+  } catch (e) {}
+}
+function ccIosBack() { /* 화면이 다시 보임 */
+  if (document.hidden) return; ccIosD.wait = ccIosD.nt = 0; if (mhRec) mhRec.nx = 0; ccIosSweep(); ccIosPulse(); ccIosHeldGo(); setTimeout(ccIosPulse, CC_IOS_MS.read); ccIosFiles().catch(() => {}); try { mhHoldLeft().forEach(s => mhHoldPut(+s, 1).then(() => mhRecCheck()).catch(() => {})); } catch (e) {}
+}
+if (TM_IOS) { document.addEventListener('visibilitychange', ccIosBack); window.addEventListener('pageshow', ccIosBack); window.addEventListener('pagehide', e => { try { ccIosMkOk(); ccIosMkEnd(); if (ccIosD.cw) ccIosC1(); } catch (x) {} try { const n = ccIosD.held.length; if (n && !e.persisted) ccLog('hold-drop', n + '개 — 저장하지 못한 채 이 화면이 닫히거나 새로고침됨'); } catch (x) {} }); }
+function ccIosKeep(c) { /* 덩이가 오자마자 바이트로도 읽어 둠. c.blob은 그대로 둠(자르기가 '같은 물건인지' 봄). n 크기 · g 그때의 gen · rd 읽는 중 · buf 바이트 · bad 못 읽음 · sg·o 저장된 조각과 그 안의 자리 */
+  try { c.n = c.blob.size; c.g = ccIosD.gen; c.rd = c.blob.arrayBuffer().then(b => { c.rd = null; if (!c.sg) c.buf = b; }, () => { c.rd = null; c.bad = 1; }); } catch (e) {} return c;
+}
+function ccIosSwap(c, b) { const o = c.blob; c.blob = b; c.g = ccIosD.gen; c.bad = 0; c.v = 1; if (ccCutLast && ccCutLast.hdr === o) ccCutLast.hdr = b; if (ccCutSeg && ccCutSeg.hdr === o) ccCutSeg.hdr = b; } /* 자르기가 기억한 머리 덩이도 새 것으로 */
+const ccIosRead = cs => { cs.forEach(c => { if (c.n == null) ccIosKeep(c); }); const w = cs.filter(c => c.rd).map(c => c.rd); return w.length ? ccIosNap(Promise.all(w), CC_IOS_MS.read) : Promise.resolve(); }; /* 아직 읽는 중인 덩이만 잠깐 기다림 */
+async function ccIosRevive(cs) { /* 끊긴 뒤: 죽은 덩이를 바이트로, 이미 저장된 덩이는 저장소에서 꺼내 살림(챌린지·자르기가 씀) */
+  if (!cs || !cs.length) return; const D = ccIosD, g = D.gen, by = {}; await ccIosRead(cs); if (g !== D.gen) return;
+  for (const c of cs) { if (c.g === g) continue; if (c.buf) ccIosSwap(c, new Blob([c.buf], { type: c.blob.type })); else if (c.sg && c.o >= 0) (by[c.sg] = by[c.sg] || []).push(c); }
+  for (const k in by) { const r = await ccIosGet('segs', +k).catch(() => null); if (g !== D.gen) return; if (r && r.blob) for (const c of by[k]) if (c.g !== g && r.blob.size >= c.o + c.n) ccIosSwap(c, r.blob.slice(c.o, c.o + c.n, c.blob.type)); }
+}
+async function ccIosBlob(cs, type, b0) { /* 읽어 둔 바이트로 조각을 새로 만듦. 바이트가 없고 믿을 수도 없는 덩이는 빼고 이력에 적음 */
+  await ccIosRead(cs); const D = ccIosD, p = [], w = cs.filter(c => !c.buf && (c.bad || c.g !== D.gen)); let x = 0; if (w.length) await ccIosNap(Promise.all(w.map(c => c.blob.arrayBuffer().then(b => { c.buf = b; c.bad = 0; }, () => {}))), CC_IOS_MS.read); /* 빼기 전에 정말 못 읽는지 한 번 더 */
+  for (const c of cs) { c.x = 0; if (c.buf) { p.push(c.buf); if (c.g !== D.gen) ccIosSwap(c, new Blob([c.buf], { type: c.blob.type })); } else if (c.g === D.gen && !c.bad) p.push(c.blob); else { c.x = 1; x++; } }
+  if (cs[0].x) cs.hx = 1; if (x && cs.miss !== x) { cs.miss = x; ccLog('db-relink', '끊길 때 덩이 ' + x + '개(약 ' + x + '초)를 ' + (!p.length ? '하나도 읽지 못함' : '읽지 못해 빼고 저장함' + (cs[0].x ? ' · 맨 앞 덩이라 그 조각은 재생이 안 될 수 있음' : ''))); } return p.length ? new Blob(p, { type }) : b0;
+}
+async function ccIosWhole(cs, type, b0) { /* 하이라이트·자르기의 클립: 합친 것을 정말 읽어 봄 — 끊긴 뒤의 덩이는 오류 없이 빠져서 0바이트 파일이 되기도 함. 모자라면 다시 잇고 살려서 한 번 더, 그래도 모자라면 null */
+  let b = b0; for (let i = 0; i < 3; i++) { let y = null; const L = cs.filter(c => !c.x), n = L.reduce((a, c) => a + (c.n == null ? c.blob.size : c.n), 0); if (!b || i) b = new Blob(L.map(c => c.blob), { type }); const r = await ccIosNap(b.arrayBuffer().then(z => { y = z; return z.byteLength; }, () => 0), CC_IOS_MS.read * 2);
+    if (n && !cs[0].x && (r === n || (r == null && ccDb && ccIosAlive(ccDb) && L.every(c => c.g === ccIosD.gen && !c.v)))) return y && L.some(c => c.v) ? new Blob([y], { type }) : b; /* 저장된 조각에서 잘라 온 덩이가 섞였으면 읽은 바이트로 — 웹킷 18.4는 잘라 온 것을 저장하면 덩이마다 조각 전체를 넣음(5배 크기, 12/30 시험). 읽기가 느릴 뿐이고 끊긴 적이 없으면 그대로 */ try { if (ccStream && !ccReacq && ccRec && ccRec.state === 'inactive' && ccCutLive()) ccStartRec(); } catch (e) {} /* 오래 걸릴 수 있으니 녹화부터 켬 */ await ccIosLive(); await ccIosRevive(cs); }
+  return null;
+}
+async function ccIosClip(cs, type, b0) { const b = await ccIosNap(ccIosWhole(cs, type, b0), CC_IOS_MS.reopen * 3); if (!b) throw new Error('저장 연결이 끊긴 때라 이 장면을 읽지 못했어요. 녹화는 계속돼요'); return b; } /* 자르기·챌린지로 올릴 클립 */
+function ccIosFirst(cs, at, blob) { /* 1분 조각의 첫 저장. 끝날 때까지 녹화기가 멈춰 있으므로 10초만 기다림 — 넘으면 들고 있다가 뒤에서 이어 저장(ccIosFail의 quiet). 늦게라도 끝나면 그것을 씀 */
+  const p = ccPutSeg(at, blob); p.then(() => { cs.ok = blob.size; if (ccIosD.held.some(h => h.c === cs)) ccIosHeldGo(); }, () => {});
+  return Promise.race([p, new Promise((_, no) => setTimeout(() => no(Object.assign(new Error('저장이 ' + CC_IOS_MS.quick / 1000 + '초 넘게 끝나지 않음'), { ccSlow: 1 })), CC_IOS_MS.quick))]);
+}
+async function ccIosPut(cs, at, type, b0) { let b = null; await ccIosDo(async () => { b = await ccIosBlob(cs, type, b0); if (!b) throw new Error('들고 있던 영상을 읽지 못함'); await ccPutSeg(at, b); }); return b; } /* 실패한 조각을 다시 저장 → 저장한 Blob */
+async function ccIosHard(at, blob) { let b = null; try { b = await ccIosNap(blob.arrayBuffer(), CC_IOS_MS.read); } catch (e) {} return ccIosDo(() => ccPutSeg(at, b ? new Blob([b], { type: blob.type }) : blob)); } /* 초당 장수 시험의 조각 */
+function ccIosIn(cs, at) { try { let o = 0; for (const c of cs) { c.sg = at; c.o = c.x ? -1 : o; if (!c.x) o += c.n || 0; c.buf = null; } } catch (e) {} } /* 저장됨 → 바이트를 놓고, 저장된 자리만 기억 */
+function ccIosHold(cs, t0) { /* 못 저장한 조각을 들고 있음(이 화면이 열려 있는 동안). 넘치면 가장 오래된 것부터 버림 */
+  const D = ccIosD, b = cs.reduce((a, c) => a + (c.buf || c.rd || (c.g === D.gen && !c.bad) ? c.n || 0 : 0), 0); if (!b) return null; const h = { at: cs.sa || Date.now(), t0, end: cs[cs.length - 1].at, c: cs, type: cs.ty || ccFmt.type, b, q: document.hidden ? 1 : 0, id: ccIosW.id, ht: Date.now() }; D.held.push(h); /* q 아직 말하지 않음: 1 가려져 있었음 · 2 첫 저장이 오래 걸림. id 몇 번째 촬영 */
+  while (D.held.length > 1 && (D.held.length > CC_IOS_HOLD[0] || D.held.reduce((a, x) => a + x.b, 0) > CC_IOS_HOLD[1])) { const x = D.held.shift(); x.out = 1; D.drop++; ccLog('hold-drop', ccHm(x.t0) + ' 영상 약 ' + Math.round((x.end - x.t0) / 1000) + '초 — 들고 있을 수 있는 만큼을 넘어서 가장 오래된 것부터 버림'); }
+  ccIosLater(); return h;
+}
+function ccIosDropSay(a) { const n = ccIosD.drop; return n ? a + '못 저장한 앞 영상 ' + n + '개는 버려졌어요' : ''; }
+function ccIosLater() { const D = ccIosD; if (D.held.length && !D.t) D.t = setTimeout(() => { D.t = null; ccIosHeldGo(); }, CC_IOS_MS.held * [1, 3, 12][Math.min(D.tn, 2)]); }
+function ccIosHeldGo() { /* 들고 있던 조각을 앞에서부터 다시 저장. 1분 저장과 겹치지 않게 차례를 기다리고, 하나가 안 되면 거기서 그침(5초·15초·1분 뒤 다시) */
+  const D = ccIosD; if (D.hp || !D.held.length || document.hidden) return D.hp || Promise.resolve(); clearTimeout(D.t); D.t = null;
+  return D.hp = (async () => { let ok = 0;
+    while (D.held.length) { const h = D.held[0]; if (ccSealP) { try { await ccSealP; } catch (e) {} }
+      try { if ((await ccSpaceOk(h.b)) === false) throw new Error('저장할 자리가 모자람 (not enough space)'); if (D.hard && !h.c.ok) { D.hard = 0; await ccIosRelink(1).catch(() => {}); } const b = h.c.ok ? { size: h.c.ok } /* 늦게 끝난 첫 저장이 들어갔음 */ : await ccIosPut(h.c, h.at, h.type, null); if (h.out) D.drop--; D.held = D.held.filter(x => x !== h); ccIosIn(h.c, h.at); ok++; D.tn = 0; ccSegN++; ccSegBytes += b.size; if (ccSegBase >= 0) ccSegBase++; ccRenderSegInfo();
+        ccLog('save-held', ccHm(h.t0) + ' 영상 약 ' + Math.round((h.end - h.t0) / 1000) + '초, ' + Math.round(b.size / 1048576) + 'MB'); if (h.id !== ccIosW.id) ccIosPast(b.size); else ccSaved(Math.max(ccSavedEnd, h.end), b.size); }
+      catch (e) { D.tn++; if (/넘게 끝나지 않음/.test(e && e.message)) D.hard = 1; if (h.q && !document.hidden) { h.q = 0; ccIosFail(e, h.c, h.t0, 0, h); } break; } }
+    if (ok && !D.held.length && (!ccStream || D.drop)) { const t = (ccStream ? '' : '앞에서 저장하지 못했던 영상도 저장했어요') + ccIosDropSay(ccStream ? '' : '. '); toast(t, 8000); if (ccStream) ccStatus('녹화 중 · ' + t); }
+  })().catch(() => {}).then(() => { D.hp = null; ccIosLater(); });
+}
+function ccIosPast(b) { /* 앞 촬영에서 못 저장했던 것이 이제 저장됨: 이번 촬영이 저장된 것으로 세지 않음. '저장 안 됨' 알림만 거두고(이번 것이 아직 남아 있으면 그대로), 녹화기·카메라 알림은 둠 */
+  const W = ccIosW, N = W.now; W.n0++; if (ccFreed) ccFreed.a += b; if ((N && /^(rec|cam|start|none)$/.test(N.k)) || ccIosD.held.some(x => x.id === W.id)) return; ccSaveFailN = 0; W.e1 = null; W.lost = 0; ccIosClear(1);
+}
+const ccIosLeft = () => { let n = ccIosD.held.length; try { n += mhHoldLeft().length; } catch (e) {} return n; }; /* 새로고침하면 사라질 영상 */
+const ccIosLeftSay = () => '저장된 영상을 지웠어요. 못 저장했던 영상 ' + ccIosD.held.length + '개는 남아 있어요. 저장되면 다시 보여요';
+async function ccIosReload(auto) { /* 새로고침 앞: 들고 있는 것(과 지금 찍던 것)부터 저장해 봄(길어도 10초). 그래도 남으면 사람이 누른 때만 물어봄. auto 앱이 스스로 하는 새로고침(카메라가 끝내 안 켜짐) */
+  if (ccIosReload.on) return; ccIosReload.on = 1; const D = ccIosD;
+  try {
+    if (!auto) toast('못 저장한 영상부터 저장해 볼게요', CC_IOS_MS.reopen * 2); D.wait = D.nt = 0;
+    await ccIosNap((async () => { if (!(await ccIosLive())) return; if (ccStream && ccCutLive()) await ccFlush(); await ccIosHeldGo(); for (const s of mhHoldLeft()) await mhHoldPut(+s, 1); })().catch(() => {}), CC_IOS_MS.reopen * 2);
+    const n = ccIosLeft(); if (n && !auto && !confirm('지금 새로고침하면 못 저장한 영상 ' + n + '개' + (ccStream && (ccSealP || ccChunks.length > 2) ? '와 지금 찍고 있는 부분이' : '가') + ' 사라져요. 그래도 새로고침할까요?')) { toast('새로고침하지 않았어요. 못 저장한 영상은 들고 있다가 다시 저장해 볼게요', 6000); return; }
+    ccHardReload(2);
+  } finally { ccIosReload.on = 0; }
+}
+function ccIosDel(keys, store) { /* 사람이 [확인]을 누른 지우기 하나. 끊겨 있으면 다시 잇고 20초 안에 한 번만 더. '전부'도 누른 그때까지의 것만(그 뒤에 저장된 영상은 남김) */
+  const all = keys ? null : IDBKeyRange.upperBound(Date.now()), s = store || 'segs';
+  return ccIosDo(() => new Promise((res, rej) => { const tx = ccDb.transaction(s, 'readwrite'), st = tx.objectStore(s); if (all) st.delete(all); else keys.forEach(k => { if (k != null) st.delete(k); }); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error || new Error('지우기가 중단됨')); }), 0, CC_IOS_MS.del);
+}
+function ccIosGet(store, at) { return ccIosDo(() => new Promise((res, rej) => { const q = ccDb.transaction(store, 'readonly').objectStore(store).get(at); q.onsuccess = () => res(q.result || null); q.onerror = () => rej(q.error); }), 1); }
+async function ccIosBytes(seg) { try { return await seg.blob.arrayBuffer(); } catch (e) { const r = await ccIosGet('segs', seg.at); if (!r || !r.blob) throw e; seg.blob = r.blob; return r.blob.arrayBuffer(); } } /* PC로 보내기: 끊기기 앞에 꺼낸 영상은 못 읽음 → 다시 꺼냄 */
+async function ccIosWake(x, store) { try { await x.blob.slice(0, 1).arrayBuffer(); } catch (e) { const r = await ccIosGet(store, x.at).catch(() => null); if (r && r.blob) x.blob = r.blob; } }
+async function ccIosHlPut(r, cs) { /* 하이라이트 표시: 온전한 것만 저장. 그새 또 끊겼으면 다시 만들어 넣음. 이만큼(15초) 안에 안 되면 그만둠(그동안 다른 표시를 못 받음) */
+  let g = -1, out = 0; const go = () => ccIosDo(async () => { if (g !== ccIosD.gen) { const b = await ccIosWhole(cs, r.blob.type, g < 0 ? r.blob : null); if (!b) throw new Error('끊긴 때의 영상을 되살리지 못함'); r.blob = b; g = ccIosD.gen; } if (out) throw new Error('늦음'); await ccHlPut(r); });
+  await Promise.race([go().catch(e => { if (out || !ccIosAlive(ccDb)) throw e; g = -1; return go(); }), new Promise((_, no) => setTimeout(() => { out = 1; no(new Error('하이라이트 저장이 ' + CC_IOS_MS.reopen * 3 / 1000 + '초 넘게 끝나지 않음')); }, CC_IOS_MS.reopen * 3))]);
+}
+function ccIosLines(L) { const D = ccIosD, a = [D.n ? D.n + '번 끊겨 다시 이음' : '', D.held.length ? '못 저장해 들고 있는 영상 ' + D.held.length + '개' : '', D.drop ? '버린 영상 ' + D.drop + '개' : ''].filter(Boolean); if (a.length) L.push('저장 연결: ' + a.join(' · ')); /* [저장소 확인] */
+  try { ccIosMkOk(); ccIosMkEnd(); const p = x => String(x).padStart(2, '0'); ccIosC1(0, 1).slice(0, 2).forEach(x => { const d = new Date(x.t); L.push((x.s ? '첫 끊김: ' : '끊김: ') + (d.getMonth() + 1) + '/' + d.getDate() + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) + ' · ' + x.x + (x.w ? ' · 그때는 다시 못 이음' : '')); }); } catch (e) {}
+}
+async function ccIosWipe() { /* 이 폰의 영상을 모두 지우기(계정 삭제): 들고 있는 것도 놓고, 끊겨 있으면 이어 둠 */
+  const D = ccIosD; D.held = []; D.drop = 0; D.mk = null; D.c1 = []; D.cw = 0; clearTimeout(D.t); D.t = null; for (const k in mhHold) delete mhHold[k]; try { await ccIosNap(ccOpenDb().then(d => d.close()), CC_IOS_MS.reopen); } catch (e) {}
+}
+/* [앱으로 찍기]: 조각을 차례대로 넣고, 안 들어간 것은 mhHold에 들고 있다가 다음 조각 때 먼저 넣음 */
+async function ccIosTwice(fn) { const g = ccIosD.gen; try { return await fn(); } catch (e) { if (g === ccIosD.gen && ccIosCut(e)) try { ccIosMk(mhRec ? 'save' : 'use', e, 1); } catch (x) {} if (!ccIosCut(e) && !/NotReadable|NotFound/.test(e.name || '')) throw e; } return fn(); }
+async function ccIosRput(store, v) { try { return await mhRtx(store, 'readwrite', st => st.put(v)); } catch (e) { if (!('buf' in v)) throw e; } await ccIosRead([v]); if (v.buf) v.blob = new Blob([v.buf], { type: v.blob.type }); return mhRtx(store, 'readwrite', st => st.put(v)); }
+function ccIosRec(R, blob) {
+  const s = R.m.sess, c = { sess: s, i: R.i++, blob, s: 1 }; ['n', 'g', 'rd', 'buf', 'bad', 'sg', 'tr'].forEach(k => Object.defineProperty(c, k, { value: undefined, writable: true })); /* 저장소에는 안 들어가는 칸 */ ccIosKeep(c); const a = mhHold[s] = mhHold[s] || []; a.push(c); if (!c.i && c.rd) c.rd.then(() => { if (c.buf && !R.hx && !ccIosHeadOk(c.buf)) { R.hx = 1; ccLog('mhrec-save', '맨 앞 덩이가 빈 채로 와서 이 녹화는 재생이 안 될 수 있음'); ccIosRecHx(); } }).catch(() => {});
+  let b = a.reduce((x, y) => x + (y.n || 0), 0); while (b > CC_IOS_HOLD[1] && a.length > 2) { b -= a.splice(a[0].i ? 0 : 1, 1)[0].n || 0; R.dropN = (R.dropN || 0) + 1; if (R.dropN === 1) ccLog('hold-drop', '앱으로 찍기 — 들고 있을 수 있는 만큼을 넘어서 오래된 것부터 버림(맨 앞 덩이는 남김)'); }
+  if (R.bad) R.failN = a.length + (R.dropN || 0); if (!R.dr && Date.now() >= (R.nx || 0)) { R.dr = 1; R.q = ccIosRecGo(R, 30000).catch(() => {}).then(() => { R.dr = 0; }); }
+}
+async function ccIosTrim(s, R) { /* 끊길 때 읽지 못하게 된 덩이(바이트도 없고 다시 읽히지도 않음)는 줄에서 뺌 — 하나가 맨 앞에서 막으면 뒤의 것이 하나도 저장되지 않음. 바이트가 있는 것은 새 Blob으로. → 달라진 수 */
+  const D = ccIosD, a = mhHold[s] || []; let k = 0; for (const c of a.slice()) {
+    if (c.buf) { if (c.g !== D.gen) { c.blob = new Blob([c.buf], { type: c.blob.type }); c.g = D.gen; } continue; } if (!c.bad && (c.g == null || c.g === D.gen)) continue;
+    let b = null, no = 0; try { b = await ccIosNap(c.blob.arrayBuffer(), CC_IOS_MS.read); } catch (e) { no = 1; } if (b && b.byteLength && b.byteLength === c.n) { c.buf = b; c.bad = 0; k++; continue; } if (!b && !no && (c.tr = (c.tr || 0) + 1) < 3) continue; /* 읽기가 느릴 뿐일 수 있음 — 세 번까지 봄 */
+    const i = a.indexOf(c); if (i < 0) continue; a.splice(i, 1); k++; if (R) { R.dropN = (R.dropN || 0) + 1; if (!c.i) { R.hx = 1; ccIosRecHx(); } } ccLog('mhrec-save', '끊길 때 덩이 1개(약 1초)를 읽지 못해 빼고 저장함' + (c.i ? '' : ' · 맨 앞 덩이라 이 녹화는 재생이 안 될 수 있음'));
+  } return k;
+}
+function ccIosRecHx() { toast('녹화의 맨 앞을 잃어서 이 녹화는 재생이 안 될 수 있어요. ' + (mhRec && mhRec.hx && !mhRec.stopping ? '멈추고 다시 찍어 주세요' : '다시 찍어 주세요'), 9000); }
+async function ccIosRecGo(R, ms) {
+  const s = R.m.sess; let a; while ((a = mhHold[s]) && a.length) { const c = a[0];
+    try { await Promise.race([mhRput('chunks', c), new Promise((_, no) => setTimeout(() => no(new Error('저장이 ' + ms / 1000 + '초 넘게 끝나지 않음')), ms))]); }
+    catch (e) { if (await ccIosTrim(s, R)) continue; R.nk = (R.nk || 0) + 1; R.nx = Date.now() + CC_IOS_MS.held * [1, 2, 6][Math.min(R.nk, 3) - 1]; /* 쉬었다가: 5초·10초·30초. 그동안 온 덩이는 들고 있음 */ R.failN = a.length + (R.dropN || 0); const x = ccIosWhy(e); if (!R.bad) ccLog('mhrec-save', x.en); if ((R.bad = (R.bad || 0) + 1) % 3 === 1) { mhRecInfo('영상 조각을 저장하지 못하고 있어요 (' + x.en + ')'); toast('녹화 저장이 안 되고 있어요. ' + (CC_IOS_T[x.k] || CC_IOS_T.unk)[0] + (R.dropN ? '. 약 ' + R.dropN + '초는 버려졌어요' : '')); } return; }
+    if (a[0] === c) a.shift(); c.buf = null; c.sg = 1; }
+  delete mhHold[s]; R.nk = R.nx = 0; R.failN = R.dropN || 0; if (R.bad) { R.bad = 0; ccLog('mhrec-save', '다시 저장됨'); }
+}
+async function ccIosRecEnd(R) { const s = R.m.sess; for (let k = 0; k < 3 && mhHold[s]; k++) { if (k) await new Promise(r => setTimeout(r, 1000)); await ccIosRecGo(R, 5000).catch(() => {}); } if (mhHold[s]) mhRecMem[s] = R.m; if (R.hx) ccIosRecHx(); } /* 멈출 때 남은 것 */
+async function ccIosFiles() { /* 끊기면 만들어 둔 녹화 파일도 못 읽게 됨 → 저장소에서 다시 만들어 둠(공유는 누른 바로 그때 열려야 해서 미리) */
+  const dead = async f => { let r = 1; try { await ccIosNap(f.slice(0, 16).arrayBuffer().then(() => { r = 0; }), CC_IOS_MS.read); } catch (e) {} return r; }, c = mhRecSaveSess.c; if (c && await dead(c.fl) && mhRecSaveSess.c === c) mhRecSaveSess.c = null;
+  const R = mhRecCur; if (!R || !R.file || mhBusy || ccIosFiles.on || !(await dead(R.file))) return; ccIosFiles.on = 1;
+  try { const fl = await mhRecFile(R.m); if (mhRecCur !== R || mhBusy) return; const was = R.file; R.file = fl; if (mhFiles[0] === was) { try { URL.revokeObjectURL(mhUrls[0]); } catch (e) {} mhFiles[0] = fl; mhUrls[0] = URL.createObjectURL(fl); if (mhAn && mhAn.files && mhAn.files[0]) mhAn.files[0].url = mhUrls[0]; } } finally { ccIosFiles.on = 0; }
+}
+function ccIosShare() { /* [캠 영상 내보내기]를 누른 바로 그때: 글 + 단추 잠금. 보내는 길(ccShareAll)은 기다림 없이 이어짐 — 누름 권한이 사라지지 않게 */
+  if (ccIosShare.p) return ccIosShare.p; const b = document.querySelector('[onclick="ccShareAll()"]'), t = $('toast'), my = {}; ccIosShare.my = my; ccIosShare.err = null;
+  if (b) b.disabled = true; toast(CC_IOS_PREP, 90000);
+  const done = () => { if (ccIosShare.my !== my) return; ccIosShare.my = ccIosShare.p = null; if (b) b.disabled = false; if (t && t.textContent === CC_IOS_PREP) t.classList.remove('show'); };
+  const p = ccIosShare.p = ccShareAll(1); p.then(done, done); setTimeout(done, 90000); return p; /* 사파리가 끝내 답을 안 주면 90초 뒤에 풀어 줌 */
+}
+function ccIosKept() { /* 공유 창을 닫았거나 안 됨 */
+  try { const t = $('toast'), m = t && t.classList.contains('show') ? t.textContent : ''; toast((/^(파일을 넘기지 못했어요|공유 창을 열지 못했어요)/.test(m) ? m + '. ' : '') + '영상은 이 폰에 그대로 있어요', 6000); } catch (e) {}
 }
 let ccSaveFailN = 0, ccSpaceStopped = false, ccSpaceSaidAt = 0;
 /* ── v1.93b 저장할 자리: 얼마나 찍을 수 있는지 미리 알리고, 멈추면 캠 화면·캠 소리·본폰(camst)이 모두 알게.
@@ -19358,6 +19706,7 @@ async function ccWallEnd() { /* 자리가 없어 멈춘 뒤: 비상용 자리를
   if (TM_IOS) return; await ccSpareFree(); await new Promise(r => setTimeout(r, 500)); if (ccStream && ccSpaceStopped) ccSpareMake('end');
 }
 async function ccPutHard(at, blob) { /* 초당 장수 시험의 조각도 같은 길: 자리 때문에 안 되면 비상용 자리를 지우고 한 번 더 */
+  if (TM_IOS) return ccIosHard(at, blob); /* v1.94e */
   try { await ccPutSeg(at, blob); } catch (e) { const nr = TM_IOS ? '' : ccNoRoomErr(e); if (!nr) throw e; await ccSpareHit(nr, e); await ccPutSeg(at, blob); ccSpareMake(); }
 }
 function ccTopNote() { if (TM_IOS) return; const t = Math.round(ccSegBytes / CC_MB); if (t > (ccWallAll().top || 0) + 60) ccWallPut({ top: t }); }
@@ -19393,14 +19742,14 @@ function ccGoneTell() { /* 앞 영상이 없어졌음을 알림(센 것은 ccGon
 function ccGoneEnd() { if (ccDownKind !== 'gone') return; ccDownKind = ''; ccDownSince = 0; if (ccDownT) { clearInterval(ccDownT); ccDownT = null; } } /* 말하기만 그침. 띠는 [알겠어요]나 끌 때까지 */
 function ccGoneUp() { return ccGone > 0 && !ccGoneOk && !!ccStream && !ccSpaceStopped && !(ccSaveFailN > 0) && !(ccSt.test > Date.now()); } /* 지금 '지워졌어요' 띠가 보일 때인가 */
 function ccOffSay() { /* 끈 뒤의 안내: 못 저장한 마지막 조각·지워진 앞 영상이 있을 때만. 없으면 '' */
-  const g = ccGone ? '앞에 찍은 영상 ' + ccGone + '개는 지워졌어요. 남은 영상을 바로 PC로 옮겨 주세요' : ''; return ccLostTail ? ccLostTail + (g ? '. ' + g : '') : g ? '클럽캠을 껐어요. ' + g : '';
+  const g = ccGone ? '앞에 찍은 영상 ' + ccGone + '개는 지워졌어요. 남은 영상을 바로 PC로 옮겨 주세요' : ''; if (TM_IOS && !ccLostTail && !g && ccIosOffSay()) return ccIosOffSay(); /* v1.94e */ return ccLostTail ? ccLostTail + (g ? '. ' + g : '') : g ? '클럽캠을 껐어요. ' + g : '';
 }
 function ccLostNote(chunks, t0) { const s = Math.max(0, (chunks[chunks.length - 1].at - t0) / 1000); ccLostSec += s; if (!ccLostFrom) ccLostFrom = t0; if (!ccStream) ccLostTail = '클럽캠을 껐어요. 마지막 ' + ccSecSay(ccLostSec) + ' 저장하지 못했어요'; }
 function ccSecSay(s) { s = Math.round(s); return '약 ' + (s >= 60 ? Math.floor(s / 60) + '분' + (s % 60 ? ' ' : '은') : '') + (s % 60 || s < 60 ? s % 60 + '초는' : ''); }
 function ccSaved(end, bytes) { /* 한 조각이 저장됨 */
   const was = ccSaveFailN, re = !!(ccAgain && ccAgain.on); ccSaveFailN = 0; ccLostSec = 0; ccLostFrom = 0; ccSavedEnd = end; if (ccFreed) ccFreed.a += bytes;
   if (re) { ccAgainOff(); ccHaltClear(); ccLog('save-again', '다시 저장됨'); if (ccStream) { ccStatus('영상이 다시 저장돼요. 지금은 찍고 있어요'); ccKeySay('영상이 다시 저장돼요. 지금은 찍고 있어요'); } }
-  if (ccDownKind === 'save') ccDownAlert(false, '', { kinds: ['save'] }); try { if (was) ccStopBigDraw(); if (re) ccStPush(true); } catch (e) {} /* 그리다 난 오류를 저장 실패로 세지 않게 */
+  if (ccDownKind === 'save') ccDownAlert(false, '', { kinds: ['save'] }); try { if (was) ccStopBigDraw(); if (re) ccStPush(true); } catch (e) {} /* 그리다 난 오류를 저장 실패로 세지 않게 */ if (TM_IOS) ccIosOk(); /* v1.94e */
 }
 function ccSaveFailed(chunks, t0, msg, say, why) { /* 한 조각을 끝내 저장하지 못함 — 두 번 이어지면 더 쓰지 않고 멈춤. 아이폰은 v1.93처럼 멈추지 않고 알리기만 */
   ccSaveFailN++; ccLostNote(chunks, t0); if (!ccStream) return; /* 끄는 중: 끄기 안내에 적음(ccLostTail) */
@@ -19442,6 +19791,7 @@ function ccHaltOff() { ccHalt = null; ccSpare.none = false; ccGoneEnd(); ccAgain
 function ccHm(t) { const d = new Date(t); return d.getHours() + '시 ' + String(d.getMinutes()).padStart(2, '0') + '분'; }
 function ccHaltText(h, x) { /* 멈춤 화면·띠의 글. x = {n 저장소에서 다시 센 개수(못 세면 null), full 비웠을 때의 분(방금 막힌 자리를 알 때만)} */
   x = x || {}; const n = typeof x.n === 'number' ? x.n : null, L = [];
+  if (h.ios) return { t: h.ios.t, w: h.ios.why + '. ' + h.ios.todo + (h.ios.hold ? '. ' + h.ios.hold : '') + (h.ios.en && !ccFull ? ' (' + (h.ios.en.length > 70 ? h.ios.en.slice(0, 69) + '…' : h.ios.en) + ')' : ''), l: [] }; /* v1.94e 아이폰: 까닭 · 할 일 · 원래 오류 글 */
   if (h.fail) return { t: '영상이 저장되지 않고 있어요', w: '녹화는 돌고 있고, 다음 저장 때 다시 해 봐요', l: [] };
   if (h.soon) return { t: '곧 녹화가 멈춰요', w: '저장할 자리가 거의 없어요', l: [] };
   if (h.busy) return { t: '영상을 저장하는 중이에요', w: '잠깐 찍히지 않고 있어요', l: [] };
@@ -19457,7 +19807,7 @@ function ccHaltText(h, x) { /* 멈춤 화면·띠의 글. x = {n 저장소에서
 function ccBusyUp() { return !!ccStream && !ccSpaceStopped && ccSealT > 0 && Date.now() - ccSealT > 10000; } /* 조각 하나를 10초 넘게 닫고 있음(그동안 안 찍힘) */
 function ccStopBigDraw() { /* 멈춤 화면(#cc-stop-big) — [작게]를 누르면 띠로 줄고, 캠을 끄면 사라짐. 화면을 탭해야 카메라가 켜지는 때는 띠로. 찍고는 있지만 알릴 것이 있으면 띠 */
   const el = $('cc-stop-big'); if (!el) return; const test = ccSt.test > Date.now(), busy = ccBusyUp(), my = ccStopBigDraw.n = (ccStopBigDraw.n || 0) + 1; ccStopBigDraw.k = ccStopKey();
-  const h = test ? { why: 'space', since: ccSt.test0, lost: 0 } : ccSpaceStopped ? Object.assign({}, ccHalt, { gone: ccGone }) : ccSaveFailN > 0 && ccStream ? { fail: 1 } : ccSpare.none && ccStream ? { soon: 1 } : busy ? { busy: 1 } : ccGoneUp() ? { gone1: 1 } : null;
+  const h = test ? { why: 'space', since: ccSt.test0, lost: 0 } : ccSpaceStopped ? Object.assign({}, ccHalt, { gone: ccGone }) : TM_IOS && ccIosBand() ? { fail: 1, ios: ccIosBand() } /* v1.94e */ : ccSaveFailN > 0 && ccStream ? { fail: 1 } : ccSpare.none && ccStream ? { soon: 1 } : busy ? { busy: 1 } : ccGoneUp() ? { gone1: 1 } : null;
   if (!h) { el.hidden = true; return; }
   const tap = $('cc-tap'), note = !!(h.fail || h.soon || h.busy), mini = note || !!h.gone1 || ccStopMini || !!(tap && tap.style.display === 'flex' && ccStream), ub = $('tm-update-bar');
   const put = x => { const T = ccHaltText(h, x); $('csb-t').textContent = (test ? '시험이에요. ' : '') + T.t; $('csb-w').textContent = T.w + (mini && h.since ? ' (' + ccHm(h.since) + '부터)' : ''); const l = $('csb-l'); l.textContent = ''; if (!mini) (test ? ['녹화는 그대로 돌고 있어요. 10초 뒤에 사라져요'] : T.l).forEach(t => { const d = document.createElement('div'); d.textContent = t; l.appendChild(d); }); };
@@ -19475,6 +19825,7 @@ function ccStMsg() { /* 캠 → 본폰 상태 소식. halt = 정말 멈춤(저�
   const now = Date.now(), m = { v: 1, rec: 1, why: '', left: null, since: 0, lost: 0, n: ccSegN, t: now }, re = !!(ccAgain && ccAgain.on);
   if (ccGone) m.gone = ccGone; if (ccKeepW.k) { m.keep = ccKeepW.k; m.kn = Math.max(0, Math.round((ccKeepW.end - now) / 60000)); }
   if (ccSt.test > now) return Object.assign(m, { rec: 0, why: 'space', since: ccSt.test0, test: 1 });
+  if (TM_IOS) { const z = ccIosSt(m); if (z) return z; } /* v1.94e */
   const s = ccStRec({ stopped: ccSpaceStopped || re, trial: ccTrialOn, state: ccRec ? ccRec.state : '', ago: now - ccLastChunkAt, fail: ccSaveFailN > 0 }, ccSt.bad, now); ccSt.bad = s.bad; m.rec = s.rec;
   if (s.rec) { m.left = !TM_IOS && ccSpare.none ? 0 : ccRoomLeft(now); if (m.left != null && !ccSpare.none) m.may = 1; }
   else if (ccSpaceStopped || re) { const h = ccHalt || {}; m.halt = 1; m.why = h.why || (re ? 'save' : 'space'); m.since = h.since || (re && ccAgain.since) || 0; m.lost = h.lost || 0; } /* 다시 찍어 보는 중에도 첫 조각이 저장되기 전에는 '멈춤' 그대로 */
@@ -19686,14 +20037,14 @@ async function ccOnCut(p) { // 뷰어의 ✂️ — 직전 ~20초를 잘라 업�
         return;
       } /* 앞 클립을 못 올렸으면 이 요청이 올림 */
     }
-    const blob = new Blob(cut.map(c => c.blob), { type: fmt.type });
+    let blob = new Blob(cut.map(c => c.blob), { type: fmt.type });
     const at = Math.max(Date.now(), ccCutAt + 1); ccCutAt = at; /* cut190: 올리기가 겹쳐도 같은 이름(덮어쓰기)이 되지 않게 */
     const path = 'cam/' + ccCode + '/' + at + '.' + fmt.ext;
     const up = ch ? null : { hdr: cut[0].blob, beg, end: cut[cut.length - 1].at, at0: K.at0, g: K.g, path, at, st: 0 }; /* cut190: 같은 장면을 다시 올리지 않게 기록 · cut190b: 받은 때(올리는 중에 온 요청이 그 답을 기다릴지) · cut190c: 클립 영상의 시작(자동 클립이 이 답을 받을지)·캠 세션 */
     if (up) { up.w = new Promise(r => { up.r = r; }); ccCutLast = up; }
     ccCutUpN++;
     let upErr = null;
-    try { const { error } = await TMAuth.client.storage.from('clips').upload(path, blob, { contentType: fmt.type, upsert: true }); if (error) upErr = error; } catch (x) { upErr = x || new Error('업로드 실패'); }
+    try { if (TM_IOS) blob = await ccIosClip(cut, fmt.type, blob); /* v1.94e 온전한지 읽어 보고 올림 */ const { error } = await TMAuth.client.storage.from('clips').upload(path, blob, { contentType: fmt.type, upsert: true }); if (error) upErr = error; } catch (x) { upErr = x || new Error('업로드 실패'); }
     ccCutUpN--;
     if (up) { up.st = upErr ? -1 : 1; up.r(); }
     if (upErr) throw upErr;
@@ -19885,6 +20236,7 @@ function ccFrame() { // 라이브 썸네일 1장 broadcast (작은 JPEG)
   ccChan.send({ type: 'broadcast', event: 'frame', payload: { d, at: Date.now() } });
 }
 async function ccStop(silent) {
+  if (TM_IOS) ccIosOff(); /* v1.94e */
   try { ccStOff(); } catch (e) {} /* v1.93b 본폰에 껐다고 */
   ccSpareFree().catch(() => {}).then(() => { if (!ccStream) ccSpareUnlock(); }); /* v1.93b 끄면 비상용 자리도 지움 — 마지막 조각이 들어갈 자리도 됨 */
   try { wcCamDrop('stop'); } catch (e) {} /* v1.91 */
@@ -19924,8 +20276,8 @@ function ccScore(p) {
   el.textContent = (p.done ? '경기 종료 · ' : '') + d0 + ' : ' + d1 + '  ·  게임 ' + (Number(p.g0) || 0) + '-' + (Number(p.g1) || 0) + (p.sets ? '  ·  세트 ' + String(p.sets).slice(0, 20) : '');
 }
 function ccHlPut(rec) { return new Promise((res, rej) => { const tx = ccDb.transaction('hl', 'readwrite'); tx.objectStore('hl').put(rec); tx.oncomplete = res; tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error || new Error('저장이 중단됨')); }); }
-function ccHlAll() { return new Promise((res, rej) => { const rq = ccDb.transaction('hl', 'readonly').objectStore('hl').getAll(); rq.onsuccess = () => res((rq.result || []).sort((a, b) => a.at - b.at)); rq.onerror = () => rej(rq.error); }); }
-function ccHlClear() { return new Promise((res, rej) => { const tx = ccDb.transaction('hl', 'readwrite'); tx.objectStore('hl').clear(); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); }
+function ccHlAll(go) { if (TM_IOS && go !== 1) return ccIosDo(() => ccHlAll(1), 1); /* v1.94e */ return new Promise((res, rej) => { const rq = ccDb.transaction('hl', 'readonly').objectStore('hl').getAll(); rq.onsuccess = () => res((rq.result || []).sort((a, b) => a.at - b.at)); rq.onerror = () => rej(rq.error); }); }
+function ccHlClear() { if (TM_IOS) return ccIosDel(null, 'hl'); /* v1.94e */ return new Promise((res, rej) => { const tx = ccDb.transaction('hl', 'readwrite'); tx.objectStore('hl').clear(); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); }
 function ccHlRender() { const el = $('cc-hl-n'); if (el) el.textContent = ccHlN; }
 async function ccKeepClip(p) { // 본폰 점수판이 포인트를 넣으면: 직전 10초 청크를 라벨과 함께 보관 (업로드 없음)
   if (ccTrialOn) { ccLog('keepclip-skip', '초당 장수 시험 중'); return; } // v1.48b
@@ -19941,7 +20293,7 @@ async function ccKeepClip(p) { // 본폰 점수판이 포인트를 넣으면: �
       const blob = new Blob(cut.map(c => c.blob), { type: ccFmt.type });
       let hl = null; try { hl = ccHlPack(cutoff, recAt, vw, vh); } catch (e) {}
       const s0 = cut.length < chunks.length && cut[1] ? Math.max(0, Math.round(cut[1].at - 1000 - recAt) / 1000) : 0; // v1.26: 남긴 부분이 영상 몇 초부터인지
-      await ccHlPut({ at: Date.now(), label: String(p.label || '').replace(/[<>]/g, '').slice(0, 60), side: p.side === 1 ? 1 : 0, blob, hl, vw, vh, s0 });
+      await (TM_IOS ? r => ccIosHlPut(r, cut) /* v1.94e */ : ccHlPut)({ at: Date.now(), label: String(p.label || '').replace(/[<>]/g, '').slice(0, 60), side: p.side === 1 ? 1 : 0, blob, hl, vw, vh, s0 });
       ccHlN++; ccHlRender();
       const all = await ccHlAll(); if (all.length > CC_HL_MAX) { const tx = ccDb.transaction('hl', 'readwrite'); all.slice(0, all.length - CC_HL_MAX).forEach(r => tx.objectStore('hl').delete(r.at)); }
     }
@@ -19972,6 +20324,7 @@ async function ccBuildHighlight() { // 보관한 클립을 순서대로 재생�
     for (let i = 0; i < clips.length; i++) {
       const c = clips[i];
       status('하이라이트 만드는 중 ' + (i + 1) + '/' + clips.length + ' — 화면을 끄지 마세요');
+      if (TM_IOS) await ccIosWake(c, 'hl'); /* v1.94e */
       const url = URL.createObjectURL(c.blob); v.src = url;
       await new Promise((res) => { v.onloadedmetadata = res; v.onerror = res; setTimeout(res, 3000); });
       srcH = Math.max(srcH, Math.min(v.videoWidth || 0, v.videoHeight || 0)); // v1.73 완성 줄 표시용(짧은 변)
@@ -20272,7 +20625,7 @@ function ccHlVertFrame(g, v, vs, c, i, total) {
   g.fillStyle = '#d4e94e'; g.font = 'bold 22px sans-serif'; g.textAlign = 'left'; g.fillText(String(c.label || ''), 14, H - 20);
   g.fillStyle = '#fff'; g.font = '15px sans-serif'; g.textAlign = 'right'; g.fillText((i + 1) + ' / ' + total, W - 14, H - 20); g.textAlign = 'left';
 }
-async function ccHlClearAll() { if (!ccDb) return; if (!confirm('하이라이트 클립 ' + ccHlN + '개를 지울까요?')) return; await ccHlClear().catch(() => {}); ccHlN = 0; ccHlRender(); toast('하이라이트 클립을 지웠어요'); }
+async function ccHlClearAll() { if (!ccDb) return; if (!confirm('하이라이트 클립 ' + ccHlN + '개를 지울까요?')) return; const er = await ccHlClear().catch(() => 1); if (TM_IOS && er === 1) { toast('지우지 못했어요 — 이 페이지를 새로고침한 뒤 다시 눌러 주세요', 6000); return; } /* v1.94e */ ccHlN = 0; ccHlRender(); toast('하이라이트 클립을 지웠어요'); }
 async function ccExportFiles(files, title, opt) { // 공유 시트 우선 (아이폰: 비디오 저장→사진 앨범 / 드라이브), 안 되면 다운로드 (v0.74)
   if (!files.length) return 'none';
   const big = /Android/i.test(navigator.userAgent) && files.some(f => (f.size || 0) > 48 * 1048576); // v1.73: 안드로이드 크롬은 50MB 넘는 파일을 공유 못 함
@@ -20287,10 +20640,12 @@ async function ccExportFiles(files, title, opt) { // 공유 시트 우선 (아�
   }
   return 'download';
 }
-async function ccShareAll() { // 💾 캠 영상 내보내기 — 5개씩 공유 시트로 (아이폰은 한 번에 너무 많으면 실패)
+async function ccShareAll(go) { // 💾 캠 영상 내보내기 — 5개씩 공유 시트로 (아이폰은 한 번에 너무 많으면 실패)
+  if (TM_IOS && go !== 1) return ccIosShare(); /* v1.94e 글 + 단추 잠금 뒤 바로 다시 여기로 */
   if (!ccDb) ccDb = await ccOpenDb().catch(() => null);
   if (!ccDb) { toast('저장소를 열 수 없어요'); return; }
-  const segs = await ccAllSegs().catch(() => []);
+  const segs = await ccAllSegs().catch(e => { if (TM_IOS) ccIosShare.err = e || 1; return []; });
+  if (TM_IOS && ccIosShare.err) { toast('저장된 영상을 읽지 못했어요 — 이 페이지를 새로고침한 뒤 다시 눌러 주세요', 6000); return; } /* v1.94e 전에는 '없어요'라고 했음 */
   if (!segs.length) { toast('저장된 캠 영상이 없어요'); return; }
   const pad = x => String(x).padStart(2, '0');
   const files = segs.map(seg => { const d = new Date(seg.at); const ext = seg.blob && seg.blob.type && seg.blob.type.includes('mp4') ? 'mp4' : 'webm'; return new File([seg.blob], '클럽캠_' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '_' + pad(d.getHours()) + pad(d.getMinutes()) + pad(d.getSeconds()) + '.' + ext, { type: seg.blob.type || 'video/mp4' }); });
@@ -20317,8 +20672,8 @@ async function ccClearAll() { // 🗑️ 폰에 쌓인 캠 영상 전부 삭제 
     ccLog('clear-all', n + '개 ' + mb + 'MB');
     await ccClearSegs();
     ccFreeDone(ccSegBytes); ccSegBase = 0; ccSegN = 0; ccSegBytes = 0; ccRenderSegInfo(); ccRoomShow().catch(() => {}); /* v1.93b */
-    toast('🗑️ 캠 영상을 모두 지웠어요' + (ccStream ? ccSpaceStopped ? ' — 클럽캠을 껐다 켜면 다시 찍어요' : ' — 녹화는 계속돼요' : ''));
-  } catch (e) { toast('삭제 실패: ' + ((e && e.message) || e)); }
+    if (TM_IOS && ccIosD.held.length) toast(ccIosLeftSay(), 8000); else /* v1.94e */ toast('🗑️ 캠 영상을 모두 지웠어요' + (ccStream ? ccSpaceStopped ? ' — 클럽캠을 껐다 켜면 다시 찍어요' : ' — 녹화는 계속돼요' : ''));
+  } catch (e) { if (TM_IOS) { ccLog('clear-fail', ccIosWhy(e).en); toast('지우지 못했어요 — 이 페이지를 새로고침한 뒤 다시 눌러 주세요', 6000); return; } /* v1.94e */ toast('삭제 실패: ' + ((e && e.message) || e)); }
 }
 async function ccSaveAll() { // 쌓인 세그먼트를 파일로 내려받기 (→ PC로 옮겨 학습데이터)
   if (!ccDb) ccDb = await ccOpenDb().catch(() => null);
@@ -20328,6 +20683,7 @@ async function ccSaveAll() { // 쌓인 세그먼트를 파일로 내려받기 (�
   toast('💾 ' + segs.length + '개 파일 저장 — 여러 파일 다운로드를 물으면 허용해 주세요!');
   const pad = x => String(x).padStart(2, '0');
   for (const seg of segs) {
+    if (TM_IOS) await ccIosWake(seg, 'segs'); /* v1.94e */
     const d = new Date(seg.at);
     const a = document.createElement('a');
     a.href = URL.createObjectURL(seg.blob);
