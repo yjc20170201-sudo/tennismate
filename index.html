@@ -2819,7 +2819,7 @@ window.TMAuth = TMAuth;
 </script>
 <script>
 // ===== 데이터 (메모리 내 데모 데이터, 추후 서버 연동 예정) =====
-const APP_VERSION = 'v1.94e';
+const APP_VERSION = 'v1.94i';
 const ME = { name: '나', ntrp: 3.5, region: '', style: '올라운더', cal: 3.5, calDelta: 0 }; /* v1.71: 데모 기본 이름은 가상('나') — 공개 코드에 회원 실명을 두지 않음. 로그인하면 서버 닉네임으로 바뀜(applyServerProfile) */
 
 /* 전국 지역(행정구역 2026-12-23 — 시·도 16, 시·군·구 227 + 제주 읍·면·동 14구역). 저장 글자: '서울 중구'·'경기 성남시 분당구'·'세종', 제주는 예전 그대로 '제주시'·'한경면' */
@@ -13910,7 +13910,245 @@ function aiResultCard(info) {
   const cc = $('ai-card-court'); if (info.cx != null) aiMiniCourt(cc, info.cx, info.cy, info.vd); else cc.style.display = 'none';
   aiCropDraw(info);
   try { rvCardBtn(d); } catch (e) {} /* 코치 시제품 b */
+  try { io3CardBtn(d, info); } catch (e) {} /* v1.94i 인아웃 3D */
   if (aiChallengeInfo) { const ci = aiChallengeInfo; aiChallengeInfo = null; const cap = document.createElement('div'); cap.className = 'muted'; cap.style.cssText = 'font-size:12px;flex-basis:100%'; cap.textContent = '챌린지' + (ci.who ? '(' + ci.who + ' 영상)' : '') + ' — 캠 실시간 의견' + (ci.serve ? '(코트 라인 기준) ' : ' ') + (ci.call || '없음') + (ci.distCm != null ? ' ' + ci.distCm + 'cm' : '') + (ci.guess ? ' (바운스 시각은 추정)' : '') + ' → 되감기 판독 ' + (info.vd ? (info.vd.net ? '서브 네트(네트 근처 ' + info.vd.distCm + 'cm)' /* v1.74 · v1.74c */ : (info.vd.hold ? '확인 필요(폴트 쪽 ' + info.vd.distCm + 'cm)' /* v1.75 ⑤ */ : (info.vd.serve ? (info.vd.call === 'IN' ? '서브 IN' : '폴트') : info.vd.call) + ' ' + info.vd.distCm + 'cm')) : info.netHold ? '네트 근처(확인 필요)' /* v1.74c */ : (info.unref ? '보정 확인 필요' : '보정 없음')) + (ci.serve && ci.serveAgo != null ? ' · ' + ci.serveAgo + '초 전 서브' : '') + (ci.cal ? ' · 캠의 코트 보정' : '') + (ci.serve && aiJudgeFeet && aiJudge === 'serve-' + aiJudgeFeet ? ' · 서버 위치로 추정한 듀스/애드' : '') /* v1.75 ④ */; /* v1.58b */ d.appendChild(cap); }
+}
+// ── v1.94i 인아웃 3D로 보기 — 판독 결과 카드의 [인아웃 3D로 보기]. 새로 판정하지 않음: 카드에 나온 자리(cx, cy)·판정(vd)을 그대로 3D 코트에 그리기만 함.
+//   카드가 만들어질 때 사본을 떠 WeakMap(열쇠 = 카드 요소)에 둠 — 챌린지 모음이 저장하는 aiCardInfo에는 아무것도 더하지 않음. 저장·전송·소리·새 요청 없음(이 폰 화면에만).
+//   클립 하나 = 카메라 하나 = H 하나. 공이 닿기 전에는 자리·라인·판정·거리를 화면·글·aria 어디에도 내지 않음. 공 길에는 숫자를 얹지 않음.
+const IO3_OPEN = true;  // false = 운영자(lpOper)에게만 단추가 보임
+const IO3_PATH = true;  // false = 공 길을 셈하지도 그리지도 않음(떨어진 자리만)
+const IO3_K = { win: [0.4, 0.3], draw: 0.3, drawLow: 0.2, lowZ: 3, arcGap: 0.15, sigA: [0.6, 0.5], minN: 5, minSpan: 0.12, gap0: 0.12, rms: 2.6, worst: 6, zLo: -0.02, zHi: 4, viz: [-14, -2], voz: [1, 9], vMax: 45, e: [0.35, 1.0], hK: 1.15, hAdd: 1, turn: 0.5, turnMin: 2, fwd: 0.3, fwdMin: 4, fwdMax: 20, net: 0.05 }; // 공 길을 버리는 문턱(2026-10-07·10-23 두 폰 자료로 정함)
+const IO3_BAND = { near60: [0.25, 0.08], near30: [0.40, 0.10], far: [0.40, 0.10] }; // 오차 띠 반지름(앞뒤, 옆 m) — 두 폰이 잰 같은 공 열에 여덟쯤을 덮는 크기(더 어긋난 공도 있음). 가까운 쪽 초당 30장 영상은 두 폰 차이가 더 커서(25cm 안 49%, 40cm 안 83%, 베이스라인 3m 안은 40cm 안 59%) 넓게, 몇 장인지 모르면 넓은 쪽
+const io3Snap = new WeakMap(); let io3 = null, io3GlHas = null; // io3 = 열린 창 하나(닫히면 null)
+function io3Kr() { try { const z = Intl.DateTimeFormat().resolvedOptions().timeZone; return z === 'Asia/Seoul' || z === 'ROK'; } catch (e) { return false; } } // 공 길은 한국 시간대에서만. 읽기만 하고 남기지 않음
+function io3GlOk() { // WebGL과 셰이더에 필요한 것이 있는지 — 첫 카드에서 한 번만 보고 바로 놓아줌
+  if (io3GlHas !== null) return io3GlHas; io3GlHas = false;
+  try { const c = document.createElement('canvas'); c.width = c.height = 1; const g = c.getContext('webgl'); if (g) { const p = g.getShaderPrecisionFormat(g.FRAGMENT_SHADER, g.HIGH_FLOAT); io3GlHas = !!(g.getExtension('OES_standard_derivatives') && p && p.precision > 0); const x = g.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); } } catch (e) {}
+  return io3GlHas;
+}
+function io3Can(i) { const v = i && i.vd; return !!(v && Number.isFinite(i.cx) && Number.isFinite(i.cy) && !v.net && !i.unref && !i.netHold && v.distCm >= 0 && /^(IN|OUT|FAULT)$/.test(v.call) && (IO3_OPEN || lpOper()) && io3GlOk()); }
+function io3CardBtn(d, info) { // aiResultCard 안에서 부름. 판정이 나온 카드에만 단추 하나
+  if (!d || !io3Can(info)) return;
+  const v = info.vd, s = { cx: info.cx, cy: info.cy, vd: Object.assign({}, v, v.rect ? { rect: v.rect.slice() } : {}), own: false };
+  if (info === aiCardInfo && aiH && info.rb && aiTraj.length) { const q = $('vj-video'), t = info.rb.t; // 방금 판독한 카드만: 그때의 보정과 바운스 앞뒤 0.5초 점(챌린지 모음에서 다시 연 카드의 aiTraj는 다른 영상 것일 수 있음)
+    s.own = true; s.H = Array.from(aiH); s.vw = q.videoWidth; s.vh = q.videoHeight; s.t = t; s.bw = aiBaseW; try { s.fps = aiDeepFps(t); } catch (e) {}
+    if (v.serve) try { s.feet = !!(v.sideKnown && aiJudgeFeet && aiJudge === 'serve-' + aiJudgeFeet); s.ask = /^(fallback|gap|guess|alt)$/.test(aiJudgeNote); } catch (e) {} // 카드에 '추정한 듀스/애드'·'서브인지 확인하세요'가 붙은 때
+    s.traj = aiTraj.filter(p => Math.abs(p.t - t) <= 0.5).map(p => ({ t: p.t, x: p.x, y: p.y })); }
+  io3Snap.set(d, s);
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'btn small outline io3-btn'; b.style.cssText = 'flex-basis:100%;margin-top:2px;min-height:44px'; b.textContent = '인아웃 3D로 보기'; b.onclick = () => { io3Open(d); }; d.appendChild(b);
+}
+// ── 셈: 라인 · 오차 띠 · 공 길 · 글 · 장면 시각
+function io3Line(s, bw) { // 판정(aiVerdict·aiServeVerdict)이 쓴 바로 그 라인. ax 0 = 세로줄(x로 잼) · 1 = 가로줄(y로 잼), at = 라인 가운데, out = 바깥 방향, d = 라인 바깥 끝까지(안쪽 +)
+  const W = AI_COURT_W, L = AI_COURT_L, S = AI_SINGLES_IN, v = s.vd, q = AI_LINE_W; let C, b = null;
+  if (v.serve) { const r = v.rect; if (!r) return null; const left = r[0] < W / 2 - 0.1, far = r[1] < L / 2 - 0.1; C = [[0, left ? r[0] : r[2], left ? -1 : 1, q, 0, L], [0, left ? r[2] : r[0], left ? 1 : -1, q, L / 2 - 6.4, L / 2 + 6.4], [1, far ? r[1] : r[3], far ? -1 : 1, q, S, W - S]]; }
+  else { const i = v.singles ? S : 0; C = [s.cy <= L - s.cy ? [1, 0, -1] : [1, L, 1], s.cx - i <= W - i - s.cx ? [0, i, -1] : [0, W - i, 1]]; C[0].push(bw > 0.02 && bw < 0.12 ? bw : q, 0, W); C[1].push(q, 0, L); }
+  for (const c of C) { const dc = (c[1] - (c[0] ? s.cy : s.cx)) * c[2]; if (!b || dc < b.dc) b = { ax: c[0], at: c[1], out: c[2], lw: c[3], a: c[4], b: c[5], dc }; }
+  b.d = b.dc + b.lw / 2; b.edge = b.at + b.out * b.lw / 2; b.cm = Math.round(Math.abs(b.d) * 100); b.in = b.d >= -AI_BALL_R; b.touch = b.in && b.d < 0; b.w = b.ax ? s.cx : s.cy; b.ext = b.w < b.a - b.lw / 2 ? -1 : b.w > b.b + b.lw / 2 ? 1 : 0; return b; // touch = 공 가운데는 라인 바깥인데 공 가장자리가 닿아 IN · ext = 라인이 끝난 너머(이어 그은 선에서 잼)
+}
+function io3LineW(s) { // 카드의 cm·판정과 똑같이 나올 때만 돌려줌. 베이스라인 폭이 없는 카드(챌린지 모음)는 5cm → 10cm → 2~12cm 차례로
+  const ok = b => b && b.cm === s.vd.distCm && b.in === (s.vd.call === 'IN') ? b : null; if (s.own) return ok(io3Line(s, s.bw));
+  for (let i = -2; i <= 100; i++) { const b = ok(io3Line(s, i < 0 ? (i + 3) * 0.05 : 0.02 + i * 0.001)); if (b) { b.g = b.lw; return b; } } return null;
+}
+function io3Pose(s) { // 카메라 자리 — 높이 점검(clHeightCheck)과 같은 범위 밖이면 못 믿음
+  try { if (!s.own) return null; const p = clCamPose(s.H, s.vw, s.vh), k = p && p.Y - AI_COURT_L; return p && p.f > 0.35 * s.vw && p.f < 3.5 * s.vw && p.Z > 0.4 && p.Z < 15 && k > -3 && k < 25 && Number.isFinite(p.X) ? p : null; } catch (e) { return null; }
+}
+function io3Band(s, ax, p) { // 카메라에서 공을 보는 쪽으로 긴 타원 + 그 라인에 직각인 쪽의 크기 cm
+  const near = s.cy >= AI_COURT_L / 2, r = near ? (s.fps > AI_SV_HOLD_FPS ? IO3_BAND.near60 : IO3_BAND.near30) : IO3_BAND.far, dx = s.cx - (p ? p.X : AI_COURT_W / 2), dy = s.cy - (p ? p.Y : AI_COURT_L + 4), l = Math.hypot(dx, dy) || 1, u = (ax ? dy : dx) / l;
+  return { a: r[0], b: r[1], dir: [dx / l, dy / l], cm: Math.round(Math.hypot(r[0] * u, r[1] * Math.sqrt(Math.max(0, 1 - u * u))) * 100) };
+}
+const io3NetH = x => 0.914 + 0.156 * Math.pow(Math.min(1, Math.abs(x) / (AI_COURT_W / 2 + 0.914)), 1.4); // 그물 높이(x = 코트 가운데에서 옆으로 m)
+function io3Side(c, P, tb, N, dir) { // 바운스 한쪽의 짧은 길. 문턱에 하나라도 걸리면 { why }
+  const K = IO3_K; let why = 'few', h = null;
+  for (const w of K.win) {
+    const f = mhSbLong(c, P, tb, N, dir, tb + dir * (w + 1e-3), Object.assign({}, mhSbDef, { sigA: K.sigA, arcGap: K.arcGap })); if (!f) continue; if (!h) h = f.V;
+    const span = Math.abs(f.tFar - tb), D = Math.min(span, c.C[2] < K.lowZ ? K.drawLow : K.draw); let bad = 0, near = 9, lo = 9, hi = -9, e = null, cut = false;
+    for (const n of N) for (const p of n.obs) { const u = (p.t - tb) * dir; if (u > 1e-4 && u <= span + 1e-6) { near = Math.min(near, u); bad = Math.max(bad, mhSbErr(c, mhSbPosA(P, f.V, f.A, p.t - tb), p.d)); } }
+    if (f.n < K.minN || span < K.minSpan) { why = 'few'; continue; } if (near > K.gap0) { why = 'gap'; continue; } if (!(f.rms <= K.rms && bad <= K.worst)) { why = 'off'; continue; }
+    for (let i = 0; i <= 12; i++) { const p = mhSbPosA(P, f.V, f.A, dir * D * i / 12), z = p[2], y = p[1] - AI_COURT_L / 2; lo = Math.min(lo, z); hi = Math.max(hi, z); if (e && (e[1] < 0) !== (y < 0)) { const w = e[1] / (e[1] - y), x = io3Mix(e[0], p[0], w) - AI_COURT_W / 2; if (Math.abs(x) < AI_COURT_W / 2 + 0.914 && io3Mix(e[2], z, w) < io3NetH(x) - K.net) cut = true; } e = [p[0], y, z]; }
+    if (!(lo >= K.zLo && hi <= K.zHi)) { why = 'high'; continue; } if (cut) { why = 'net'; continue; } // 그물을 뚫고 가는 길은 버림
+    const v = f.V, r = dir < 0 ? K.viz : K.voz; if (!(v[2] >= r[0] && v[2] <= r[1] && Math.hypot(v[0], v[1], v[2]) <= K.vMax)) { why = 'fast'; continue; }
+    return { V: v, A: f.A, d: D, rms: f.rms, worst: bad, n: f.n };
+  }
+  return { why, h };
+}
+function io3Fit(c, P, tb, N) { // 앞·뒤를 따로 맞춤. 튄 모양이 이상하면(너무 빠름·꺾임·빠른 공이 제자리에서 솟거나 되돌아 튐) 뒤쪽 길만 버림
+  const K = IO3_K, i = io3Side(c, P, tb, N, -1); let o = io3Side(c, P, tb, N, 1);
+  if (i.V && o.V) { const e = o.V[2] / -i.V[2], a = Math.hypot(i.V[0], i.V[1]), b = Math.hypot(o.V[0], o.V[1]), k = (i.V[0] * o.V[0] + i.V[1] * o.V[1]) / (a * b || 1); if (!(e >= K.e[0] && e <= K.e[1]) || b > a * K.hK + K.hAdd || (a > K.turnMin && b > K.turnMin && k < K.turn) || (a > K.fwdMin && k * b < K.fwd * a)) o = { why: 'bend' }; }
+  else if (i.h && o.V && Math.hypot(i.h[0], i.h[1], i.h[2]) <= K.vMax) { const a = Math.hypot(i.h[0], i.h[1]), f = (i.h[0] * o.V[0] + i.h[1] * o.V[1]) / (a || 1); if (a > K.fwdMin && f < K.fwd * Math.min(a, K.fwdMax)) o = { why: 'bend' }; } // 앞 길을 버린 공도 온 쪽은 앎: 그쪽으로 나아가지 않는 뒤 길은 버림(빠르기는 20m/s까지만 셈. 말이 안 되게 빠르면 쪽도 안 믿음)
+  return { i, o };
+}
+function io3Path(s, p) { // 앱의 한 카메라 3차원 맞춤(mhSb*)을 바운스 앞뒤 짧게만. 떨어진 자리·시각은 카드 값에 묶어 두고 판정에는 쓰지 않음
+  const no = w => ({ i: { why: w }, o: { why: w } }); if (!IO3_PATH || !io3Kr()) return no('shut'); if (!s.own) return no('saved'); if (!p) return no('pose');
+  try {
+    const c = mhSbCam({ H: s.H, pose: p }, s.vw, s.vh); if (!c) return no('pose'); return io3Fit(c, [s.cx, s.cy, AI_BALL_R], s.t, s.traj.map(q => ({ t0: q.t, t1: q.t, obs: [{ t: q.t, d: mhSbRay(c, q.x, q.y) }] })));
+  } catch (e) { return no('err'); }
+}
+function io3Say(s, L, B, T) { // 화면 글 — 판정 말은 카드와 같게
+  const v = s.vd, out = v.call !== 'IN', far = out ? '바깥' : '안쪽', n = []; let w = ''; try { w = aiNearLineNote(v, s.cy); } catch (e) {} // 카드가 '라인 근처는 틀릴 수 있어요'라고 한 자리에서는 3D도 알림
+  if (v.hold) n.push('폴트 쪽으로 보이지만 확정하기 어려워요. 영상으로 봐 주세요');
+  else if (L && Math.abs(L.d) * 100 <= B.cm) n.push('라인이 노란 빗금 안이에요. 영상으로도 봐 주세요'); // 판정 글은 그대로
+  else if (w || L && out && (-L.d - AI_BALL_R) * 100 <= B.cm) n.push('라인 근처는 틀릴 수 있어요. 영상으로도 봐 주세요'); // OUT은 공 반지름만큼 덜 틀려도 IN이 됨
+  if (s.ask) n.push('서브가 맞는지 영상으로 봐 주세요'); if (s.feet) n.push('듀스·애드는 서버 위치로 추정했어요');
+  if (L && L.ext) n.push('라인을 이어 그은 선에서 쟀어요'); if (v.serve && !v.sideKnown) n.push('공이 떨어진 쪽 박스로 봤어요');
+  if (s.cy >= AI_COURT_L / 2 && !(s.fps > 0)) n.push('영상의 초당 장수를 몰라 노란 빗금을 넓게 잡았어요');
+  const i = T.i.V, o = T.o.V, y = T.i.why; n.push(i && o ? '공 길은 영상 하나로 어림한 거예요' : i ? '공 길은 영상 하나로 어림한 거예요. 튄 뒤 길은 어림하지 못했어요' : o ? '공 길은 영상 하나로 어림한 거예요. 떨어지기 전 길은 어림하지 못했어요' : y === 'shut' ? '떨어진 자리만 보여 드려요' : y === 'saved' ? '저장된 기록이라 떨어진 자리만 보여 드려요' : '공 길은 어림하지 못해 떨어진 자리만 보여 드려요');
+  return { v: v.hold ? '확인 필요' : (v.serve ? (out ? '폴트' : '서브 IN') : v.call) + (v.close ? ' ?' : ''), c: v.hold || v.close ? 'ask' : out ? 'out' : 'in', k: v.hold ? 'ask' : out ? 'out' : 'in', t: L && L.touch && !out && !v.hold ? '공 가장자리가 라인에 닿아서 IN이에요' : '', cm: (v.serve ? (v.box === 'deuce' ? '듀스' : '애드') + ' 쪽 서비스 박스 ' + v.line : '라인') + '에서 약 ' + v.distCm + 'cm ' + far, band: '노란 빗금 = 경기 공은 이만큼 어긋날 수 있어요 (±' + B.cm + 'cm)', n };
+}
+const IO3_WORD = 0.5, IO3_TURN = 0.7; // 닿은 뒤 판정 글이 나오는 때 · 보는 자리가 다 도는 때(초) — 도는 동안에는 나간 공이 라인에 얹혀 보일 수 있어 거의 다 돈 뒤에 판정을 보임
+function io3Time(r, q) { // 장면 시각 r(초) → 공 시각 u(닿은 순간 0)와 무엇을 얼마나 보일지. 닿기 전에는 모두 0
+  const cl = x => x < 0 ? 0 : x > 1 ? 1 : x, k = q.fast ? 1 / 3 : 1, a = q.i ? 0.4 + 1.6 * k : 0, h = r - a, g = 1.3, z = 0.8 * k, on = q.i || h >= 0;
+  if (h < 0) return { u: -q.i * Math.pow(1 - cl((r - 0.4) / (1.6 * k)), 1.75), on, h, ring: 0, line: 0, word: false, dim: 0, cm: false, band: 0, note: false, end: false };
+  const w = q.o ? cl((h - g) / z) : 0; return { u: q.o * w * (2 - w), on, h, ring: cl(h / 0.2), line: cl((h - 0.4) / 0.25), word: h >= IO3_WORD, dim: cl((h - 0.65) / 0.3), cm: h >= 0.65, band: cl((h - 0.9) / 0.3), note: h >= 0.9, end: h >= g + (q.o ? z : 0) };
+}
+// ── 보는 자리. 화면 안 좌표 = [x − 코트 폭/2, 높이, y − 코트 길이/2]
+const io3P = (x, y, z) => [x - AI_COURT_W / 2, z || 0, y - AI_COURT_L / 2], io3Mix = (a, b, u) => a + (b - a) * u, io3Ez = u => { u = u < 0 ? 0 : u > 1 ? 1 : u; return u * u * (3 - 2 * u); }, io3Dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+function io3Base(c) { const a = Math.sin(c.yaw), b = Math.cos(c.yaw), p = Math.sin(c.pit), q = Math.cos(c.pit), f = [-a * q, -p, -b * q]; return { f, r: [b, 0, -a], u: [-a * p, q, -b * p], e: c.T.map((t, i) => t - f[i] * c.d) }; }
+function io3Mat(c, asp) { const b = io3Base(c), y = 1 / c.tan, x = y / asp, n = 0.05, F = 300, A = (F + n) / (n - F), B = 2 * F * n / (n - F), e = b.e, M = new Float32Array(16); for (let i = 0; i < 3; i++) { M[i * 4] = x * b.r[i]; M[i * 4 + 1] = y * b.u[i]; M[i * 4 + 2] = -A * b.f[i]; M[i * 4 + 3] = b.f[i]; } M[12] = -x * io3Dot(b.r, e); M[13] = -y * io3Dot(b.u, e); M[14] = A * io3Dot(b.f, e) + B; M[15] = -io3Dot(b.f, e); return { M, b }; }
+function io3View(q, name, asp) { // 닿은 뒤의 세 자리: line 라인 옆에서 낮게 · cam 카메라가 있는 쪽 · top 바로 위. 라인·자리·띠가 다 들어오게 맞춤
+  const s = q.s, L = q.L, B = q.B, P = [[s.cx, s.cy]]; for (const k of [-1, 1]) { P.push([s.cx + B.dir[0] * B.a * k, s.cy + B.dir[1] * B.a * k], [s.cx - B.dir[1] * B.b * k, s.cy + B.dir[0] * B.b * k]); } if (L) for (const k of [-1, 1]) { const e = L.at + k * (L.lw / 2 + 0.05); P.push(L.ax ? [s.cx, e] : [e, s.cy]); }
+  const X = P.map(p => p[0]), Y = P.map(p => p[1]), mid = V => (Math.min(...V) + Math.max(...V)) / 2, R = Math.PI / 180, c = { T: io3P(mid(X), mid(Y), 0), yaw: 0, pit: 89.9 * R, d: 5 };
+  if (name === 'line') { c.pit = 19 * R; c.d = 5.2; if (L && L.ax) c.yaw = (s.cx > AI_COURT_W / 2 ? 1 : -1) * 90 * R; } else if (name === 'cam') { c.pit = 21 * R; c.d = 7; if (q.p) c.yaw = Math.atan2(q.p.X - s.cx, q.p.Y - s.cy); }
+  const b = io3Base(c); let t = 0.36 / c.d / Math.min(1, asp); for (const p of P) { const g = io3P(p[0], p[1], 0).map((v, i) => v - c.T[i]), z = c.d + io3Dot(g, b.f); t = Math.max(t, Math.abs(io3Dot(g, b.r)) / z / asp * 1.16, Math.abs(io3Dot(g, b.u)) / z * 1.25); } c.tan = Math.min(1.1, t); return c;
+}
+function io3Pre(q, g) { // 닿기 전: 공만 따라감. 어느 라인인지와 상관없는 자리(찍은 쪽에서)
+  const h = Math.min(1, Math.max(0, g[1] / 2)), w = io3Mix(0.95, 2.3, h), d = 7; return { T: [g[0], Math.max(0.05, g[1] * 0.82), g[2]], yaw: q.p ? Math.atan2(q.p.X - AI_COURT_W / 2, q.p.Y - AI_COURT_L / 2) : 0, pit: (q.view === 'top' ? 80 : 17) * Math.PI / 180, d, tan: w / d };
+}
+function io3Lerp(a, b, u) { let y = (b.yaw - a.yaw) % (2 * Math.PI); if (y > Math.PI) y -= 2 * Math.PI; if (y < -Math.PI) y += 2 * Math.PI; return { T: a.T.map((t, i) => io3Mix(t, b.T[i], u)), yaw: a.yaw + y * u, pit: io3Mix(a.pit, b.pit, u), d: io3Mix(a.d, b.d, u), tan: Math.exp(io3Mix(Math.log(a.tan), Math.log(b.tan), u)) }; }
+function io3Cam(q, m, asp) { // 지금 장면의 보는 자리 + 손가락으로 돌리고 키운 만큼
+  const U = q.u, land = io3P(q.s.cx, q.s.cy, AI_BALL_R); let c;
+  if (m.h < 0) c = io3Pre(q, q.g || land); else { c = io3View(q, q.view, asp); if (m.h < IO3_TURN && q.T.i.V && !q.still) c = io3Lerp(io3Pre(q, land), c, io3Ez(m.h / IO3_TURN)); }
+  if (q.from && q.gl < 1) c = io3Lerp(q.from, c, io3Ez(q.gl)); q.now = c; const R = Math.PI / 180, pit = q.pit = U.pit ? Math.min(88 * R, Math.max(6 * R, c.pit + U.pit)) : c.pit;
+  return { T: c.T, yaw: c.yaw + U.yaw, pit, d: c.d, tan: c.tan / U.k };
+}
+// ── 그리기(WebGL1, 라이브러리 없음). 깊이 버퍼 없이 바닥 → 바닥 표시 → 그물·공 차례로 그림
+const IO3_GL = { h: '#extension GL_OES_standard_derivatives:enable\nprecision highp float;varying vec3 w;varying vec4 q;uniform vec4 C,Q;uniform float K;float fw(float x){return max(length(vec2(dFdx(x),dFdy(x))),1e-5);}float bx(float d,float h,float f){return clamp((h-d)/f+.5,0.,1.)-clamp((-h-d)/f+.5,0.,1.);}\n',
+  v: 'attribute vec3 a;attribute vec4 b;uniform mat4 M;varying vec3 w;varying vec4 q;void main(){w=a;q=b;gl_Position=M*vec4(a,1.);}',
+  g: 'void main(){vec2 p=w.xz;float fx=fw(p.x),fy=fw(p.y),x=abs(p.x),y=abs(p.y),H=11.885,V=5.485;float l=max(bx(x-V,.025,fx),bx(x-V+1.37,.025,fx))*step(y,H+Q.x);l=max(l,bx(y-H,Q.x,fy)*bx(x,V+.025,fx));l=max(l,bx(y-6.4,.025,fy)*bx(x,V-1.37,fx));l=max(l,bx(x,.025,fx)*max(bx(y,6.4,fy),bx(y-H+.1,.1,fy)));float n=bx(x,V+.025,fx)*bx(y,H+Q.x,fy);vec3 c=mix(vec3(.082,.150,.120),vec3(.118,.236,.330),n);float r=length(p-Q.yz);c*=1.12-.42*smoothstep(1.,16.,r);c=mix(c,vec3(.93,.95,.93),l*.92);float d=length(max(vec2(x-V-3.5,y-H-6.),0.));gl_FragColor=vec4(mix(c,vec3(.047,.090,.075),smoothstep(0.,7.,d)),1.);}', // 바닥과 라인. Q.x = 베이스라인 폭의 반
+  d: 'void main(){vec2 m=q.xy,v=q.zw;float a=0.;if(K<.5){vec2 e=abs(m)-Q.xy;float o=length(max(e,0.));a=clamp(.5-e.x/fw(m.x),0.,1.)*clamp(.5-e.y/fw(m.y),0.,1.);a=max(a,Q.z*exp(-o/Q.w)*step(1e-5,o));}else if(K<1.5){float r=length(m),f=fw(r);a=clamp(.5-(abs(r-Q.x)-max(Q.y,f*.8))/f,0.,1.);}else if(K<2.5){float r=length(v),f=fw(r),h=(m.x+m.y)/Q.x,g=abs(fract(h)-.5)*2.;a=clamp((1.-r)/f,0.,1.)*mix(Q.y,Q.z,smoothstep(.5-fw(h),.5+fw(h),g));a=max(a,clamp(1.6-abs(1.-r-1.6*f)/f,0.,1.)*.9);}else if(K<3.5){float r=length(m)/Q.x;a=smoothstep(1.35,.75,r);}else{vec2 e=abs(m)-Q.xy;a=1.-clamp(.5-e.x/fw(m.x),0.,1.)*clamp(.5-e.y/fw(m.y),0.,1.);}gl_FragColor=vec4(C.rgb,C.a*a);}', // K 0 네모+번짐 · 1 고리 · 2 빗금 타원 · 3 자국 · 4 네모의 바깥
+  n: 'float cv(float x){float f=fw(x/.045);x=abs(fract(x/.045)-.5);return clamp((x-.5+.05)/f+.5,0.,1.)*(1.-smoothstep(.3,.8,f))+.22*smoothstep(.3,.8,f);}void main(){float t=max(step(q.z-.055,q.y),max(q.w,step(abs(q.x),.025)));float a=max(cv(q.x),cv(q.y))*.55;gl_FragColor=vec4(mix(vec3(.62,.70,.68),vec3(.88,.91,.89),t),C.a*max(a,t*.92));}',
+  b: 'void main(){float r=length(q.xy),f=fw(r);vec3 n=vec3(q.xy,sqrt(max(0.,1.-r*r)));vec3 o=vec3(n.x*.80-n.y*.60,n.x*.60+n.y*.80,n.z);float s=o.z*.9-1.6*(o.x*o.x-o.y*o.y)+.15,e=clamp((.13-abs(s))/fw(s)+.5,0.,1.);float l=.50+.62*max(0.,dot(n,normalize(vec3(-.35,.8,.5))));vec3 c=mix(vec3(.80,.93,.16),vec3(.95,.97,.90),e*Q.x)*l;gl_FragColor=vec4(c,C.a*clamp((1.-r)/f,0.,1.));}',
+  r: 'void main(){gl_FragColor=vec4(C.rgb,C.a*q.y*clamp((1.-abs(q.x))/fw(q.x),0.,1.));}' };
+function io3Gl(cv) { // 못 만들면 잡은 WebGL 자리를 바로 놓아줌(안 놓으면 누를 때마다 하나씩 쌓여 판독이 쓰는 것이 끊길 수 있음). 'webgl'이 든 오류 = 이 폰은 안 됨
+  const g = cv.getContext('webgl', { alpha: false, antialias: true, depth: false, stencil: false, preserveDrawingBuffer: false }); if (!g) throw new Error('webgl');
+  try { return io3GlMake(cv, g); } catch (e) { const lost = g.isContextLost(); try { const x = g.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); } catch (x) {} throw new Error((lost ? '' : 'webgl ') + (e && e.message)); }
+}
+function io3GlMake(cv, g) { // → { clear, draw, free }. 셰이더 다섯, 버퍼 하나
+  g.getExtension('OES_standard_derivatives'); const G = IO3_GL, P = {}, S = [];
+  const sh = (t, s) => { const o = g.createShader(t); S.push(o); g.shaderSource(o, s); g.compileShader(o); if (!g.getShaderParameter(o, g.COMPILE_STATUS)) throw new Error(g.getShaderInfoLog(o) || 'shader'); return o; }, vs = sh(g.VERTEX_SHADER, G.v), buf = g.createBuffer();
+  for (const k of ['g', 'd', 'n', 'b', 'r']) { const p = g.createProgram(); g.attachShader(p, vs); g.attachShader(p, sh(g.FRAGMENT_SHADER, G.h + G[k])); g.bindAttribLocation(p, 0, 'a'); g.bindAttribLocation(p, 1, 'b'); g.linkProgram(p); if (!g.getProgramParameter(p, g.LINK_STATUS)) throw new Error(g.getProgramInfoLog(p) || 'link'); P[k] = { p, u: Object.fromEntries(['M', 'C', 'Q', 'K'].map(n => [n, g.getUniformLocation(p, n)])) }; }
+  g.bindBuffer(g.ARRAY_BUFFER, buf); g.enableVertexAttribArray(0); g.enableVertexAttribArray(1); g.vertexAttribPointer(0, 3, g.FLOAT, false, 28, 0); g.vertexAttribPointer(1, 4, g.FLOAT, false, 28, 12); g.enable(g.BLEND); g.blendFunc(g.SRC_ALPHA, g.ONE_MINUS_SRC_ALPHA);
+  return { g, clear() { g.viewport(0, 0, cv.width, cv.height); g.clearColor(0.047, 0.090, 0.075, 1); g.clear(g.COLOR_BUFFER_BIT); },
+    draw(k, M, V, C, Q, K) { if (V.length < 21) return; const p = P[k]; g.useProgram(p.p); g.bufferData(g.ARRAY_BUFFER, new Float32Array(V), g.DYNAMIC_DRAW); g.uniformMatrix4fv(p.u.M, false, M); if (p.u.C) g.uniform4fv(p.u.C, C); if (p.u.Q) g.uniform4fv(p.u.Q, Q || [0, 0, 0, 0]); if (p.u.K) g.uniform1f(p.u.K, K || 0); g.drawArrays(g.TRIANGLE_STRIP, 0, V.length / 7); },
+    free() { try { for (const k in P) g.deleteProgram(P[k].p); S.forEach(o => g.deleteShader(o)); g.deleteBuffer(buf); } catch (e) {} try { const x = g.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); } catch (e) {} } };
+}
+const IO3_C = { in: [0.498, 0.89, 0.604], out: [1, 0.33, 0.408], ask: [1, 0.851, 0.353] };
+function io3Draw(q, m) { // 한 장
+  const cv = q.cv, w = cv.width, h = cv.height, asp = w / h, s = q.s, L = q.L, B = q.B, G = q.G, land = io3P(s.cx, s.cy, AI_BALL_R); q.g = q.at(m.u);
+  const c = io3Cam(q, m, asp), z = io3Mat(c, asp), M = z.M, e = z.b.e, px = 2 * c.tan / h * q.dpr, D = p => Math.hypot(p[0] - e[0], p[1] - e[1], p[2] - e[2]), one = px * D(land); // px = 1px이 거리 1m에서 몇 m, one = 떨어진 자리에서 1px
+  const dec = (x, y, ax, bx, hx, hy, C, Q, K) => { const V = []; for (const [i, j] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const p = io3P(x + ax[0] * hx * i + bx[0] * hy * j, y + ax[1] * hx * i + bx[1] * hy * j, 0); V.push(p[0], p[1], p[2], hx * i, hy * j, i, j); } G.draw('d', M, V, C, Q, K); };
+  const rib = (P, hw, C, f) => { const V = []; P.forEach((p, i) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], t = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], E = [e[0] - p[0], e[1] - p[1], e[2] - p[2]], x = [t[1] * E[2] - t[2] * E[1], t[2] * E[0] - t[0] * E[2], t[0] * E[1] - t[1] * E[0]], l = Math.hypot(...x) || 1, k = hw * px * D(p) / l; for (const j of [-1, 1]) V.push(p[0] + x[0] * k * j, p[1] + x[1] * k * j, p[2] + x[2] * k * j, j, f ? f(i) : 1, 0, 0); }); G.draw('r', M, V, C); };
+  const X = [1, 0], Y = [0, 1], col = m.word ? IO3_C[q.say.k] : [1, 1, 1], fl = []; q.M = M; q.one = one; G.clear();
+  for (const [i, j] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) fl.push(i * 60, 0, j * 60, 0, 0, 0, 0); const mid = m.h < 0 ? q.g : land; G.draw('g', M, fl, [0, 0, 0, 1], [q.bw / 2, mid[0], mid[2], 0]); // 바닥 밝기의 한가운데 = 닿기 전에는 지금 공 바로 아래(떨어질 자리를 미리 비추지 않음)
+  if (m.h >= 0) { // 여기부터는 공이 닿은 뒤에만
+    const r = s.vd.serve ? s.vd.rect : null, h0 = AI_LINE_W / 2, si = s.vd.singles ? AI_SINGLES_IN : 0, ok = r ? [r[0] - h0, r[1] - (r[1] < AI_COURT_L / 2 - 0.1 ? h0 : 0), r[2] + h0, r[3] + (r[3] > AI_COURT_L / 2 + 0.1 ? h0 : 0)] : [si - h0, -q.bw / 2, AI_COURT_W - si + h0, AI_COURT_L + q.bw / 2];
+    if (m.line && (r || !s.vd.serve)) dec((ok[0] + ok[2]) / 2, (ok[1] + ok[3]) / 2, X, Y, 60, 60, [0.047, 0.090, 0.075, 0.62 * m.line], [(ok[2] - ok[0]) / 2, (ok[3] - ok[1]) / 2, 0, 0], 4); // 판정한 네모(코트·단식 코트·서비스 박스)의 라인 바깥을 어둡게 = 밖
+    if (r && m.line) dec((r[0] + r[2]) / 2, (r[1] + r[3]) / 2, X, Y, Math.abs(r[2] - r[0]) / 2, Math.abs(r[3] - r[1]) / 2, [0.831, 0.914, 0.306, 0.26 * m.line], [9, 9, 0, 1], 0);
+    if (L && m.line) { const a = (L.a + L.b) / 2, hl = (L.b - L.a) / 2, hw = L.lw / 2, g = Math.max(0.03, 5 * one); dec(L.ax ? a : L.at, L.ax ? L.at : a, L.ax ? X : Y, L.ax ? Y : X, hl + g * 6, hw + g * 6, [1, 1, 1, 0.94 * m.line], [hl, hw, 0.42, g], 0); }
+    if (m.band) dec(s.cx, s.cy, B.dir, [-B.dir[1], B.dir[0]], B.a, B.b, [1, 0.851, 0.353, m.band], [Math.max(0.03, 9 * one), 0.10, 0.46, 0], 2);
+    dec(s.cx, s.cy, X, Y, 0.08, 0.08, [0.02, 0.05, 0.04, 0.75 * m.ring], [AI_BALL_R * 0.9, 0, 0, 0], 3); let R = Math.max(0.062, 10 * one); if (L && !L.in) R = Math.max(AI_BALL_R, Math.min(R, -L.d - 2 * one)); /* 나간 공의 고리는 라인에 닿지 않게 */ dec(s.cx, s.cy, X, Y, R * 1.5, R * 1.5, col.concat(m.ring), [R * io3Mix(1.4, 1, m.ring), 1.3 * one, 0, 0], 1);
+    if (L && m.dim && !L.touch) { const g = (u, v) => L.ax ? io3P(v, u, 0.004) : io3P(u, v, 0.004), me = L.ax ? s.cy : s.cx, to = io3Mix(L.edge, me, m.dim), y = Math.max(0.05, 9 * one), T = (u, k) => { const p = [g(u, L.w - k), g(u, L.w + k)]; rib(p, 3, dk); rib(p, 1.4, [1, 1, 1, 1]); }, dk = [0.03, 0.06, 0.05, 0.85];
+      if (L.ext) { const f = L.ext < 0 ? L.a : L.b, n = Math.min(40, Math.max(2, Math.round(Math.abs(L.w - f) / Math.max(0.12, 14 * one)))); for (let i = 0; i < n; i++) rib([g(L.edge, io3Mix(f, L.w, i / n)), g(L.edge, io3Mix(f, L.w, (i + 0.55) / n))], 1.3, [1, 1, 1, 0.85 * m.dim]); } // 라인이 끝난 너머 = 점선으로 이어 그음
+      rib([g(L.edge, L.w), g(to, L.w)], 3, dk); rib([g(L.edge, L.w), g(to, L.w)], 1.3, [1, 1, 1, 1]); T(L.edge, y); if (m.dim >= 1) T(me, y * 0.6); }
+  }
+  // 공 길(지나온 곳만) · 그물 · 공 — 그물 앞뒤 차례대로
+  const T = q.T, line = []; for (const [k, dir] of [['i', -1], ['o', 1]]) { const f = T[k]; if (!f.V) continue; for (let i = 0; i <= 26; i++) { const u = dir < 0 ? -f.d * (1 - i / 26) : f.d * i / 26; if (u > m.u + 1e-6) { break; } line.push(q.at(u)); } } if (line.length) line.push(q.g);
+  const zs = e[2] >= 0 ? 1 : -1, tr = far => { let run = []; const go = () => { if (run.length > 1) rib(run, 2.2, [0.90, 0.96, 0.92, m.h < 0 ? 0.62 : 0.40]); run = []; }; for (const p of line) { if ((p[2] * zs < 0) === far) run.push(p); else go(); } go(); };
+  const ball = (p, a) => { const r = Math.max(AI_BALL_R, 3.6 * px * D(p)), V = []; for (const [i, j] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) V.push(...[0, 1, 2].map(n => p[n] + (z.b.r[n] * i + z.b.u[n] * j) * r * 1.06), i * 1.06, j * 1.06, 0, 0); G.draw('b', M, V, [0, 0, 0, a], [r > 9 * px * D(p) ? 0.9 : 0.35, 0, 0, 0]); }, away = m.h >= 0 && m.u > 0.004;
+  const net = () => { const V = [], E = AI_COURT_W / 2 + 0.914, H = io3NetH, a = Math.min(1, Math.max(0.12, (Math.abs(e[2]) - 0.5) / 1.5)); for (let i = 0; i <= 24; i++) { const x = -E + 2 * E * i / 24, y = H(x); V.push(x, 0, 0, x, 0, y, 0, x, y, 0, x, y, y, 0); } G.draw('n', M, V, [0, 0, 0, a]); for (const k of [-1, 1]) { const O = []; for (const [x, y] of [[-0.04, 0], [0.04, 0], [-0.04, 1.1], [0.04, 1.1]]) O.push(k * E + x, y, 0, 9, y, 9, 1); G.draw('n', M, O, [0, 0, 0, a * 0.9]); } };
+  const balls = far => { if (away && (land[2] * zs < 0) === far) ball(land, 1); const f = away ? 0.9 * (1 - Math.pow(m.u / q.o, 6)) : 1; if (m.on && f > 0.01 && (q.g[2] * zs < 0) === far) ball(q.g, f); }; // 튀어 나간 공은 길 끝에서 사라짐 — 떨어진 자리의 공 하나만 남음
+  tr(true); balls(true); net(); tr(false); balls(false); io3Place(q, m); q.n++;
+}
+function io3At(q, p) { const M = q.M, w = M[3] * p[0] + M[7] * p[1] + M[11] * p[2] + M[15]; return w > 0.01 ? [((M[0] * p[0] + M[4] * p[1] + M[8] * p[2] + M[12]) / w * 0.5 + 0.5) * q.cw, (0.5 - (M[1] * p[0] + M[5] * p[1] + M[9] * p[2] + M[13]) / w * 0.5) * q.ch] : [-1e3, -1e3]; } // 3D 점 → 그림 위 px
+function io3Over(q, m) { // 나간 공이 지금 보는 자리에서는 라인에 걸쳐 보이나(공은 바닥보다 높아 비스듬히 보면 뒤로 밀려 보임)
+  const L = q.L, s = q.s; if (!m.note || !L || L.in || q.pit > 1) return false; const g = (u, v) => io3At(q, L.ax ? io3P(v, u) : io3P(u, v)), a = g(L.edge, L.w - 0.3), b = g(L.edge, L.w + 0.3), o = g(L.edge + L.out * 0.3, L.w), c = io3At(q, io3P(s.cx, s.cy, AI_BALL_R)); if (Math.min(a[0], b[0], o[0], c[0]) < -900) return false;
+  const side = p => ((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])) / (Math.hypot(b[0] - a[0], b[1] - a[1]) || 1); return side(c) * Math.sign(side(o)) < Math.max(3.6, AI_BALL_R / q.one);
+}
+function io3Place(q, m) { // 치수선 옆의 cm 글: 화면 밖으로 안 나가고 고리·치수선과 겹치지 않는 쪽으로. 공 가장자리만 닿은 IN은 '안쪽' 글과 엇갈리지 않게 치수선과 cm 표를 안 냄
+  const l = q.lab, L = q.L, s = q.s, on = !!(L && !L.touch && m.dim >= 1), ov = io3Over(q, m), k0 = q.msg; if (k0.hidden === ov) k0.hidden = !ov; if (l.hidden === on) l.hidden = !on; if (!on) { if (l.textContent) l.textContent = ''; return; } const t = s.vd.distCm + 'cm'; if (l.textContent !== t) l.textContent = t;
+  const W = q.cw, H = q.ch - (ov ? k0.offsetHeight + 4 : 0), at = p => io3At(q, p);
+  const a = at(L.ax ? io3P(s.cx, L.edge) : io3P(L.edge, s.cy)), b = at(io3P(s.cx, s.cy)), x = (a[0] + b[0]) / 2, y = (a[1] + b[1]) / 2, lw = l.offsetWidth, lh = l.offsetHeight, bc = at(io3P(s.cx, s.cy, AI_BALL_R)), br = Math.max(3.6, AI_BALL_R / q.one) + 5; if (a[0] < -900 || b[0] < -900) { l.style.transform = 'translate(-999px,0)'; return; }
+  const gap = (X, Y, p) => Math.hypot(Math.max(0, Math.abs(X - p[0]) - lw / 2), Math.max(0, Math.abs(Y - p[1]) - lh / 2)); let best = null, bv = 1e9; const dx = b[0] - a[0], dy = b[1] - a[1], n = Math.hypot(dx, dy) || 1;
+  for (const k of [1, -1]) for (const o of [16, 28, 44, 62]) for (const f of [0, -1, 1]) { const u = Math.abs(dy / n), v = Math.abs(dx / n), X = Math.min(W - lw / 2 - 6, Math.max(lw / 2 + 6, x + k * (u > 0.7 ? o + lw / 2 : 0) + f * 44 * v)), Y = Math.min(H - lh / 2 - 6, Math.max(lh / 2 + 6, y - k * (u > 0.7 ? 0 : o + lh / 2) + f * 34 * u)); let c = o * 0.4 + (k < 0 ? 5 : 0) + Math.abs(f) * 6; for (let i = 0; i <= 8; i++) c += Math.max(0, 7 - gap(X, Y, [a[0] + dx * i / 8, a[1] + dy * i / 8])) * 6; c += Math.max(0, br - gap(X, Y, bc)) * 9; if (c < bv) { bv = c; best = [X, Y]; } }
+  const tr = 'translate(' + (best[0] - lw / 2).toFixed(1) + 'px,' + (best[1] - lh / 2).toFixed(1) + 'px)'; if (l.style.transform !== tr) l.style.transform = tr;
+}
+// ── 창: 열기 · 움직이기 · 닫기
+const IO3_CSS = `#io3{--y:max(var(--cvah,0px),var(--io3t,0px));position:fixed;inset:var(--y) 0 0 0;z-index:10000;display:grid;grid-template:auto auto minmax(180px,1fr) auto auto/minmax(0,1fr);grid-template-areas:"h" "v" "s" "n" "b";background:#0c1713;color:#e9f3ec;overflow:auto;overscroll-behavior:contain;scroll-padding:60px 0 130px;color-scheme:dark;font-size:14px;line-height:1.45;text-align:left;word-break:keep-all;overflow-wrap:anywhere;padding:0 env(safe-area-inset-right) 0 env(safe-area-inset-left);-webkit-user-select:none;user-select:none}
+#io3 *{box-sizing:border-box;margin:0}#io3 [hidden]{display:none}#io3-h{grid-area:h;position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:52px;padding:calc(4px + max(0px,env(safe-area-inset-top,0px) - var(--y))) 12px 4px 16px;background:#0c1713}#io3-h h2{font-size:16px;font-weight:700;color:#e9f3ec;border:0;padding:0;background:none}
+#io3 button{min-height:44px;min-width:44px;padding:6px 10px;border:1px solid #4a6a5b;border-radius:10px;background:#1a2c24;color:#e9f3ec;font:600 14px/1.25 inherit;font-family:inherit;cursor:pointer;touch-action:manipulation}#io3 button:focus-visible{outline:3px solid #d4e94e;outline-offset:1px}#io3 button[aria-pressed=true]{background:#d4e94e;border-color:#d4e94e;color:#12211b}#io3-x{flex:none;padding:6px 18px!important}
+#io3-i{display:contents}#io3-v{grid-area:v;padding:0 16px 8px}#io3-v b{display:block;font-size:26px;line-height:1.2;font-weight:800}#io3-v p{font-size:15px;color:#cfdcd4}#io3-v p:empty{display:none}#io3 .in{color:#7fe39a}#io3 .out{color:#ff7d8c}#io3 .ask{color:#ffd95a}#io3 .wait{color:#a9bbb1;font-size:18px;line-height:31px;font-weight:600}
+#io3-s{grid-area:s;position:relative;min-height:0;overflow:hidden;background:#0c1713}#io3-s canvas{position:absolute;left:0;top:0;width:100%;height:100%;display:block;touch-action:none;background:none;border-radius:0}#io3-l{position:absolute;left:0;top:0;padding:1px 9px;border-radius:8px;background:rgba(6,14,11,.86);color:#fff;font-size:17px;font-weight:800;white-space:nowrap;pointer-events:none}#io3-m{position:absolute;left:0;right:0;bottom:0;padding:4px 10px;background:rgba(6,14,11,.86);color:#fff;font-size:13px;text-align:center;pointer-events:none}
+#io3-n{grid-area:n;padding:6px 16px 4px;font-size:13px;color:#cfdcd4}#io3-n p{margin:0 0 3px}#io3-n .y{display:flex;align-items:center;gap:10px;margin-bottom:5px}#io3-n .y span{flex:1;color:#ffe08a}#io3-n .y button{flex:none;font-size:13px}#io3-n .w{font-weight:700;color:#fff}
+#io3-b{grid-area:b;position:sticky;bottom:0;z-index:2;background:#0c1713;box-shadow:0 -8px 10px #0c1713;padding:6px 12px calc(10px + env(safe-area-inset-bottom,0px));display:grid;gap:8px}#io3-b div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}#io3-a{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media (max-height:420px) and (orientation:landscape){#io3{overflow:hidden;grid-template:auto minmax(0,1fr) auto/minmax(0,1fr) 264px;grid-template-areas:"s h" "s i" "b b"}#io3-i{display:block;grid-area:i;overflow:auto;overscroll-behavior:contain}#io3-v{padding:0 12px 3px}#io3-v b{font-size:22px}#io3-v p{font-size:14px}#io3-n{padding:0 12px}#io3-b{padding:6px 10px calc(6px + env(safe-area-inset-bottom,0px));box-shadow:none;gap:8px;grid-template-columns:1fr 1fr}#io3-b div{gap:8px}#io3-b button{padding:4px;font-size:13px}#io3-h{padding-left:12px;min-height:48px;padding-top:calc(2px + max(0px,env(safe-area-inset-top,0px) - var(--y)));padding-bottom:2px}}`;
+const IO3_VIEWS = [['line', '라인 옆'], ['cam', '카메라 쪽'], ['top', '똑바로 아래로']];
+function io3Why() { // 지금 열면 안 되는 까닭(없으면 빈 글). 촬영·판독이 먼저
+  if (aiBusy || covBusy || cvChRunning > 0) return '판독이 끝난 뒤에 열어 주세요';
+  if (ccStream || ccSendMode || mhRec || (lvCam && lvCam.stream) || (mrRec && mrRec.state === 'recording')) return '촬영 중에는 열 수 없어요'; return mhBusy ? '영상 만들기가 끝난 뒤에 열어 주세요' : '';
+}
+function io3Open(d) {
+  if (io3) return; const s = io3Snap.get(d); if (!s || !d.isConnected) return; const why = io3Why(); if (why) { toast(why); return; }
+  let q = null;
+  try {
+    const v = $('vj-video'); try { if (v && !v.paused) v.pause(); } catch (e) {} try { if (poseOn) poseOff('3D를 열면서 스켈레톤 오버레이를 껐어요'); } catch (e) {}
+    const p = io3Pose(s), L = io3LineW(s), B = io3Band(s, L ? L.ax : 1, p), T = io3Path(s, p), P = [s.cx, s.cy, AI_BALL_R], mo = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    q = io3 = { d, s, p, L, B, T, say: io3Say(s, L, B, T), bw: L && L.ax && !s.vd.serve ? L.lw : s.bw > 0.02 && s.bw < 0.12 ? s.bw : AI_LINE_W, i: T.i.V ? T.i.d : 0, o: T.o.V ? T.o.d : 0, r: 0, fast: false, still: mo, view: 'line', u: { yaw: 0, pit: 0, k: 1 }, from: null, gl: 1, step: -1, off: [], pt: new Map(), raf: 0, last: 0, n: 0, scale: 1, dpr: 1, cw: 0, ch: 0, ms: [], cut: 0, prev: d.querySelector('.io3-btn'), sy: window.scrollY, al: io3Al(), y: 0, w: false, pit: 0, msg: null, ov: document.body.style.overflow,
+      at: u => { const f = u < 0 ? T.i : u > 0 ? T.o : null, x = f && f.V ? mhSbPosA(P, f.V, f.A, u) : P; return io3P(x[0], x[1], Math.max(AI_BALL_R, x[2])); } };
+    if (mo) q.r = 99;
+    if (!$('io3-css')) { const c = document.createElement('style'); c.id = 'io3-css'; c.textContent = IO3_CSS; document.head.appendChild(c); }
+    const el = q.el = document.createElement('div'); el.id = 'io3'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'io3-t');
+    el.innerHTML = '<div id="io3-h"><h2 id="io3-t">인아웃 3D</h2><button type="button" id="io3-x">닫기</button></div><div id="io3-i"><div id="io3-v"><b></b><p></p><p></p></div><div id="io3-n"></div></div><div id="io3-s"><canvas role="img"></canvas><span id="io3-l" aria-hidden="true" hidden></span><div id="io3-m" hidden>이 자리에서는 라인에 걸쳐 보여요. [똑바로 아래로]에서 봐 주세요</div></div><div id="io3-b"><div>' + IO3_VIEWS.map(x => '<button type="button" data-v="' + x[0] + '">' + x[1] + '</button>').join('') + '</div><div><button type="button" data-a="again">다시 보기</button><button type="button" data-a="slow">느리게</button><button type="button" data-a="fast">보통</button></div></div><div id="io3-a" role="status" aria-live="polite"></div>'; // 바뀌지 않는 글만. 판정·숫자는 textContent로
+    document.body.appendChild(el); document.body.style.overflow = 'hidden'; const $$ = x => el.querySelector(x); q.cv = $$('canvas'); q.lab = $$('#io3-l'); q.vb = $$('#io3-v b'); q.vp = $$('#io3-v p'); q.vt = $$('#io3-v p + p'); q.msg = $$('#io3-m'); q.nb = $$('#io3-n'); q.live = $$('#io3-a'); q.G = io3Gl(q.cv); io3GlHas = 2; // 2 = 한 번은 열린 폰
+    const on = (t, e, f, o) => { t.addEventListener(e, f, o); q.off.push(() => t.removeEventListener(e, f, o)); }, safe = f => e => { try { if (io3 === q) f(e); } catch (x) { io3Close('3D 화면이 멈춰서 닫았어요'); } };
+    on(q.cv, 'webglcontextlost', e => { e.preventDefault(); io3Close('3D 화면이 멈춰서 닫았어요'); });
+    on(el, 'click', safe(e => { const b = e.target.closest('button'); if (!b) return; if (b.id === 'io3-x') return io3Close('', true); if (b.dataset.v) { q.from = q.now ? Object.assign({}, q.now, { yaw: q.now.yaw + q.u.yaw, pit: q.now.pit + q.u.pit, tan: q.now.tan / q.u.k }) : null; q.gl = q.still || !q.from ? 1 : 0; q.view = b.dataset.v; q.u = { yaw: 0, pit: 0, k: 1 }; } else if (b.dataset.a) { if (b.dataset.a !== 'again') q.fast = b.dataset.a === 'fast'; q.r = 0; q.still = false; q.from = null; q.gl = 1; q.u = { yaw: 0, pit: 0, k: 1 }; q.g = null; io3Texts(q, 0); } else if (b.id === 'io3-q') { q.w = !q.w; io3Room(q); if (q.w) $$('#io3-w').scrollIntoView({ block: 'nearest' }); } io3Btns(q); io3Wake(q); }));
+    on(document, 'keydown', safe(e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); io3Close('', true); } else if (e.key === 'Tab') { const F = [...el.querySelectorAll('button')].filter(b => b.offsetParent), a = F.indexOf(document.activeElement), n = e.shiftKey ? (a <= 0 ? F.length - 1 : a - 1) : (a + 1) % F.length; e.preventDefault(); F[n].focus(); } }), true);
+    on(q.cv, 'pointerdown', safe(e => { q.pt.set(e.pointerId, [e.clientX, e.clientY]); try { q.cv.setPointerCapture(e.pointerId); } catch (x) {} })); for (const k of ['pointerup', 'pointercancel']) on(q.cv, k, safe(e => { q.pt.delete(e.pointerId); }));
+    on(q.cv, 'pointermove', safe(e => { const o = q.pt.get(e.pointerId); if (!o) return; const n = [e.clientX, e.clientY], U = q.u, R = Math.PI / 180; if (q.pt.size === 1) { const c = q.now ? q.now.pit : 0.3; U.yaw -= (n[0] - o[0]) * 0.007; U.pit = Math.min(88 * R - c, Math.max(6 * R - c, U.pit + (n[1] - o[1]) * 0.006)); } else { const w = [...q.pt.entries()].find(x => x[0] !== e.pointerId)[1], a = Math.hypot(o[0] - w[0], o[1] - w[1]), b = Math.hypot(n[0] - w[0], n[1] - w[1]); if (a > 8) U.k = Math.min(3, Math.max(0.6, U.k * b / a)); } q.pt.set(e.pointerId, n); io3Wake(q); }));
+    on(q.cv, 'wheel', safe(e => { e.preventDefault(); q.u.k = Math.min(3, Math.max(0.6, q.u.k * Math.exp(-e.deltaY * 0.0015))); io3Wake(q); }), { passive: false });
+    on(document, 'visibilitychange', () => { if (document.hidden) { cancelAnimationFrame(q.raf); q.raf = 0; } else io3Wake(q); }); if (v) on(v, 'emptied', () => io3Close());
+    q.iv = setInterval(() => { try { const y = io3Why(); if (!d.isConnected || !d.getClientRects().length || y) { const t = $('toast'); return io3Close(y && !(t && t.classList.contains('show')) ? (/^촬영/.test(y) ? '촬영이' : /^판독/.test(y) ? '새 판독이' : '영상 만들기가') + ' 시작돼 3D를 닫았어요' : ''); } io3Top(q); if (q.cv.clientWidth !== q.cw || q.cv.clientHeight !== q.ch) { io3Room(q); io3Wake(q); } } catch (e) { io3Close(); } }, 300);
+    try { if (window.CloseWatcher) { q.cwt = new CloseWatcher(); q.cwt.onclose = () => io3Close('', true); } } catch (e) {} // 뒤로 가기로 닫기 — 이것이 있는 브라우저에서만
+    try { const mo = new MutationObserver(safe(() => io3Top(q))); q.off.push(() => mo.disconnect()); mo.observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'class'] }); mo.observe(document.body, { childList: true }); } catch (e) {} // 띠가 뜨거나 자리를 옮기는 바로 그때 비켜섬(0.3초 늦으면 [닫기]를 누른 손가락이 새 버전 띠를 누름)
+    io3Top(q); io3Room(q); io3Texts(q, 0); io3Btns(q); $$('#io3-x').focus({ preventScroll: true }); io3Wake(q);
+  } catch (e) { io3Close(); if (io3GlHas !== 2 && /webgl/.test(String(e && e.message))) { io3GlHas = false; const b = d.querySelector('.io3-btn'); if (b) b.remove(); } toast('이 폰에서는 3D를 열지 못했어요'); }
+}
+function io3Al() { try { return cvAl.h || 0; } catch (e) { return 0; } } // 캠 녹화 상태 띠의 키(cvAlFit이 그만큼 화면을 아래로 밀어 둠)
+function io3Top(q) { // 화면 맨 위의 띠(캠 녹화 상태·새 버전)가 떠 있으면 그 아래에서 시작 — 띠가 [닫기]를 덮지 않게. 둘 다 3D보다 위에 뜸
+  let y = 0; for (const i of ['cv-alert', 'tm-update-bar']) { const e = $(i), r = e && e.getClientRects()[0]; if (r) y = Math.max(y, r.bottom); } y = Math.ceil(Math.min(y, window.innerHeight / 2)); if (y !== q.y) { q.y = y; q.el.style.setProperty('--io3t', y + 'px'); }
+}
+function io3Btns(q) { q.el.querySelectorAll('[data-v]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === q.view))); q.el.querySelectorAll('[data-a]').forEach(b => { if (b.dataset.a !== 'again') b.setAttribute('aria-pressed', String((b.dataset.a === 'fast') === q.fast)); }); }
+function io3Texts(q, k) { // k 0 닿기 전 · 1 판정 · 2 + cm · 3 + 오차 띠와 알림. 닿기 전에는 판정·숫자가 글로도 없음
+  if (q.step === k) return; q.step = k; const y = q.say; q.vb.className = k ? y.c : 'wait'; q.vb.textContent = k ? y.v : '공이 떨어지는 중'; q.vp.textContent = k > 1 ? y.cm : ''; q.vt.textContent = k > 1 ? y.t : ''; q.cv.setAttribute('aria-label', k > 2 ? y.v + '. ' + y.cm + '. ' + (y.t ? y.t + '. ' : '') + '±' + q.B.cm + 'cm' : ''); if (!k) q.live.textContent = ''; else if (k > 1 && !q.live.textContent) q.live.textContent = y.v + ', ' + y.cm + (y.t ? ', ' + y.t : '');
+  q.nb.textContent = ''; if (k < 3) return; const add = (t, c) => { const p = document.createElement('p'); p.textContent = t; if (c) p.className = c; q.nb.appendChild(p); return p; }, r = document.createElement('div'), s = document.createElement('span'), b = document.createElement('button');
+  r.className = 'y'; s.textContent = y.band; b.type = 'button'; b.id = 'io3-q'; b.textContent = '이 빗금은 뭐예요'; b.setAttribute('aria-expanded', String(q.w)); b.setAttribute('aria-controls', 'io3-w'); r.append(s, b); y.n.forEach(t => /봐 주세요$/.test(t) && add(t, 'w')); q.nb.appendChild(r); const w = add('빠른 경기 공으로 잰 크기예요. 이보다 더 어긋난 공도 있었어요. 천천히 떨어뜨린 공은 훨씬 덜 어긋났어요(보통 2~3cm). 바닥에서 어두운 쪽은 라인 밖이에요.'); w.id = 'io3-w'; w.hidden = !q.w; y.n.forEach(t => /봐 주세요$/.test(t) || add(t));
+}
+function io3Room(q) { // 글이 나올 자리를 미리 비워 둠(나올 때 그림이 줄지 않게) + 캔버스 크기
+  const k = q.step, a = q.vb.parentNode, l = q.live.textContent, f = document.activeElement && document.activeElement.id === 'io3-q'; a.style.minHeight = q.nb.style.minHeight = ''; q.step = -1; q.live.textContent = ' '; io3Texts(q, 3); const h = [a.offsetHeight, q.nb.offsetHeight]; q.step = -1; io3Texts(q, Math.max(0, k)); q.live.textContent = k > 1 ? l : ''; a.style.minHeight = h[0] + 'px'; q.nb.style.minHeight = h[1] + 'px'; if (f && $('io3-q')) $('io3-q').focus({ preventScroll: true });
+  q.cw = q.cv.clientWidth; q.ch = q.cv.clientHeight; q.dpr = Math.min(2, window.devicePixelRatio || 1) * q.scale; q.cv.width = Math.max(1, Math.round(q.cw * q.dpr)); q.cv.height = Math.max(1, Math.round(q.ch * q.dpr));
+}
+function io3Wake(q) { if (io3 === q && !q.raf && !document.hidden) { q.last = 0; q.raf = requestAnimationFrame(t => io3Tick(q, t)); } }
+function io3Tick(q, t) { // 움직이는 것이 있을 때만 이어 그림
+  if (io3 !== q) return; q.raf = 0;
+  try {
+    const dt = q.last ? (t - q.last) / 1000 : 0; if (q.last && !q.slow) { q.ms.push(dt * 1000); if (q.ms.length >= 30) { const a = q.ms.reduce((x, y) => x + y, 0) / 30; q.ms = []; if (a > 24 && q.cut < 2) { if (!q.cut) q.a0 = a; q.cut++; q.scale *= 0.75; io3Room(q); } else if (a > 40) { q.slow = true; q.r = 99; q.still = true; } else if (q.cut === 2 && a > q.a0 * 0.85) { q.cut = 3; q.scale = 1; io3Room(q); } } } q.last = t; // 느린 폰: 그림 크기를 두 번까지 줄이고, 그래도 느리면 끝 모습만. 줄여도 빨라지지 않으면(화면이 초당 30장으로 묶인 폰) 원래 크기로 되돌림
+    q.r += Math.min(0.1, dt); if (q.gl < 1) q.gl = Math.min(1, q.gl + Math.min(0.1, dt) / 0.45); const m = io3Time(q.r, q); io3Texts(q, m.note ? 3 : m.cm ? 2 : m.word ? 1 : 0); io3Draw(q, m);
+    if (!m.end || q.gl < 1) q.raf = requestAnimationFrame(x => io3Tick(q, x));
+  } catch (e) { io3Close('3D 화면이 멈춰서 닫았어요'); }
+}
+function io3Close(msg, by) { // 두 번 불러도 됨. 그리기·타이머·이벤트·WebGL·창을 모두 거둠. 스크롤과 초점은 사람이 닫은 때(by)만 되돌림 — 새 영상·새 판독으로 저절로 닫힐 때는 앱이 옮긴 자리를 건드리지 않음
+  const q = io3; if (!q) return; io3 = null; cancelAnimationFrame(q.raf); clearInterval(q.iv); q.off.forEach(f => { try { f(); } catch (e) {} }); try { if (q.cwt) { q.cwt.onclose = null; q.cwt.destroy(); } } catch (e) {} if (q.G) q.G.free(); if (q.cv) q.cv.width = q.cv.height = 1; if (q.el) q.el.remove();
+  document.body.style.overflow = q.ov; try { const y = q.sy + io3Al() - q.al; if (by && Math.abs(window.scrollY - y) > 1) window.scrollTo(0, y); const f = by && q.prev; if (f && f.isConnected && f.focus) f.focus({ preventScroll: true }); } catch (e) {} if (msg) toast(msg);
 }
 function aiApplyCamCal(cal, v) { // v1.58: 챌린지 클립과 함께 온 캠의 코트 보정을 판독 센터에 — 잘못된 값이면 안 씀
   try {
